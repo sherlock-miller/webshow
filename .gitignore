@@ -1,0 +1,6 @@
+node_modules/
+.webshow/
+playwright-report/
+test-results/
+与*的对话.png
+/Webshow-产品评估与执行计划.md

@@ -1,0 +1,22 @@
+export const catalog = [
+  {
+    id: 'orbit', name: '轨道实验室', author: 'Orbit Studio', type: '科研演示', theme: 'orbit',
+    description: '拖动滑块改变一颗行星的公转速度，看看同一条轨道可以有多少种节奏。',
+    task: '调整公转速度，查看读数与轨道动画的变化。', device: '手机与桌面',
+  },
+  {
+    id: 'notes', name: '信号与系统笔记', author: '小窗笔记', type: '课程笔记', theme: 'notes',
+    description: '用直观的图形和短例子读懂信号与系统。可以从采样、卷积或傅里叶变换任选一节。',
+    task: '打开「采样」，阅读这一节的讲解。', device: '手机与桌面',
+  },
+  {
+    id: 'palette', name: '色值工坊', author: 'Palette Works', type: '实用工具', theme: 'palette',
+    description: '把 HEX 色值转成 RGB，对照一块实时更新的色样。给下一次网页配色留一个入口。',
+    task: '输入 #34D399 并转换，得到 RGB 读数。', device: '手机与桌面',
+  },
+  {
+    id: 'lights', name: '深夜点灯', author: 'Quiet Canvas', type: '互动创意', theme: 'lights',
+    description: '在一扇安静的夜窗里随手点亮几盏灯，把城市变成你想看到的样子。',
+    task: '点亮一扇窗，观察亮灯数量。', device: '手机与桌面',
+  },
+]

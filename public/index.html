@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14151a">
+  <title>Webshow · 发现独立网站</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" type="module"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/" aria-label="Webshow 首页"><span class="brand-mark" aria-hidden="true"></span>webshow<span class="brand-stop">.</span></a>
+      <nav aria-label="主导航">
+        <button class="nav-item selected" id="discover-tab" aria-pressed="true">发现</button>
+        <button class="nav-item" id="audit-tab" aria-pressed="false">巡检台</button>
+      </nav>
+      <span class="local"><span></span>本地演示</span>
+    </div>
+  </header>
+  <main class="shell">
+    <section id="discover" aria-labelledby="discover-title">
+      <div class="intro">
+        <div>
+          <h1 id="discover-title">发现独立网站<span>。</span></h1>
+          <p>每次遇见一个网站，打开就是作者的原站。</p>
+        </div>
+        <label class="search"><span class="search-icon" aria-hidden="true"></span><input id="search" type="search" aria-label="搜索网站" placeholder="搜索网站、作者或类型"></label>
+      </div>
+      <div class="filters" id="filters" aria-label="作品类型"></div>
+      <div class="feature" id="feature" hidden>
+        <div class="browser">
+          <div class="browser-bar">
+            <span class="traffic" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="address" id="address"></span>
+            <a class="toolbar-link" id="preview-link" target="_blank" rel="noopener noreferrer" aria-label="在新标签页打开作者原站">↗</a>
+          </div>
+          <div class="frame-wrap" id="frame-wrap"></div>
+        </div>
+        <aside class="details" aria-labelledby="work-name">
+          <span class="category" id="category"></span>
+          <h2 id="work-name"></h2>
+          <p class="author" id="author"></p>
+          <p class="work-description" id="description"></p>
+          <div class="task"><span class="task-arrow" aria-hidden="true">↳</span><p id="task"></p></div>
+          <a class="primary" id="open-site" target="_blank" rel="noopener noreferrer">打开作者原站 <span aria-hidden="true">↗</span></a>
+          <div class="controls">
+            <div class="steps">
+              <button id="prev" class="arrow" aria-label="上一个作品">↑</button>
+              <button id="next" class="arrow" aria-label="下一个作品">↓</button>
+            </div>
+            <span id="position" aria-live="polite"></span>
+            <button class="save" id="save" aria-pressed="false">收藏</button>
+          </div>
+        </aside>
+      </div>
+      <div class="empty" id="empty" role="status">正在加载作品…</div>
+      <section class="browse" id="browse" hidden aria-labelledby="browse-title">
+        <h2 id="browse-title">继续探索</h2>
+        <div class="tiles" id="tiles"></div>
+      </section>
+    </section>
+    <section id="audit" hidden aria-labelledby="audit-title">
+      <div class="intro">
+        <div><h1 id="audit-title">网站巡检台<span>。</span></h1><p>检查原站的核心功能、复核新版本和恢复推荐。</p></div>
+        <button class="primary audit-run" id="scan">立即巡检 <span aria-hidden="true">↻</span></button>
+      </div>
+      <p class="audit-status" id="audit-status" role="status"></p>
+      <div class="audit-grid">
+        <section class="panel" aria-labelledby="demo-title">
+          <h2 id="demo-title">轨道实验室 · 原站更新</h2>
+          <p>作者更新会改变原站的滑块行为。复检通过后，由审核员确认恢复推荐。</p>
+          <div id="demo-version" class="demo-version"></div>
+          <div class="demo-actions">
+            <button id="break" class="action">发布故障更新</button>
+            <button id="fix" class="action">发布修复</button>
+            <button id="restore" class="action">确认恢复推荐</button>
+          </div>
+        </section>
+        <section class="panel" aria-labelledby="health-title">
+          <h2 id="health-title">站点状态</h2>
+          <div id="health"></div>
+        </section>
+      </div>
+      <section class="panel log" aria-labelledby="log-title">
+        <h2 id="log-title">审核记录</h2>
+        <ol id="log"></ol>
+      </section>
+    </section>
+  </main>
+</body>
+</html>
