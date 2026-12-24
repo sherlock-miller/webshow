@@ -10,18 +10,16 @@ import { createSubmissions } from './submissions.mjs'
 import { sqliteSubmissions } from './submission-store.mjs'
 import { samplingPage } from './sampling.mjs'
 import { inspectWithRetry } from './inspection.mjs'
+import { buildHTML } from './scripts/export-html.mjs'
 
 const host = '127.0.0.1'
 const appPort = Number(process.env.WEBSHOW_PORT ?? 4173)
 const authorPort = Number(process.env.WEBSHOW_AUTHOR_PORT ?? 4174)
-const appOrigin = `http://${host}:${appPort}`
-const authorOrigin = `http://${host}:${authorPort}`
 const interval = Number(process.env.WEBSHOW_SCAN_MS ?? 15000)
 const dataDir = process.env.WEBSHOW_DATA_DIR ?? '.webshow'
 mkdirSync(dataDir, { recursive: true })
 const db = new DatabaseSync(join(dataDir, 'audit.sqlite'))
 const samplePath = new URL(sampleSubmission.url).pathname
-const submissions = createSubmissions(sqliteSubmissions(db), { ...sampleSubmission, preview: authorOrigin + samplePath })
 db.exec(`
   CREATE TABLE IF NOT EXISTS sites (
     id TEXT PRIMARY KEY, revision INTEGER NOT NULL DEFAULT 1,
@@ -212,9 +210,10 @@ async function readJSON(req) {
     chunks.push(chunk)
   }
   try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8'))
+    const decoder = new TextDecoder('utf-8', { fatal: true })
+    return JSON.parse(decoder.decode(Buffer.concat(chunks)))
   } catch {
-    throw Object.assign(new Error('投稿格式有误。'), { status: 400 })
+    throw Object.assign(new Error('投稿格式有误，请使用 UTF-8 编码的 JSON。'), { status: 400 })
   }
 }
 
@@ -226,7 +225,19 @@ const files = new Map([
   ['/style.css', ['style.css', 'text/css']],
 ])
 const app = createServer(async (req, res) => {
-  const { pathname: path, searchParams } = new URL(req.url, appOrigin)
+  const requestURL = URL.parse(req.url, appOrigin)
+  if (!requestURL || requestURL.origin !== appOrigin) return send(res, 400, { error: '网页地址无效。' })
+  const { pathname: path, searchParams } = requestURL
+  if (req.method === 'GET' && path === '/Webshow.html') {
+    try {
+      return send(res, 200, await buildHTML(), 'text/html; charset=utf-8', {
+        'Content-Disposition': 'attachment; filename="Webshow.html"',
+      })
+    } catch (error) {
+      console.error(error)
+      return send(res, 500, '生成离线版失败，请检查构建日志。', 'text/plain; charset=utf-8')
+    }
+  }
   if (req.method === 'GET' && files.has(path)) {
     const [file, type] = files.get(path)
     send(res, 200, readFileSync(new URL(`./public/${file}`, import.meta.url)), `${type}; charset=utf-8`, {
@@ -329,12 +340,14 @@ const authors = createServer((req, res) => {
 function listen(server, port) {
   return new Promise((resolve, reject) => {
     server.once('error', reject)
-    server.listen(port, host, resolve)
+    server.listen(port, host, () => resolve(`http://${host}:${server.address().port}`))
   })
 }
-await listen(authors, authorPort)
-await listen(app, appPort)
+const authorOrigin = await listen(authors, authorPort)
+const submissions = createSubmissions(sqliteSubmissions(db), { ...sampleSubmission, preview: authorOrigin + samplePath })
+const appOrigin = await listen(app, appPort)
 console.log(`Webshow ${appOrigin} · demo origins ${authorOrigin}`)
+process.send?.({ appPort: app.address().port, authorPort: authors.address().port })
 const autoScan = () => scan().catch((error) => console.error('巡检失败', error.message))
 void autoScan()
 const timer = interval > 0 ? setInterval(autoScan, interval).unref() : null

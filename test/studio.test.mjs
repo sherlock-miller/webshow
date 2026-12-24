@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromium } from 'playwright'
 import { pathToFileURL } from 'node:url'
+import { readFile } from 'node:fs/promises'
 import { startWebshow } from './server.mjs'
 
 async function authorJourney(page) {
@@ -148,7 +149,7 @@ test('投稿与复查体验', { timeout: 90000 }, async (t) => {
     await button('发现').click()
     await page.getByRole('searchbox').fill('冬夜')
     await page.getByText('没有符合条件的作品。').waitFor()
-    await reader.test('人工审核后可以直达外站，但不嵌入第三方页面，撤回同步移除', async () => {
+    await reader.test('人工审核后可以直达外站，但不嵌入第三方页面，撤回同步移除', async (approved) => {
       await button('巡检台').click()
       await button('审核投稿').click()
       const dialog = page.getByRole('dialog')
@@ -164,6 +165,16 @@ test('投稿与复查体验', { timeout: 90000 }, async (t) => {
       assert.equal(await page.locator('#frame-wrap iframe').count(), 0)
       assert.equal(await page.locator('#open-site').getAttribute('href'), 'https://sky.example/charts')
       await button('收藏').last().click()
+      await approved.test('从服务版下载独立 HTML，只包含内置示例，不带本机投稿和收藏', async () => {
+        const link = page.getByRole('link', { name: '下载离线版' })
+        assert.ok(await link.isVisible())
+        const [download] = await Promise.all([page.waitForEvent('download'), link.click()])
+        assert.equal(download.suggestedFilename(), 'Webshow.html')
+        const html = await readFile(await download.path(), 'utf8')
+        assert.ok(!html.includes('sky.example/charts'))
+        assert.ok(!html.includes('冬夜 <b>星图</b>'))
+        assert.ok(html === await readFile('Webshow.html', 'utf8'))
+      })
       await button('投稿').click()
       await button('撤回').click()
       await button('确认撤回').click()

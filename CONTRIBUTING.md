@@ -17,7 +17,7 @@
 | 两版共用的投稿规则与 SQLite 存储 | [submissions.mjs](submissions.mjs)、[submission-store.mjs](submission-store.mjs) |
 | 单文件构建与离线运行 | [scripts/export-html.mjs](scripts/export-html.mjs)、[scripts/offline.mjs](scripts/offline.mjs) |
 | 投稿接口与两版页面回归 | [test/submissions.test.mjs](test/submissions.test.mjs)、[test/studio.test.mjs](test/studio.test.mjs) |
-| 启动临时服务、原站跳转和轨道实验室回归 | [test/lifecycle.test.mjs](test/lifecycle.test.mjs) |
+| 启动临时服务、原站跳转和轨道实验室回归 | [test/server.mjs](test/server.mjs) 和 [test/lifecycle.test.mjs](test/lifecycle.test.mjs) |
 | 画幅换算器故障和跨版本恢复 | [test/inspection.mjs](test/inspection.mjs) |
 | 触摸手势、筛选、收藏和返回位置 | [test/discovery.mjs](test/discovery.mjs) |
 

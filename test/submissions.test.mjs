@@ -22,6 +22,24 @@ test('投稿与人工复查', { timeout: 45000 }, async (t) => {
   const path = '/api/submissions'
   const listed = async (id) => (await get('/api/feed')).sites.find((s) => s.id === id)
   const approve = { decision: 'approve', content: true, functional: true }
+  await t.test('来源错误、正文过大、无效 UTF-8 和损坏的 JSON 均不写入记录', async () => {
+    const send = async (body, status, type = 'application/json', source = origin) => {
+      const response = await fetch(origin + path, {
+        method: 'POST', headers: { Origin: source, 'Content-Type': type }, body,
+      })
+      assert.equal(response.status, status)
+      assert.ok((await response.json()).error)
+    }
+    const valid = JSON.stringify(candidate)
+    await send(valid, 403, 'application/json', 'https://reader.example')
+    await send(valid, 415, 'text/plain')
+    await send('{"name":', 400)
+    await send(JSON.stringify({ ...candidate, description: '文'.repeat(6000) }), 413)
+    const malformed = Buffer.from(valid)
+    malformed[malformed.indexOf('星')] = 255
+    await send(malformed, 400)
+    assert.deepEqual((await get(path)).items, [])
+  })
   await t.test('新投稿留在待审列表，重启后可以继续处理', async () => {
     const { item } = await post(path, candidate, 201)
     assert.equal(item.status, 'pending')

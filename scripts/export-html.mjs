@@ -58,6 +58,8 @@ export async function buildHTML() {
   }).replaceAll('<', '\\u003c')
   const entry = app.replace("import { setupStudio } from './studio.js'", () => setupStudio.toString())
   if (entry === app || /^\s*import\s/m.test(entry)) throw new Error('请检查离线版入口依赖。')
+  const actions = template.match(/<!-- service-actions -->[\s\S]*?<!-- \/service-actions -->/)?.[0]
+  if (!actions) throw new Error('找不到服务版下载入口。')
   const script = `
     globalThis.webshowOffline = (${createOfflineDemo.toString()})(${data}, {
       siteDocument: ${siteDocument.toString()}, createSubmissions: ${createSubmissions.toString()},
@@ -73,7 +75,7 @@ export async function buildHTML() {
     ['<link rel="stylesheet" href="/studio.css">', `<style>\n${studioCSS}</style>`],
     ['  <script src="/app.js" type="module"></script>', ''],
     ['class="brand" href="/"', 'class="brand" href="#"'],
-    ['<span class="local"><span></span>本地演示</span>', `<button class="local" id="guide-open" aria-label="演示指南" aria-haspopup="dialog">
+    [actions, `<button class="local" id="guide-open" aria-label="演示指南" aria-haspopup="dialog">
         <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.3"/></svg><span class="guide-caption">演示指南</span>
       </button>`],
     ['每次遇见一个网站，打开就是作者的原站。', '离线体验五个互动网站，在预览里就能直接操作。'],

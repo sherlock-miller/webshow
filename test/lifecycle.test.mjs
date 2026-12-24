@@ -1,26 +1,11 @@
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
-import { mkdtemp, rm } from 'node:fs/promises'
-import { createServer } from 'node:net'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { test } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
 import { catalog } from '../catalog.mjs'
 import { verifyDiscovery, verifySearch, verifyTopics } from './discovery.mjs'
 import { verifyAspectLifecycle, verifyFailedRetry, verifyTransient } from './inspection.mjs'
-
-async function availablePort() {
-  const socket = createServer()
-  await new Promise((resolve, reject) => {
-    socket.once('error', reject)
-    socket.listen(0, '127.0.0.1', resolve)
-  })
-  const { port } = socket.address()
-  await new Promise((resolve) => socket.close(resolve))
-  return port
-}
+import { startWebshow } from './server.mjs'
 
 async function waitFor(check, message) {
   for (let attempt = 0; attempt < 100; attempt++) {
@@ -31,18 +16,7 @@ async function waitFor(check, message) {
 }
 
 test('发现作品、直达原站、巡检暂停与复审恢复', { timeout: 70000 }, async (t) => {
-  const dataDir = await mkdtemp(join(tmpdir(), 'webshow-audit-test-'))
-  const appPort = await availablePort()
-  const authorPort = await availablePort()
-  const appOrigin = `http://127.0.0.1:${appPort}`
-  const server = spawn(process.execPath, ['server.mjs'], {
-    env: { ...process.env, WEBSHOW_PORT: appPort, WEBSHOW_AUTHOR_PORT: authorPort,
-      WEBSHOW_DATA_DIR: dataDir, WEBSHOW_SCAN_MS: '0' },
-    stdio: ['ignore', 'ignore', 'pipe'],
-  })
-  let errors = ''
-  server.stderr.on('data', (chunk) => { errors += chunk })
-  const closed = new Promise((resolve) => server.once('close', resolve))
+  const { origin: appOrigin, authorPort } = await startWebshow(t)
   const feed = async () => (await (await fetch(appOrigin + '/api/feed')).json()).sites
   const orbitStatus = async () => (await (await fetch(appOrigin + '/api/audit')).json())
     .sites.find(({ id }) => id === 'orbit').status
@@ -111,13 +85,7 @@ test('发现作品、直达原站、巡检暂停与复审恢复', { timeout: 700
     await t.test('断连后重新访问仍有功能故障时暂停分发，保留两次检查的原因', () =>
       verifyFailedRetry({ appOrigin, feed }))
     assert.deepEqual(pageErrors, [])
-  } catch (error) {
-    if (errors) console.error(errors)
-    throw error
   } finally {
     await browser?.close()
-    server.kill()
-    await closed
-    await rm(dataDir, { recursive: true, force: true })
   }
 })

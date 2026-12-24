@@ -30,6 +30,7 @@ test('单文件离线打开、体验五个作品、巡检暂停与恢复', { tim
   context.on('weberror', (event) => errors.push(event.error().message))
   const page = await context.newPage()
   await page.goto(pathToFileURL(file).href)
+  assert.equal(await page.getByRole('link', { name: '下载离线版' }).count(), 0)
   const preview = page.frameLocator('#frame-wrap iframe')
   const click = (id) => page.locator('#' + id).click()
   const filter = (name) => page.locator('#filters').getByRole('button', { name, exact: true }).click()

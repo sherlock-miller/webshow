@@ -30,6 +30,11 @@ nav { display: flex; gap: 25px; align-self: stretch; }
 .nav-item.selected::after { position: absolute; content: ""; height: 2px; left: 2px; right: 2px; bottom: -1px; background: var(--accent); border-radius: 3px; }
 .local { margin-left: auto; display: flex; align-items: center; gap: 7px; font-size: 12px; white-space: nowrap; color: var(--muted); }
 .local span { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.service-actions, .download { display: inline-flex; align-items: center; gap: 18px; white-space: nowrap; }
+.service-actions { margin-left: auto; }
+.download { color: var(--accent); padding: 10px 0; gap: 6px; font-size: 13px; }
+.download:hover { text-decoration: underline; text-underline-offset: 4px; }
+.download svg { width: 16px; height: 16px; }
 .shell { padding-top: 42px; padding-bottom: 35px; }
 .intro { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 25px; }
 .intro h1 { font-size: clamp(29px, 4.6vw, 53px); letter-spacing: -.065em; margin: 0 0 10px; font-weight: 730; }
@@ -193,6 +198,8 @@ nav { display: flex; gap: 25px; align-self: stretch; }
   .arrow { min-width: 44px; }
 }
 @media (max-width: 680px) {
+  .service-actions .local { display: none; }
+  .download { font-size: 12px; gap: 4px; }
   .header-inner, .shell { padding-inline: 14px; }
   .header-inner { min-height: 56px; gap: 18px; }
   .brand { font-size: 21px; }
@@ -235,6 +242,8 @@ nav { display: flex; gap: 25px; align-self: stretch; }
   .log li { grid-template-columns: 56px 74px 1fr; font-size: 11px; }
 }
 @media (max-width: 350px) {
+  .download span { display: none; }
+  .download { padding-inline: 6px; }
   .title-row h1 { font-size: 26px; }
   .topic-art { width: 54px; height: 58px; }
   .filters { display: grid; grid-template-columns: repeat(3, 1fr); }
