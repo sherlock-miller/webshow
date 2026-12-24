@@ -1,3 +1,5 @@
+export const demoFailures = { orbit: '滑块故障', aspect: '换算故障' }
+
 export const catalog = [
   {
     id: 'orbit', name: '轨道实验室', author: 'Orbit Studio', type: '科研演示', theme: 'orbit',

@@ -4,7 +4,7 @@ import { createServer } from 'node:http'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { chromium } from 'playwright'
-import { catalog } from './catalog.mjs'
+import { catalog, demoFailures } from './catalog.mjs'
 import { renderSite } from './sites.mjs'
 
 const host = '127.0.0.1'
@@ -69,7 +69,6 @@ const checks = {
     await page.getByText('1200 × 900 px', { exact: true }).waitFor({ timeout: 2000 })
   },
 }
-const demos = new Map([['orbit', '滑块故障'], ['aspect', '换算故障']])
 
 let browser
 async function getBrowser() {
@@ -175,7 +174,7 @@ const app = createServer(async (req, res) => {
     return
   }
   if (req.method === 'GET' && path === '/api/audit') {
-    send(res, 200, { sites: list(), demos: Object.fromEntries(demos), interval, running: Boolean(running),
+    send(res, 200, { sites: list(), demos: demoFailures, interval, running: Boolean(running),
       events: db.prepare('SELECT * FROM events ORDER BY id DESC LIMIT 30').all() })
     return
   }
@@ -192,7 +191,7 @@ const app = createServer(async (req, res) => {
     const restore = path.match(/^\/api\/audit\/([\w-]+)\/restore$/)
     if (path === '/api/audit/scan') {
       await scan()
-    } else if (update && demos.has(update[1])) {
+    } else if (update && Object.hasOwn(demoFailures, update[1])) {
       const [, id, action] = update
       const broken = Number(action === 'break')
       const previous = getSite.get(id)

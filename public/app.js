@@ -1,14 +1,43 @@
 const byId = (id) => document.getElementById(id)
+const offline = globalThis.webshowOffline
+
+// Some browsers disable storage for local files. The open tab still works in memory.
+function storage(name) {
+  const memory = new Map()
+  let available = true
+  return {
+    getItem(key) {
+      if (available) {
+        try { return window[name].getItem(key) } catch { available = false }
+      }
+      return memory.get(key)
+    },
+    setItem(key, value) {
+      memory.set(key, value)
+      if (available) {
+        try { window[name].setItem(key, value) } catch { available = false }
+      }
+    },
+    removeItem(key) {
+      memory.delete(key)
+      if (available) {
+        try { window[name].removeItem(key) } catch { available = false }
+      }
+    },
+  }
+}
+const session = storage('sessionStorage')
+const local = storage('localStorage')
 const labels = { pending: '等待首检', active: '推荐中', paused: '已暂停', ready: '复检通过 · 待恢复' }
 const filters = ['全部', '科研演示', '课程笔记', '实用工具', '互动创意', '收藏']
 let sites = []
-let selection = sessionStorage.getItem('webshow-current') || ''
-const readSaved = () => new Set(JSON.parse(localStorage.getItem('webshow-saved') || '[]'))
+let selection = session.getItem('webshow-current') || ''
+const readSaved = () => new Set(JSON.parse(local.getItem('webshow-saved') || '[]'))
 let saved = readSaved()
-let filter = sessionStorage.getItem('webshow-filter')
+let filter = session.getItem('webshow-filter')
 if (!filters.includes(filter)) filter = '全部'
-byId('search').value = sessionStorage.getItem('webshow-search') || ''
-let returnY = Number(sessionStorage.getItem('webshow-scroll'))
+byId('search').value = session.getItem('webshow-search') || ''
+let returnY = Number(session.getItem('webshow-scroll'))
 let feedLoaded = false
 let auditOpen = false
 let actionPending = false
@@ -63,7 +92,7 @@ function renderFeed() {
     return
   }
   selection = site.id
-  sessionStorage.setItem('webshow-current', site.id)
+  session.setItem('webshow-current', site.id)
   const previewKey = `${site.id}:${site.previewVersion}`
   if (wrapper.dataset.site !== previewKey) {
     const iframe = element('iframe')
@@ -74,7 +103,7 @@ function renderFeed() {
     wrapper.dataset.site = previewKey
   }
   const url = new URL(site.url)
-  byId('address').textContent = url.host + url.pathname
+  byId('address').textContent = site.address ?? url.host + url.pathname
   byId('category').textContent = site.type
   byId('work-name').textContent = site.name
   byId('author').textContent = site.author
@@ -102,6 +131,7 @@ function renderFeed() {
 }
 
 async function fetchJSON(path, method = 'GET') {
+  if (offline) return offline.request(path, method)
   const response = await fetch(path, { method })
   const data = await response.json()
   if (!response.ok) throw new Error(data.error)
@@ -227,7 +257,7 @@ function openTab(showAudit) {
 
 function applyFilter(name) {
   filter = name
-  sessionStorage.setItem('webshow-filter', name)
+  session.setItem('webshow-filter', name)
   renderFilters()
   byId('filters').querySelector('[aria-pressed=true]').focus({ preventScroll: true })
   renderFeed()
@@ -251,18 +281,18 @@ byId('shuffle').onclick = () => {
   if (others.length) select(others[Math.floor(Math.random() * others.length)].id)
 }
 byId('search').oninput = () => {
-  sessionStorage.setItem('webshow-search', byId('search').value)
+  session.setItem('webshow-search', byId('search').value)
   renderFeed()
 }
 byId('reset').onclick = () => {
   byId('search').value = ''
-  sessionStorage.removeItem('webshow-search')
+  session.removeItem('webshow-search')
   applyFilter('全部')
 }
 byId('save').onclick = () => {
   if (saved.has(selection)) saved.delete(selection)
   else saved.add(selection)
-  localStorage.setItem('webshow-saved', JSON.stringify([...saved]))
+  local.setItem('webshow-saved', JSON.stringify([...saved]))
   renderFeed()
 }
 byId('scan').onclick = () => perform('/api/audit/scan', '正在使用浏览器检查原站…')
@@ -292,7 +322,7 @@ byId('feature').addEventListener('pointerup', (event) => {
   if (Math.abs(dy) > 60 && Math.abs(dy) > Math.abs(dx) * 1.5) advance(dy < 0 ? 1 : -1)
 })
 function rememberScroll() {
-  if (!auditOpen && feedLoaded) sessionStorage.setItem('webshow-scroll', String(window.scrollY))
+  if (!auditOpen && feedLoaded) session.setItem('webshow-scroll', String(window.scrollY))
 }
 window.addEventListener('pagehide', rememberScroll)
 document.addEventListener('visibilitychange', () => {
@@ -306,6 +336,6 @@ window.addEventListener('storage', (event) => {
   }
 })
 window.addEventListener('focus', refreshViews)
-setInterval(refreshViews, 2500)
+if (!offline) setInterval(refreshViews, 2500)
 renderFilters()
 refreshViews()
