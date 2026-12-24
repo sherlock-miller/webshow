@@ -1,3 +1,5 @@
+import { submissionChoices } from './public/choices.js'
+
 // The service and the single-file demo share the same submission rules.
 export function createSubmissions(store, sample) {
   function reject(message, status = 400) {
@@ -47,9 +49,9 @@ export function createSubmissions(store, sample) {
     return {
       name: text(input.name, '作品名称', 60),
       author: text(input.author, '作者署名', 40),
-      type: choice(input.type, '作品类型', ['科研演示', '课程笔记', '实用工具', '互动创意']),
-      device: choice(input.device, '适用设备', ['手机与桌面', '仅桌面', '仅手机']),
-      login: choice(input.login, '登录要求', ['无需登录', '需要登录']),
+      type: choice(input.type, '作品类型', submissionChoices.type),
+      device: choice(input.device, '适用设备', submissionChoices.device),
+      login: choice(input.login, '登录要求', submissionChoices.login),
       description: text(input.description, '推荐理由', 240),
       task: text(input.task, '核心操作', 160),
       expected: text(input.expected, '预期结果', 160),
@@ -86,7 +88,13 @@ export function createSubmissions(store, sample) {
     if (action === 'notify') {
       if (!item.claimed || item.url !== sample.url) reject('请先完成示例目录认领。', 403)
       const release = text(body?.release, '发布版本', 48)
-      if (item.history.some((event) => event.release === release)) return { item, duplicate: true }
+      const prior = item.history.find((event) => event.release === release)
+      if (prior) {
+        if (body.revision !== prior.revision - 1 && body.revision !== item.revision) {
+          reject('请核对发布通知对应的投稿版本。', 409)
+        }
+        return { item, duplicate: true }
+      }
       if (!['active', 'changes'].includes(item.status) || body.revision !== item.revision) {
         reject('请核对当前版本和审核状态。', 409)
       }
@@ -133,7 +141,7 @@ export function createSubmissions(store, sample) {
       return {
         id, url: demo ? sample.preview : url, name, author, type, device, login, description, task, expected,
         external: !demo, theme: demo ? 'sampling' : 'external', version: revision, previewVersion: revision,
-        address: demo ? '演示站 / lin / sampling' : undefined,
+        address: demo ? '示例 · ' + url.slice('https://'.length) : undefined,
       }
     })
   }

@@ -1,5 +1,6 @@
 // This function is embedded in the HTML download and must not depend on Node.js.
-export function createOfflineDemo({ catalog, pages, styles, demos, sample, samplingPage }, { siteDocument, createSubmissions, inspectWithRetry }) {
+export function createOfflineDemo({ catalog, pages, styles, demos, sample, samplingPage },
+  { siteDocument, createSubmissions, inspectWithRetry, inspectionDecision }) {
   const sites = catalog.map((item) => ({
     ...item, revision: 1, broken: false, status: 'pending', checked_revision: null,
     address: '离线作品 / ' + item.id,
@@ -99,7 +100,7 @@ export function createOfflineDemo({ catalog, pages, styles, demos, sample, sampl
     await Promise.all(sites.map(async (site) => {
       const revision = site.revision
       let offlineOnce = site.id === transientId
-      const { issue, retry } = await inspectWithRetry(async () => {
+      const result = await inspectWithRetry(async () => {
         if (offlineOnce) {
           offlineOnce = false
           return { http: 503 }
@@ -107,15 +108,12 @@ export function createOfflineDemo({ catalog, pages, styles, demos, sample, sampl
         return { issue: await inspect(site) ? null : '核心功能未通过：' + site.task }
       })
       if (revision !== site.revision) return
-      const previous = site.status
-      const needsReview = site.status === 'paused' || site.status === 'ready'
-      site.status = issue ? 'paused' : needsReview ? 'ready' : 'active'
+      const { status, action, detail, changed } = inspectionDecision(site, result)
+      site.status = status
       site.checked_at = new Date().toISOString()
-      if (!retry && previous === site.status && site.checked_revision === revision && site.reason === issue) return
       site.checked_revision = revision
-      site.reason = issue
-      const action = { active: retry ? '重试通过' : '检查通过', ready: '复检通过', paused: '暂停分发' }[site.status]
-      record(site, action, '版本 ' + revision + ' · ' + retry + (issue ?? '核心功能通过。'))
+      site.reason = result.issue
+      if (changed) record(site, action, detail)
     }))
   }
 

@@ -102,6 +102,11 @@ nav { display: flex; gap: 25px; align-self: stretch; }
 .filter { background: transparent; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; white-space: nowrap; font-size: 13px; }
 .filter.selected { background: #273121; color: var(--accent); border-color: #4c6138; }
 .filter:hover, .nav-item:hover { color: var(--text); }
+.device-note {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 12px;
+  color: #bcbecd; font-size: 13px;
+}
+.device-note button { font-size: inherit; }
 .feature { display: grid; grid-template-columns: minmax(0, 2.13fr) minmax(285px, 1fr); min-height: 405px; gap: 16px; }
 .browser, .details, .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 11px; overflow: hidden; }
 .browser { display: flex; flex-direction: column; }

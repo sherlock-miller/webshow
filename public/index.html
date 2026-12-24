@@ -51,6 +51,10 @@
         </div>
       </div>
       <div class="filters" id="filters" aria-label="分类筛选"></div>
+      <div class="device-note" id="device-note" hidden>
+        <span id="device-message" role="status"></span>
+        <button id="device-toggle" class="inline-action" type="button">显示全部设备</button>
+      </div>
       <div class="feature" id="feature" hidden>
         <div class="browser">
           <div class="browser-bar">
@@ -123,10 +127,10 @@
             </div>
             <div class="split-fields select-fields">
               <label for="entry-type">作品类型<select id="entry-type" name="type" required>
-                <option value="">请选择</option><option>科研演示</option><option>课程笔记</option><option>实用工具</option><option>互动创意</option>
+                <option value="">请选择</option>
               </select></label>
-              <label for="entry-device">适用设备<select id="entry-device" name="device"><option>手机与桌面</option><option>仅桌面</option><option>仅手机</option></select></label>
-              <label for="entry-login">登录要求<select id="entry-login" name="login"><option>无需登录</option><option>需要登录</option></select></label>
+              <label for="entry-device">适用设备<select id="entry-device" name="device"></select></label>
+              <label for="entry-login">登录要求<select id="entry-login" name="login"></select></label>
             </div>
             <label>核心操作<input name="task" maxlength="160" required placeholder="例如，选择采样频率 4 Hz"></label>
             <label>预期结果<input name="expected" maxlength="160" required placeholder="例如，观测频率从 3 Hz 变成 1 Hz"></label>

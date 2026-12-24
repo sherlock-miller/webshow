@@ -12,3 +12,13 @@ export async function inspectWithRetry(attempt) {
   const issue = result.http === undefined ? result.issue : '原站无法读取（' + reason(result.http) + '）。'
   return { ...result, issue, retry }
 }
+
+export function inspectionDecision(site, { issue, retry, fingerprint }) {
+  const needsReview = ['paused', 'ready'].includes(site.status)
+  const status = issue ? 'paused' : needsReview ? 'ready' : 'active'
+  const actions = { active: retry ? '重试通过' : '检查通过', ready: '复检通过', paused: '暂停分发' }
+  const detail = '版本 ' + site.revision + ' · ' + retry + (issue ?? '核心功能通过。')
+  const changed = Boolean(retry) || site.status !== status || site.checked_revision !== site.revision ||
+    site.reason !== issue || (site.fingerprint ?? null) !== (fingerprint ?? null)
+  return { status, action: actions[status], detail, changed }
+}

@@ -5,6 +5,7 @@ export function setupStudio({ request, element, offline, refreshFeed, showEntry,
   const field = (key) => form.elements.namedItem(key)
   const labels = { pending: '待审核', active: '已收录', changes: '待修改', withdrawn: '已撤回' }
   let sample, items, last, editing, sending = false, requestId = 0, appliedId = 0
+  let staleEdit = false
 
   function showStatus(message, error = false) {
     el('studio-status').hidden = !message
@@ -42,6 +43,9 @@ export function setupStudio({ request, element, offline, refreshFeed, showEntry,
 
   function edit(item) {
     editing = item
+    staleEdit = false
+    el('send-entry').disabled = false
+    el('cancel-entry').textContent = '取消'
     form.reset()
     if (editing) fill(editing)
     field('url').readOnly = Boolean(editing)
@@ -89,10 +93,10 @@ export function setupStudio({ request, element, offline, refreshFeed, showEntry,
       try {
         const payload = { revision: item.revision, ...fields() }
         const result = await request('/api/submissions/' + item.id + '/' + action, 'POST', payload)
-        const refreshed = await Promise.allSettled([refresh(), refreshFeed()])
+        const synced = await syncChange(result.item)
         dialog.close()
         let message = result.duplicate ? '这个发布版本已经处理过，无需重复送审。' : success
-        if (refreshed.some((r) => r.status === 'rejected')) message += ' 已保存，请稍后刷新查看。'
+        if (!synced) message += ' 已保存，请稍后刷新查看。'
         if (!el('audit').hidden) {
           el('review-status').textContent = message
           el('review-status').hidden = false
@@ -249,6 +253,18 @@ export function setupStudio({ request, element, offline, refreshFeed, showEntry,
     el('submission-list').replaceChildren(...items.map((item) => record(item)))
   }
 
+  async function syncChange(changed) {
+    // Don't let an older background read replace a confirmed write.
+    appliedId = ++requestId
+    last = undefined
+    const existing = items.some((item) => item.id === changed.id)
+    items = existing ? items.map((item) => item.id === changed.id ? changed : item) : [changed, ...items]
+    showQueue()
+    if (el('editor').hidden) showRecords()
+    const results = await Promise.allSettled([refresh(), refreshFeed(changed)])
+    return results.every((result) => result.status === 'fulfilled')
+  }
+
   async function refresh() {
     const id = ++requestId
     const data = await request('/api/submissions')
@@ -267,7 +283,7 @@ export function setupStudio({ request, element, offline, refreshFeed, showEntry,
   }
 
   form.oninput = () => {
-    el('pitch-error').hidden = true
+    if (!staleEdit) el('pitch-error').hidden = true
     preview()
   }
   el('use-sample').onclick = () => {
@@ -281,7 +297,7 @@ export function setupStudio({ request, element, offline, refreshFeed, showEntry,
 
   form.onsubmit = async (event) => {
     event.preventDefault()
-    if (sending) return
+    if (sending || staleEdit) return
     const firstStep = el('step-two').hidden
     sending = true
     for (const button of form.querySelectorAll('button')) button.disabled = true
@@ -301,20 +317,26 @@ export function setupStudio({ request, element, offline, refreshFeed, showEntry,
       body.description = field('description').value
       if (editing) body.revision = editing.revision
       const route = '/api/submissions' + (editing ? '/' + editing.id + '/edit' : '')
-      await request(route, 'POST', body)
-      await refresh()
+      const { item } = await request(route, 'POST', body)
+      const synced = await syncChange(item)
       showRecords()
-      showStatus('已收到投稿。到巡检台核对内容和功能后，就能决定是否收录。')
+      showStatus(synced ? '已收到投稿。到巡检台核对内容和功能后，就能决定是否收录。' : '已收到投稿，请稍后刷新查看最新记录。')
     } catch (error) {
       if (error.status === 409) {
         if (!editing) step(false)
-        await refresh().catch(() => {})
+        await Promise.allSettled([refresh(), refreshFeed()])
+        if (editing) {
+          staleEdit = true
+          el('back-step').hidden = true
+          el('cancel-entry').textContent = '查看最新记录'
+        }
       }
-      el('pitch-error').textContent = error.message
+      el('pitch-error').textContent = error.message + (staleEdit ? ' 请先复制需要保留的文字，再查看最新记录。' : '')
       el('pitch-error').hidden = false
     } finally {
       sending = false
       for (const button of form.querySelectorAll('button')) button.disabled = false
+      el('send-entry').disabled = staleEdit
     }
   }
   return { refresh }

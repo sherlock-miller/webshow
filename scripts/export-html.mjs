@@ -5,7 +5,8 @@ import { createOfflineDemo } from './offline.mjs'
 import { createSubmissions } from '../submissions.mjs'
 import { samplingPage } from '../sampling.mjs'
 import { setupStudio } from '../public/studio.js'
-import { inspectWithRetry } from '../inspection.mjs'
+import { submissionChoices } from '../public/choices.js'
+import { inspectionDecision, inspectWithRetry } from '../inspection.mjs'
 
 const read = (path) => readFile(new URL('../' + path, import.meta.url), 'utf8')
 
@@ -21,7 +22,7 @@ const guide = `
         <li><strong>让第六个作品登场</strong>在「投稿」里点「填入示例」，提交后点「去审核」。打开作品，选择 4 Hz，核对观测频率为 1 Hz。审核通过后，回到「投稿」点「查看作品」。</li>
         <li><strong>看看故障怎么处理</strong>到「巡检台」发布故障更新，再点「立即巡检」。作品会暂停推荐。发布修复、再次巡检并确认恢复后，作品重新出现。</li>
       </ol>
-      <p>刷新会清空演示投稿、故障和巡检记录。浏览器允许时会保留收藏。手动填写的外站链接只有在点击时才会联网。</p>
+      <p>刷新会清空演示投稿、故障和巡检记录。浏览器允许时会保留五个内置作品的收藏。手动填写的外站链接只有在点击时才会联网。</p>
       <button class="primary">继续体验</button>
     </form>
   </dialog>`
@@ -56,14 +57,19 @@ export async function buildHTML() {
   const data = JSON.stringify({
     catalog, pages, styles: siteStyles, demos: demoFailures, sample: sampleSubmission, samplingPage,
   }).replaceAll('<', '\\u003c')
-  const entry = app.replace("import { setupStudio } from './studio.js'", () => setupStudio.toString())
-  if (entry === app || /^\s*import\s/m.test(entry)) throw new Error('请检查离线版入口依赖。')
+  const imports = ["import { setupStudio } from './studio.js'", "import { submissionChoices } from './choices.js'"]
+  if (imports.some((line) => !app.includes(line))) throw new Error('请检查离线版入口依赖。')
+  const entry = imports.reduce((text, line) => text.replace(line, ''), app).trimStart()
+  if (/^\s*import\s/m.test(entry)) throw new Error('离线版还有未打包的入口依赖。')
   const actions = template.match(/<!-- service-actions -->[\s\S]*?<!-- \/service-actions -->/)?.[0]
   if (!actions) throw new Error('找不到服务版下载入口。')
   const script = `
+    const submissionChoices = ${JSON.stringify(submissionChoices)}
+    ${setupStudio.toString()}
     globalThis.webshowOffline = (${createOfflineDemo.toString()})(${data}, {
       siteDocument: ${siteDocument.toString()}, createSubmissions: ${createSubmissions.toString()},
       inspectWithRetry: ${inspectWithRetry.toString()},
+      inspectionDecision: ${inspectionDecision.toString()},
     })
     document.getElementById('guide-open').onclick = () => document.getElementById('guide').showModal()
     document.querySelector('.brand').onclick = () => openTab('discover')

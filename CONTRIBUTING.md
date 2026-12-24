@@ -14,7 +14,7 @@
 | 发现、搜索、筛选、收藏、巡检台 | [public/index.html](public/index.html)、[public/app.js](public/app.js) 和 [public/style.css](public/style.css) |
 | 巡检断言、状态更新、API 和两个本地服务 | [server.mjs](server.mjs) 和 [inspection.mjs](inspection.mjs) |
 | 投稿、作者演示、人工复核 | [规则说明](docs/submissions.md)、[public/studio.js](public/studio.js)、[public/studio.css](public/studio.css) |
-| 两版共用的投稿规则与 SQLite 存储 | [submissions.mjs](submissions.mjs)、[submission-store.mjs](submission-store.mjs) |
+| 两版共用的投稿选项、规则与 SQLite 存储 | [public/choices.js](public/choices.js)、[submissions.mjs](submissions.mjs)、[submission-store.mjs](submission-store.mjs) |
 | 单文件构建与离线运行 | [scripts/export-html.mjs](scripts/export-html.mjs)、[scripts/offline.mjs](scripts/offline.mjs) |
 | 投稿接口与两版页面回归 | [test/submissions.test.mjs](test/submissions.test.mjs)、[test/studio.test.mjs](test/studio.test.mjs) |
 | 启动临时服务、原站跳转和轨道实验室回归 | [test/server.mjs](test/server.mjs) 和 [test/lifecycle.test.mjs](test/lifecycle.test.mjs) |

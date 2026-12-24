@@ -9,7 +9,7 @@ import { renderSite } from './sites.mjs'
 import { createSubmissions } from './submissions.mjs'
 import { sqliteSubmissions } from './submission-store.mjs'
 import { samplingPage } from './sampling.mjs'
-import { inspectWithRetry } from './inspection.mjs'
+import { inspectionDecision, inspectWithRetry } from './inspection.mjs'
 import { buildHTML } from './scripts/export-html.mjs'
 
 const host = '127.0.0.1'
@@ -125,20 +125,15 @@ async function inspect(context, site, transientId) {
   } finally {
     await page.close()
   }
-  const { observedRevision, fingerprint = null, issue, retry } = result
+  const { observedRevision, fingerprint = null, issue } = result
   const latest = getSite.get(site.id)
   if (start.revision !== latest.revision || (observedRevision && observedRevision !== latest.revision)) return
-  let status = 'active'
-  if (issue) status = 'paused'
-  else if (['paused', 'ready'].includes(latest.status)) status = 'ready'
+  const { status, changed, action, detail } = inspectionDecision(latest, result)
   transaction(() => {
     db.prepare(`UPDATE sites SET status = ?, checked_at = ?, checked_revision = ?,
       fingerprint = ?, reason = ? WHERE id = ?`)
       .run(status, new Date().toISOString(), latest.revision, fingerprint, issue, site.id)
-    if (retry || status !== latest.status || latest.checked_revision !== latest.revision || fingerprint !== latest.fingerprint || issue !== latest.reason) {
-      const labels = { active: retry ? '重试通过' : '检查通过', paused: '暂停分发', ready: '复检通过' }
-      record(site.id, labels[status], `版本 ${latest.revision} · ${retry}${issue ?? '核心功能通过。'}`)
-    }
+    if (changed) record(site.id, action, detail)
   })
 }
 
@@ -221,6 +216,7 @@ const files = new Map([
   ['/', ['index.html', 'text/html']],
   ['/app.js', ['app.js', 'text/javascript']],
   ['/studio.js', ['studio.js', 'text/javascript']],
+  ['/choices.js', ['choices.js', 'text/javascript']],
   ['/studio.css', ['studio.css', 'text/css']],
   ['/style.css', ['style.css', 'text/css']],
 ])

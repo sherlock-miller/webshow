@@ -1,4 +1,5 @@
 import { setupStudio } from './studio.js'
+import { submissionChoices } from './choices.js'
 
 const byId = (id) => document.getElementById(id)
 const offline = globalThis.webshowOffline
@@ -30,8 +31,18 @@ function storage(name) {
 }
 const session = storage('sessionStorage')
 const local = storage('localStorage')
+// Offline submissions exist only in this document. Don't restore a search
+// pointing to an item that disappeared when the file was reopened.
+const temporaryEntry = (id) => offline && id?.startsWith('entry-')
+if (temporaryEntry(session.getItem('webshow-current'))) {
+  for (const key of ['current', 'search', 'filter', 'scroll']) session.removeItem('webshow-' + key)
+}
 const labels = { pending: '等待首检', active: '推荐中', paused: '已暂停', ready: '复检通过 · 待恢复' }
-const filters = ['全部', '科研演示', '课程笔记', '实用工具', '互动创意', '收藏']
+const filters = ['全部', ...submissionChoices.type, '收藏']
+for (const [field, options] of Object.entries(submissionChoices)) {
+  const select = byId('entry-' + field)
+  for (const label of options) select.add(new Option(label, label))
+}
 const topics = [
   { key: 'science', name: '动手学科学', themes: ['orbit', 'notes', 'sampling'], summary: '调参数、读笔记，在实验里理解科学。' },
   { key: 'design', name: '设计工具箱', themes: ['palette', 'aspect'], summary: '从挑一款颜色到定下画幅尺寸。' },
@@ -39,13 +50,15 @@ const topics = [
 ]
 const defaultTitle = byId('discover-title').firstChild.textContent
 const defaultSubtitle = byId('discover-subtitle').textContent
+const narrowScreen = window.matchMedia('(max-width: 680px)')
+let includeOtherDevices = false
 let sites = []
 let searchIndex = new Map()
 let selection = session.getItem('webshow-current') || ''
 function readSaved() {
   try {
     const ids = JSON.parse(local.getItem('webshow-saved') || '[]')
-    if (Array.isArray(ids)) return new Set(ids.filter((id) => typeof id === 'string'))
+    if (Array.isArray(ids)) return new Set(ids.filter((id) => typeof id === 'string' && !temporaryEntry(id)))
   } catch { /* A partial or outdated record should not block the discovery page. */ }
   return new Set()
 }
@@ -80,14 +93,20 @@ function indexSite(site) {
   return [site.id, normalize(fields.join(' '))]
 }
 
+function suitsScreen(site) {
+  return site.device !== (narrowScreen.matches ? '仅桌面' : '仅手机')
+}
+
 function results() {
   const words = normalize(byId('search').value).trim().split(/\s+/)
   const topic = topics.find(({ name }) => name === filter)
-  return sites.filter((site) => {
+  const matches = sites.filter((site) => {
     const matchesFilter = topic ? topic.themes.includes(site.theme)
       : filter === '全部' || filter === site.type || (filter === '收藏' && saved.has(site.id))
     return matchesFilter && words.every((word) => searchIndex.get(site.id).includes(word))
   })
+  const compatible = matches.filter(suitsScreen)
+  return { visible: includeOtherDevices ? matches : compatible, restricted: matches.length - compatible.length }
 }
 
 function select(id) {
@@ -96,7 +115,7 @@ function select(id) {
 }
 
 function advance(offset) {
-  const visible = results()
+  const { visible } = results()
   if (visible.length < 2) return
   const index = visible.findIndex(({ id }) => id === selection)
   select(visible[(index + offset + visible.length) % visible.length].id)
@@ -114,7 +133,12 @@ function externalCard(site) {
 }
 
 function renderFeed() {
-  const visible = results()
+  const { visible, restricted } = results()
+  byId('device-note').hidden = !restricted && !includeOtherDevices
+  const other = narrowScreen.matches ? '桌面' : '手机'
+  byId('device-message').textContent = includeOtherDevices ? '正在显示所有设备的作品。'
+    : '已隐藏 ' + restricted + ' 个仅适合' + other + '的作品。'
+  byId('device-toggle').textContent = includeOtherDevices ? '只看适配作品' : '显示全部设备'
   const site = visible.find(({ id }) => id === selection) ?? visible[0]
   byId('feature').hidden = !site
   byId('empty').hidden = Boolean(site)
@@ -199,13 +223,9 @@ async function fetchJSON(path, method = 'GET', body) {
   return data
 }
 
-async function refreshFeed() {
-  const request = ++feedRequest
-  const data = await fetchJSON('/api/feed')
-  if (request !== feedRequest) return
-  if (feedLoaded && (sites === data.sites || (offline && JSON.stringify(sites) === JSON.stringify(data.sites)))) return
+function displaySites(next) {
   feedLoaded = true
-  sites = data.sites
+  sites = next
   searchIndex = new Map(sites.map(indexSite))
   updateTopics()
   renderFeed()
@@ -213,6 +233,18 @@ async function refreshFeed() {
     window.scrollTo(0, returnY)
     returnY = 0
   }
+}
+
+async function refreshFeed(changed) {
+  const request = ++feedRequest
+  // A confirmed edit or withdrawal is authoritative even if the next GET fails.
+  if (changed && changed.status !== 'active' && sites.some(({ id }) => id === changed.id)) {
+    displaySites(sites.filter(({ id }) => id !== changed.id))
+  }
+  const data = await fetchJSON('/api/feed')
+  if (request !== feedRequest) return
+  if (feedLoaded && (sites === data.sites || (offline && JSON.stringify(sites) === JSON.stringify(data.sites)))) return
+  displaySites(data.sites)
 }
 
 function restoreSite({ id, revision }) {
@@ -363,13 +395,21 @@ const topicButtons = topics.map((topic) => {
 
 function updateTopics() {
   for (const { topic, count, button } of topicButtons) {
-    const total = sites.filter((site) => topic.themes.includes(site.theme)).length
+    const total = sites.filter((site) => topic.themes.includes(site.theme) && (includeOtherDevices || suitsScreen(site))).length
     button.disabled = !total
     button.ariaPressed = String(filter === topic.name)
     count.textContent = total + ' 个作品'
   }
 }
 byId('topics-open').onclick = () => byId('topic-dialog').showModal()
+
+function setDeviceMode(includeAll) {
+  includeOtherDevices = includeAll
+  updateTopics()
+  renderFeed()
+}
+byId('device-toggle').onclick = () => setDeviceMode(!includeOtherDevices)
+narrowScreen.addEventListener('change', () => setDeviceMode(false))
 
 function renderFilters() {
   const topic = topics.find(({ name }) => name === filter)
@@ -389,6 +429,7 @@ const studio = setupStudio({
   request: fetchJSON, element, offline: Boolean(offline), refreshFeed, openTab,
   showEntry(id) {
     selection = id
+    if (sites.some((site) => site.id === id && !suitsScreen(site))) includeOtherDevices = true
     clearSearch()
     openTab('discover')
     applyFilter('全部')
@@ -399,7 +440,7 @@ for (const id of views) byId(id + '-tab').onclick = () => openTab(id)
 byId('prev').onclick = () => advance(-1)
 byId('next').onclick = () => advance(1)
 byId('shuffle').onclick = () => {
-  const others = results().filter(({ id }) => id !== selection)
+  const others = results().visible.filter(({ id }) => id !== selection)
   if (others.length) select(others[Math.floor(Math.random() * others.length)].id)
 }
 byId('search').oninput = () => {
@@ -413,7 +454,7 @@ byId('reset').onclick = () => {
 byId('save').onclick = () => {
   if (saved.has(selection)) saved.delete(selection)
   else saved.add(selection)
-  local.setItem('webshow-saved', JSON.stringify([...saved]))
+  local.setItem('webshow-saved', JSON.stringify([...saved].filter((id) => !temporaryEntry(id))))
   renderFeed()
 }
 byId('scan').onclick = () => perform('/api/audit/scan', '正在使用浏览器检查原站…')
@@ -453,7 +494,7 @@ document.addEventListener('visibilitychange', () => {
 })
 window.addEventListener('storage', (event) => {
   if (event.key === 'webshow-saved' || event.key === null) {
-    saved = readSaved()
+    saved = new Set([...readSaved(), ...[...saved].filter(temporaryEntry)])
     renderFeed()
   }
 })
