@@ -9,6 +9,7 @@ import { renderSite } from './sites.mjs'
 import { createSubmissions } from './submissions.mjs'
 import { sqliteSubmissions } from './submission-store.mjs'
 import { samplingPage } from './sampling.mjs'
+import { inspectWithRetry } from './inspection.mjs'
 
 const host = '127.0.0.1'
 const appPort = Number(process.env.WEBSHOW_PORT ?? 4173)
@@ -37,12 +38,14 @@ for (const site of catalog) addSite.run(site.id)
 const getSite = db.prepare('SELECT * FROM sites WHERE id = ?')
 const addEvent = db.prepare('INSERT INTO events (site_id, time, action, detail) VALUES (?, ?, ?, ?)')
 const record = (id, action, detail) => addEvent.run(id, new Date().toISOString(), action, detail)
+const snapshots = new Map()
 
 function transaction(action) {
   db.exec('BEGIN')
   try {
     action()
     db.exec('COMMIT')
+    snapshots.delete('/api/feed')
   } catch (error) {
     db.exec('ROLLBACK')
     throw error
@@ -86,20 +89,17 @@ async function getBrowser() {
   return browser
 }
 
-async function inspect(context, site) {
-  const page = await context.newPage()
-  const start = getSite.get(site.id)
+async function checkPage(page, site) {
+  const url = authorOrigin + '/' + site.id
+  const response = await page.goto(url, {
+    waitUntil: 'domcontentloaded', timeout: 5000,
+  }).catch(() => null)
+  if (!response?.ok()) return { http: response?.status() ?? 0 }
+  const observedRevision = Number(response.headers()['x-webshow-revision'])
   let fingerprint = null
   let issue = null
-  let observedRevision = null
   try {
-    const response = await page.goto(`${authorOrigin}/${site.id}`, {
-      waitUntil: 'domcontentloaded', timeout: 5000,
-    })
-    if (!response?.ok() || page.url() !== `${authorOrigin}/${site.id}`) {
-      throw new Error('原站不可达或地址发生变化')
-    }
-    observedRevision = Number(response.headers()['x-webshow-revision'])
+    if (page.url() !== url) throw new Error('原站地址发生变化')
     const main = page.locator('main')
     const body = await main.innerText({ timeout: 2000 })
     if (!body.trim()) throw new Error('页面主体为空')
@@ -108,9 +108,26 @@ async function inspect(context, site) {
     await checks[site.id](page)
   } catch {
     issue = fingerprint ? `核心功能未通过：${site.task}` : '原站无法读取或页面主体未正常加载。'
+  }
+  return { observedRevision, fingerprint, issue }
+}
+
+async function inspect(context, site, transientId) {
+  const page = await context.newPage()
+  const start = getSite.get(site.id)
+  let result
+  try {
+    if (site.id === transientId) {
+      // Only the inspector sees the one-off outage. Visitors keep using the original page.
+      await page.route(authorOrigin + '/' + site.id, (route) => route.fulfill({
+        status: 503, contentType: 'text/plain', body: 'Temporarily unavailable',
+      }), { times: 1 })
+    }
+    result = await inspectWithRetry(() => checkPage(page, site))
   } finally {
     await page.close()
   }
+  const { observedRevision, fingerprint = null, issue, retry } = result
   const latest = getSite.get(site.id)
   if (start.revision !== latest.revision || (observedRevision && observedRevision !== latest.revision)) return
   let status = 'active'
@@ -120,15 +137,15 @@ async function inspect(context, site) {
     db.prepare(`UPDATE sites SET status = ?, checked_at = ?, checked_revision = ?,
       fingerprint = ?, reason = ? WHERE id = ?`)
       .run(status, new Date().toISOString(), latest.revision, fingerprint, issue, site.id)
-    if (status !== latest.status || latest.checked_revision !== latest.revision || fingerprint !== latest.fingerprint || issue !== latest.reason) {
-      const labels = { active: '检查通过', paused: '暂停分发', ready: '复检通过' }
-      record(site.id, labels[status], `版本 ${latest.revision} · ${issue ?? '核心功能通过。'}`)
+    if (retry || status !== latest.status || latest.checked_revision !== latest.revision || fingerprint !== latest.fingerprint || issue !== latest.reason) {
+      const labels = { active: retry ? '重试通过' : '检查通过', paused: '暂停分发', ready: '复检通过' }
+      record(site.id, labels[status], `版本 ${latest.revision} · ${retry}${issue ?? '核心功能通过。'}`)
     }
   })
 }
 
 let running
-function scan() {
+function scan(transientId) {
   running ??= (async () => {
     const context = await (await getBrowser()).newContext({
       viewport: { width: 390, height: 844 }, serviceWorkers: 'block', acceptDownloads: false,
@@ -139,7 +156,14 @@ function scan() {
         const approved = target.origin === authorOrigin && catalog.some(({ id }) => target.pathname === `/${id}`)
         return approved ? route.continue() : route.abort()
       })
-      for (const site of catalog) await inspect(context, site)
+      // Use a small fixed pool. A slow site should not block every other inspection.
+      const pending = catalog.values()
+      async function worker() {
+        for (const site of pending) await inspect(context, site, transientId)
+      }
+      const results = await Promise.allSettled(Array.from({ length: 3 }, worker))
+      const failure = results.find((result) => result.status === 'rejected')
+      if (failure) throw failure.reason
     } finally {
       await context.close()
     }
@@ -150,6 +174,24 @@ function scan() {
 function send(res, status, value, type = 'application/json; charset=utf-8', headers = {}) {
   res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', ...headers })
   res.end(type.startsWith('application/json') ? JSON.stringify(value) : value)
+}
+
+// Cache only in this process. The browser holds the last response in memory
+// and asks for changed content, including after a server restart.
+function poll(req, res, path, read) {
+  let snapshot = snapshots.get(path)
+  if (!snapshot) {
+    const body = JSON.stringify(read())
+    const tag = '"' + createHash('sha256').update(body).digest('base64url') + '"'
+    snapshot = { body, tag }
+    // Audit timestamps and the in-progress flag change during each inspection.
+    if (path !== '/api/audit') snapshots.set(path, snapshot)
+  }
+  const current = req.headers['if-none-match'] === snapshot.tag
+  res.writeHead(current ? 304 : 200, {
+    'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ETag: snapshot.tag,
+  })
+  res.end(current ? undefined : snapshot.body)
 }
 
 function list() {
@@ -193,20 +235,21 @@ const app = createServer(async (req, res) => {
     return
   }
   if (req.method === 'GET' && path === '/api/feed') {
-    const sites = list().filter(({ status }) => status === 'active')
-      .map(({ broken, revision, checked_at, checked_revision, fingerprint, reason, ...site }) =>
-        ({ ...site, version: checked_revision, previewVersion: revision }))
-    send(res, 200, { sites: [...sites, ...submissions.feed()] })
-    return
+    return poll(req, res, path, () => {
+      const sites = list().filter(({ status }) => status === 'active')
+        .map(({ broken, revision, checked_at, checked_revision, fingerprint, reason, ...site }) =>
+          ({ ...site, version: checked_revision, previewVersion: revision }))
+      return { sites: [...sites, ...submissions.feed()] }
+    })
   }
   if (req.method === 'GET' && path === '/api/audit') {
-    send(res, 200, { sites: list(), demos: demoFailures, interval, running: Boolean(running),
-      events: db.prepare('SELECT * FROM events ORDER BY id DESC LIMIT 30').all() })
-    return
+    return poll(req, res, path, () => ({
+      sites: list(), demos: demoFailures, interval, running: Boolean(running),
+      events: db.prepare('SELECT * FROM events ORDER BY id DESC LIMIT 30').all(),
+    }))
   }
   if (req.method === 'GET' && path === '/api/submissions') {
-    send(res, 200, submissions.request(path, 'GET'))
-    return
+    return poll(req, res, path, () => submissions.request(path, 'GET'))
   }
   if (req.method !== 'POST') {
     send(res, 404, { error: '页面不存在。' })
@@ -219,15 +262,24 @@ const app = createServer(async (req, res) => {
   try {
     if (path === '/api/submissions' || path.startsWith('/api/submissions/')) {
       const result = submissions.request(path, 'POST', await readJSON(req))
+      if (result.item && !result.duplicate) {
+        snapshots.delete('/api/submissions')
+        snapshots.delete('/api/feed')
+      }
       send(res, path === '/api/submissions' ? 201 : 200, result)
       return
     }
-    const update = path.match(/^\/api\/demo\/([\w-]+)\/(break|fix)$/)
+    const update = path.match(/^\/api\/demo\/([\w-]+)\/(break|fix|transient)$/)
     const restore = path.match(/^\/api\/audit\/([\w-]+)\/restore$/)
     if (path === '/api/audit/scan') {
       await scan()
     } else if (update && Object.hasOwn(demoFailures, update[1])) {
       const [, id, action] = update
+      if (action === 'transient') {
+        if (running) return send(res, 409, { error: '请等待本轮巡检结束后再模拟断连。' })
+        await scan(id)
+        return send(res, 200, { ok: true })
+      }
       const broken = Number(action === 'break')
       const previous = getSite.get(id)
       if (previous.broken !== broken) transaction(() => {

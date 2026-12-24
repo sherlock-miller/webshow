@@ -1,5 +1,5 @@
 // This function is embedded in the HTML download and must not depend on Node.js.
-export function createOfflineDemo({ catalog, pages, styles, demos, sample, samplingPage }, siteDocument, createSubmissions) {
+export function createOfflineDemo({ catalog, pages, styles, demos, sample, samplingPage }, { siteDocument, createSubmissions, inspectWithRetry }) {
   const sites = catalog.map((item) => ({
     ...item, revision: 1, broken: false, status: 'pending', checked_revision: null,
     address: '离线作品 / ' + item.id,
@@ -95,18 +95,27 @@ export function createOfflineDemo({ catalog, pages, styles, demos, sample, sampl
     })
   }
 
-  async function scan() {
+  async function scan(transientId) {
     await Promise.all(sites.map(async (site) => {
       const revision = site.revision
-      const passed = await inspect(site)
+      let offlineOnce = site.id === transientId
+      const { issue, retry } = await inspectWithRetry(async () => {
+        if (offlineOnce) {
+          offlineOnce = false
+          return { http: 503 }
+        }
+        return { issue: await inspect(site) ? null : '核心功能未通过：' + site.task }
+      })
       if (revision !== site.revision) return
+      const previous = site.status
       const needsReview = site.status === 'paused' || site.status === 'ready'
-      site.status = passed ? (needsReview ? 'ready' : 'active') : 'paused'
+      site.status = issue ? 'paused' : needsReview ? 'ready' : 'active'
       site.checked_at = new Date().toISOString()
+      if (!retry && previous === site.status && site.checked_revision === revision && site.reason === issue) return
       site.checked_revision = revision
-      site.reason = passed ? null : '核心功能未通过：' + site.task
-      const action = { active: '检查通过', ready: '复检通过', paused: '暂停分发' }[site.status]
-      record(site, action, '版本 ' + revision + ' · ' + (site.reason ?? '核心功能通过。'))
+      site.reason = issue
+      const action = { active: retry ? '重试通过' : '检查通过', ready: '复检通过', paused: '暂停分发' }[site.status]
+      record(site, action, '版本 ' + revision + ' · ' + retry + (issue ?? '核心功能通过。'))
     }))
   }
 
@@ -125,6 +134,7 @@ export function createOfflineDemo({ catalog, pages, styles, demos, sample, sampl
     const [, , area, id, action] = route.split('/')
     const site = sites.find((item) => item.id === id)
     if (!site) throw new Error('作品不存在。')
+    if (area === 'demo' && demos[id] && action === 'transient') return scan(id)
     if (area === 'demo' && demos[id] && ['break', 'fix'].includes(action)) {
       const broken = action === 'break'
       if (broken === site.broken) return

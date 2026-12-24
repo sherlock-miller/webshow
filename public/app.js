@@ -184,12 +184,18 @@ function renderFeed() {
   }))
 }
 
+const snapshots = new Map()
 async function fetchJSON(path, method = 'GET', body) {
   if (offline) return offline.request(path, method, body)
+  const previous = method === 'GET' && snapshots.get(path)
   const options = body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}
+  if (previous) options.headers = { 'If-None-Match': previous.tag }
   const response = await fetch(path, { method, ...options })
+  if (response.status === 304 && previous) return previous.data
   const data = await response.json()
   if (!response.ok) throw Object.assign(new Error(data.error), { status: response.status })
+  const tag = response.headers.get('etag')
+  if (method === 'GET' && tag && snapshots.get(path) === previous) snapshots.set(path, { tag, data })
   return data
 }
 
@@ -197,7 +203,7 @@ async function refreshFeed() {
   const request = ++feedRequest
   const data = await fetchJSON('/api/feed')
   if (request !== feedRequest) return
-  if (feedLoaded && JSON.stringify(sites) === JSON.stringify(data.sites)) return
+  if (feedLoaded && (sites === data.sites || (offline && JSON.stringify(sites) === JSON.stringify(data.sites)))) return
   feedLoaded = true
   sites = data.sites
   searchIndex = new Map(sites.map(indexSite))
@@ -233,6 +239,7 @@ function renderAudit({ sites: audited, events, interval, running, demos }) {
   demoSelect.onchange = () => renderDemo(audited, demos)
   renderDemo(audited, demos)
   byId('scan').disabled = actionPending || running
+  byId('transient').disabled = actionPending || running
   byId('audit-status').textContent = running ? '正在使用浏览器检查原站…'
     : interval ? `自动巡检间隔 ${interval / 1000} 秒` : '仅手动巡检'
   byId('health').replaceChildren(...audited.map((site) => {
@@ -273,7 +280,7 @@ async function refreshAudit() {
 async function perform(path, message) {
   if (actionPending) return
   actionPending = true
-  for (const id of ['scan', 'demo-select', 'break', 'fix', 'restore']) byId(id).disabled = true
+  for (const id of ['scan', 'demo-select', 'break', 'fix', 'restore', 'transient']) byId(id).disabled = true
   byId('audit-status').textContent = message
   let error
   try {
@@ -412,6 +419,7 @@ byId('save').onclick = () => {
 byId('scan').onclick = () => perform('/api/audit/scan', '正在使用浏览器检查原站…')
 byId('break').onclick = () => perform(`/api/demo/${demoSelect.value}/break`, '正在发布故障版本…')
 byId('fix').onclick = () => perform(`/api/demo/${demoSelect.value}/fix`, '正在发布修复版本…')
+byId('transient').onclick = () => perform(`/api/demo/${demoSelect.value}/transient`, '正在模拟断连并重新检查…')
 
 document.addEventListener('keydown', (event) => {
   if (view !== 'discover' || event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input, button, a')) return
@@ -450,6 +458,6 @@ window.addEventListener('storage', (event) => {
   }
 })
 window.addEventListener('focus', refreshViews)
-if (!offline) setInterval(refreshViews, 2500)
+if (!offline) setInterval(() => { if (!document.hidden) refreshViews() }, 2500)
 renderFilters()
 refreshViews()

@@ -12,7 +12,7 @@
 | --- | --- |
 | 示例条目和原站页面 | [catalog.mjs](catalog.mjs)、[sites.mjs](sites.mjs) 和 [sampling.mjs](sampling.mjs) |
 | 发现、搜索、筛选、收藏、巡检台 | [public/index.html](public/index.html)、[public/app.js](public/app.js) 和 [public/style.css](public/style.css) |
-| 巡检断言、状态更新、API 和两个本地服务 | [server.mjs](server.mjs) |
+| 巡检断言、状态更新、API 和两个本地服务 | [server.mjs](server.mjs) 和 [inspection.mjs](inspection.mjs) |
 | 投稿、作者演示、人工复核 | [规则说明](docs/submissions.md)、[public/studio.js](public/studio.js)、[public/studio.css](public/studio.css) |
 | 两版共用的投稿规则与 SQLite 存储 | [submissions.mjs](submissions.mjs)、[submission-store.mjs](submission-store.mjs) |
 | 单文件构建与离线运行 | [scripts/export-html.mjs](scripts/export-html.mjs)、[scripts/offline.mjs](scripts/offline.mjs) |
@@ -22,6 +22,10 @@
 | 触摸手势、筛选、收藏和返回位置 | [test/discovery.mjs](test/discovery.mjs) |
 
 巡检为每个示例执行约定的浏览器操作。新站点等待首检，通过后进入推荐，失败后暂停分发。暂停的站点复检通过时进入待恢复，恢复前会核对当前版本。发现和搜索共同使用 `/api/feed` 返回的可分发条目。
+
+服务版每轮最多并行检查三个本地示例。连接失败、超时或 HTTP 408、429、500、502、503、504 会等待 200 毫秒后重试一次。页面已加载但核心操作失败时直接记录原因。断连演示只拦截巡检浏览器对示例的一次请求。离线版在页面内模拟首次 503，随后在隔离的预览里实际操作作品。
+
+前台页面每 2.5 秒校验所需数据，后台页面在切回时刷新。发现、投稿和巡检接口使用 ETag 校验内容，未变化时返回 HTTP 304。发布、审核、修订或撤回后要确保列表和时间线都能及时更新。
 
 ### 用画幅换算器读懂一次更新
 

@@ -112,6 +112,20 @@ test('投稿与复查体验', { timeout: 90000 }, async (t) => {
     assert.equal(await result.textContent(), '3 Hz')
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360)
   })
+  await t.test('再次打开投稿用上次内容校验，保留尚未提交的文字', async () => {
+    const page = await open()
+    const tab = page.getByRole('button', { name: '投稿', exact: true })
+    await tab.click()
+    const field = page.getByLabel('推荐理由')
+    await field.fill('尚未提交的文字')
+    await page.getByRole('button', { name: '发现', exact: true }).click()
+    const next = page.waitForResponse(origin + '/api/submissions')
+    await tab.click()
+    const response = await next
+    assert.equal(response.status(), 304)
+    assert.equal(await field.inputValue(), '尚未提交的文字')
+    await page.close()
+  })
   await t.test('推荐者分两步填表，预览不会访问投稿地址，刷新仍能查看状态', async (reader) => {
     const page = await open()
     const button = (name) => page.getByRole('button', { name, exact: true })

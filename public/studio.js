@@ -254,7 +254,7 @@ export function setupStudio({ request, element, offline, refreshFeed, showEntry,
     const data = await request('/api/submissions')
     if (id < appliedId) return
     appliedId = id
-    const value = JSON.stringify(data)
+    const value = offline ? JSON.stringify(data) : data
     if (last === value) return
     last = value
     const first = !items

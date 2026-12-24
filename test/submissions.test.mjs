@@ -137,4 +137,39 @@ test('投稿与人工复查', { timeout: 45000 }, async (t) => {
       assert.equal(await listed(item.id), undefined)
     })
   })
+
+  await t.test('轮询只取变化的内容，新投稿和审核立即使相应页面更新', async () => {
+    const poll = async (route, previous, expected = 200) => {
+      const headers = previous ? { 'If-None-Match': previous } : {}
+      const response = await fetch(origin + route, { headers })
+      assert.equal(response.status, expected, route)
+      const tag = response.headers.get('etag')
+      assert.ok(tag, '每个响应都要能标识内容版本')
+      if (expected === 304) {
+        assert.equal(tag, previous)
+        assert.equal(await response.text(), '')
+      } else if (previous) {
+        assert.notEqual(tag, previous)
+      }
+      return tag
+    }
+    await post('/api/audit/scan', {})
+    const feed = '/api/feed'
+    const audit = await poll('/api/audit')
+    const before = await poll(feed)
+    const inbox = await poll(path)
+    await poll('/api/audit', audit, 304)
+    await poll(path, inbox, 304)
+    const { item } = await post(path, { ...candidate, url: 'https://sky.example/december' }, 201)
+    await poll(feed, before, 304)
+    const pending = await poll(path, inbox)
+    await post(path + '/' + item.id + '/review', { ...approve, revision: 1 })
+    await poll(path, pending)
+    const published = await poll(feed, before)
+    await poll(feed, published, 304)
+    assert.ok(await listed(item.id))
+    await post(path + '/' + item.id + '/withdraw', { revision: 1 })
+    await poll(feed, published)
+    assert.equal(await listed(item.id), undefined)
+  })
 })

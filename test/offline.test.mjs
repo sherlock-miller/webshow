@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
 import { buildHTML } from '../scripts/export-html.mjs'
 import { verifySearch, verifyTopics } from './discovery.mjs'
+import { verifyTransient } from './inspection.mjs'
 
 test('单文件离线打开、体验五个作品、巡检暂停与恢复', { timeout: 45000 }, async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'Webshow 离线测试-'))
@@ -66,6 +67,7 @@ test('单文件离线打开、体验五个作品、巡检暂停与恢复', { tim
   const status = (name) => health.getByText(name, { exact: true }).waitFor()
   await click('audit-tab')
   await page.locator('#demo-select').selectOption('aspect')
+  await verifyTransient(page, '画幅换算器')
   await click('break')
   await click('scan')
   await status('已暂停')

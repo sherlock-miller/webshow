@@ -5,6 +5,7 @@ import { createOfflineDemo } from './offline.mjs'
 import { createSubmissions } from '../submissions.mjs'
 import { samplingPage } from '../sampling.mjs'
 import { setupStudio } from '../public/studio.js'
+import { inspectWithRetry } from '../inspection.mjs'
 
 const read = (path) => readFile(new URL('../' + path, import.meta.url), 'utf8')
 
@@ -58,7 +59,10 @@ export async function buildHTML() {
   const entry = app.replace("import { setupStudio } from './studio.js'", () => setupStudio.toString())
   if (entry === app || /^\s*import\s/m.test(entry)) throw new Error('请检查离线版入口依赖。')
   const script = `
-    globalThis.webshowOffline = (${createOfflineDemo.toString()})(${data}, ${siteDocument.toString()}, ${createSubmissions.toString()})
+    globalThis.webshowOffline = (${createOfflineDemo.toString()})(${data}, {
+      siteDocument: ${siteDocument.toString()}, createSubmissions: ${createSubmissions.toString()},
+      inspectWithRetry: ${inspectWithRetry.toString()},
+    })
     document.getElementById('guide-open').onclick = () => document.getElementById('guide').showModal()
     document.querySelector('.brand').onclick = () => openTab('discover')
     ${entry}

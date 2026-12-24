@@ -9,7 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
 import { catalog } from '../catalog.mjs'
 import { verifyDiscovery, verifySearch, verifyTopics } from './discovery.mjs'
-import { verifyAspectLifecycle } from './inspection.mjs'
+import { verifyAspectLifecycle, verifyFailedRetry, verifyTransient } from './inspection.mjs'
 
 async function availablePort() {
   const socket = createServer()
@@ -69,6 +69,7 @@ test('发现作品、直达原站、巡检暂停与复审恢复', { timeout: 700
     await page.getByRole('heading', { name: '信号与系统笔记', exact: true }).waitFor()
     await page.getByRole('button', { name: '巡检台' }).click()
     const scan = page.getByRole('button', { name: '立即巡检' })
+    await t.test('临时断连自动重试，核心操作通过时不中断推荐', () => verifyTransient(page, '轨道实验室'))
     await page.getByRole('button', { name: '发布故障更新' }).click()
     await page.getByText('原站 v2 · 滑块故障').waitFor()
     assert.equal(await orbitStatus(), 'active', '作者发布与平台巡检分开')
@@ -107,6 +108,8 @@ test('发现作品、直达原站、巡检暂停与复审恢复', { timeout: 700
       await verifySearch(reader)
       await verifyTopics(reader)
     })
+    await t.test('断连后重新访问仍有功能故障时暂停分发，保留两次检查的原因', () =>
+      verifyFailedRetry({ appOrigin, feed }))
     assert.deepEqual(pageErrors, [])
   } catch (error) {
     if (errors) console.error(errors)
