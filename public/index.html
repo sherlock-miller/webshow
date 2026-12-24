@@ -24,12 +24,18 @@
   <main class="shell">
     <section id="discover" aria-labelledby="discover-title">
       <div class="intro">
-        <div>
-          <h1 id="discover-title">发现独立网站<span>。</span></h1>
-          <p>每次遇见一个网站，打开就是作者的原站。</p>
+        <div class="discovery-heading">
+          <div class="title-row">
+            <h1 id="discover-title">发现独立网站<span>。</span></h1>
+            <button type="button" class="topics-open" id="topics-open" aria-pressed="false" aria-haspopup="dialog" aria-controls="topic-dialog">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5ZM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>
+              主题合集
+            </button>
+          </div>
+          <p id="discover-subtitle">每次遇见一个网站，打开就是作者的原站。</p>
         </div>
         <div class="discover-actions">
-          <label class="search"><span class="search-icon" aria-hidden="true"></span><input id="search" type="search" aria-label="搜索网站" placeholder="搜索网站、作者或类型"></label>
+          <label class="search"><span class="search-icon" aria-hidden="true"></span><input id="search" type="search" aria-label="搜索网站" placeholder="搜网站、作者或关键词" maxlength="160"></label>
           <button class="shuffle" id="shuffle" disabled>
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h2c6 0 8 12 14 12h2m-3-3 3 3-3 3M3 18h2c2 0 4-2 5-4m4-5c1-2 3-3 5-3h2m-3-3 3 3-3 3"/></svg>
             随机看看
@@ -192,6 +198,13 @@
       </section>
     </section>
   </main>
+  <dialog id="topic-dialog" aria-labelledby="topic-title">
+    <form method="dialog" class="topic-head">
+      <h2 id="topic-title">主题合集</h2>
+      <button aria-label="关闭主题合集">×</button>
+    </form>
+    <div id="topic-list"></div>
+  </dialog>
   <dialog id="studio-dialog" class="studio-dialog" aria-labelledby="dialog-title">
     <form id="studio-action">
       <div class="form-head">

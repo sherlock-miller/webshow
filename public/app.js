@@ -32,12 +32,26 @@ const session = storage('sessionStorage')
 const local = storage('localStorage')
 const labels = { pending: '等待首检', active: '推荐中', paused: '已暂停', ready: '复检通过 · 待恢复' }
 const filters = ['全部', '科研演示', '课程笔记', '实用工具', '互动创意', '收藏']
+const topics = [
+  { key: 'science', name: '动手学科学', themes: ['orbit', 'notes', 'sampling'], summary: '调参数、读笔记，在实验里理解科学。' },
+  { key: 'design', name: '设计工具箱', themes: ['palette', 'aspect'], summary: '从挑一款颜色到定下画幅尺寸。' },
+  { key: 'night', name: '夜空漫游', themes: ['orbit', 'lights'], summary: '看行星绕行，给夜里的城市点盏灯。' },
+]
+const defaultTitle = byId('discover-title').firstChild.textContent
+const defaultSubtitle = byId('discover-subtitle').textContent
 let sites = []
+let searchIndex = new Map()
 let selection = session.getItem('webshow-current') || ''
-const readSaved = () => new Set(JSON.parse(local.getItem('webshow-saved') || '[]'))
+function readSaved() {
+  try {
+    const ids = JSON.parse(local.getItem('webshow-saved') || '[]')
+    if (Array.isArray(ids)) return new Set(ids.filter((id) => typeof id === 'string'))
+  } catch { /* A partial or outdated record should not block the discovery page. */ }
+  return new Set()
+}
 let saved = readSaved()
 let filter = session.getItem('webshow-filter')
-if (!filters.includes(filter)) filter = '全部'
+if (!filters.includes(filter) && !topics.some((topic) => topic.name === filter)) filter = '全部'
 byId('search').value = session.getItem('webshow-search') || ''
 let returnY = Number(session.getItem('webshow-scroll'))
 let feedLoaded = false
@@ -55,12 +69,24 @@ function element(tag, css, text) {
   return node
 }
 
+function normalize(value) {
+  return value.normalize('NFKC').toLowerCase()
+}
+
+function indexSite(site) {
+  const memberships = topics.filter((topic) => topic.themes.includes(site.theme))
+  const fields = [site.name, site.author, site.type, site.description, site.task, site.expected,
+    site.device, site.login || '无需登录', site.address ?? site.url, ...memberships.map((topic) => topic.name)]
+  return [site.id, normalize(fields.join(' '))]
+}
+
 function results() {
-  const query = byId('search').value.trim().toLowerCase()
+  const words = normalize(byId('search').value).trim().split(/\s+/)
+  const topic = topics.find(({ name }) => name === filter)
   return sites.filter((site) => {
-    const matchesFilter = filter === '全部' || filter === site.type || (filter === '收藏' && saved.has(site.id))
-    return matchesFilter && [site.name, site.author, site.type, site.description, site.task, site.url]
-      .some((value) => value.toLowerCase().includes(query))
+    const matchesFilter = topic ? topic.themes.includes(site.theme)
+      : filter === '全部' || filter === site.type || (filter === '收藏' && saved.has(site.id))
+    return matchesFilter && words.every((word) => searchIndex.get(site.id).includes(word))
   })
 }
 
@@ -174,6 +200,8 @@ async function refreshFeed() {
   if (feedLoaded && JSON.stringify(sites) === JSON.stringify(data.sites)) return
   feedLoaded = true
   sites = data.sites
+  searchIndex = new Map(sites.map(indexSite))
+  updateTopics()
   renderFeed()
   if (returnY && sites.length && view === 'discover') {
     window.scrollTo(0, returnY)
@@ -294,11 +322,54 @@ function applyFilter(name) {
   filter = name
   session.setItem('webshow-filter', name)
   renderFilters()
-  byId('filters').querySelector('[aria-pressed=true]').focus({ preventScroll: true })
+  const current = byId('filters').querySelector('[aria-pressed=true]') ?? byId('topics-open')
+  current.focus({ preventScroll: true })
   renderFeed()
 }
 
+function clearSearch() {
+  byId('search').value = ''
+  session.removeItem('webshow-search')
+}
+
+const topicButtons = topics.map((topic) => {
+  const button = element('button', 'topic-option')
+  const art = element('span', 'topic-art ' + topic.key)
+  art.setAttribute('aria-hidden', 'true')
+  const copy = element('span', 'topic-copy')
+  const count = element('small')
+  const title = element('strong', '', topic.name)
+  title.append(count)
+  copy.append(title, element('span', '', topic.summary))
+  const arrow = element('span', 'topic-arrow', '→')
+  arrow.setAttribute('aria-hidden', 'true')
+  button.append(art, copy, arrow)
+  button.onclick = () => {
+    byId('topic-dialog').close()
+    clearSearch()
+    selection = ''
+    applyFilter(topic.name)
+  }
+  byId('topic-list').append(button)
+  return { topic, count, button }
+})
+
+function updateTopics() {
+  for (const { topic, count, button } of topicButtons) {
+    const total = sites.filter((site) => topic.themes.includes(site.theme)).length
+    button.disabled = !total
+    button.ariaPressed = String(filter === topic.name)
+    count.textContent = total + ' 个作品'
+  }
+}
+byId('topics-open').onclick = () => byId('topic-dialog').showModal()
+
 function renderFilters() {
+  const topic = topics.find(({ name }) => name === filter)
+  byId('topics-open').ariaPressed = String(Boolean(topic))
+  byId('discover-title').firstChild.textContent = topic?.name ?? defaultTitle
+  byId('discover-subtitle').textContent = topic?.summary ?? defaultSubtitle
+  updateTopics()
   byId('filters').replaceChildren(...filters.map((name) => {
     const option = element('button', name === filter ? 'filter selected' : 'filter', name)
     option.ariaPressed = String(name === filter)
@@ -311,8 +382,7 @@ const studio = setupStudio({
   request: fetchJSON, element, offline: Boolean(offline), refreshFeed, openTab,
   showEntry(id) {
     selection = id
-    byId('search').value = ''
-    session.removeItem('webshow-search')
+    clearSearch()
     openTab('discover')
     applyFilter('全部')
     byId('feature').scrollIntoView({ block: 'nearest' })
@@ -330,8 +400,7 @@ byId('search').oninput = () => {
   renderFeed()
 }
 byId('reset').onclick = () => {
-  byId('search').value = ''
-  session.removeItem('webshow-search')
+  clearSearch()
   applyFilter('全部')
 }
 byId('save').onclick = () => {

@@ -8,7 +8,7 @@ import { test } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
 import { catalog } from '../catalog.mjs'
-import { verifyDiscovery } from './discovery.mjs'
+import { verifyDiscovery, verifySearch, verifyTopics } from './discovery.mjs'
 import { verifyAspectLifecycle } from './inspection.mjs'
 
 async function availablePort() {
@@ -80,6 +80,9 @@ test('发现作品、直达原站、巡检暂停与复审恢复', { timeout: 700
     await page.getByRole('searchbox', { name: '搜索网站' }).fill('轨道')
     await page.getByText('没有符合条件的作品。').waitFor()
     assert.equal(await page.locator('iframe').count(), 0)
+    await page.getByRole('button', { name: '主题合集' }).click()
+    await page.getByRole('button', { name: /夜空漫游/ }).getByText('1 个作品').waitFor()
+    await page.keyboard.press('Escape')
     await page.getByRole('button', { name: '巡检台' }).click()
     await page.getByRole('button', { name: '发布修复' }).click()
     await page.getByText('原站 v3 · 功能正常').waitFor()
@@ -101,6 +104,8 @@ test('发现作品、直达原站、巡检暂停与复审恢复', { timeout: 700
       reader.setDefaultTimeout(5000)
       await reader.goto(appOrigin)
       await verifyDiscovery({ page: reader, authorPort })
+      await verifySearch(reader)
+      await verifyTopics(reader)
     })
     assert.deepEqual(pageErrors, [])
   } catch (error) {

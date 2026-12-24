@@ -6,6 +6,7 @@ import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
 import { buildHTML } from '../scripts/export-html.mjs'
+import { verifySearch, verifyTopics } from './discovery.mjs'
 
 test('单文件离线打开、体验五个作品、巡检暂停与恢复', { timeout: 45000 }, async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'Webshow 离线测试-'))
@@ -71,6 +72,9 @@ test('单文件离线打开、体验五个作品、巡检暂停与恢复', { tim
   await click('discover-tab')
   await page.locator('#empty').waitFor()
   assert.equal(await page.locator('#frame-wrap iframe').count(), 0)
+  await page.getByRole('button', { name: '主题合集' }).click()
+  await page.getByRole('button', { name: /设计工具箱/ }).getByText('1 个作品').waitFor()
+  await page.keyboard.press('Escape')
   await click('audit-tab')
   await click('fix')
   await click('scan')
@@ -87,6 +91,8 @@ test('单文件离线打开、体验五个作品、巡检暂停与恢复', { tim
   await click('guide-open')
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320)
   await page.keyboard.press('Escape')
+  await verifySearch(page)
+  await verifyTopics(page)
   assert.deepEqual(requests, [], '离线演示不应请求本机服务或网络资源')
   assert.deepEqual(errors, [])
 })

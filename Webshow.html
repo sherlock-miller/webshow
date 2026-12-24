@@ -66,6 +66,56 @@ nav { display: flex; gap: 25px; align-self: stretch; }
 .intro h1 { font-size: clamp(29px, 4.6vw, 53px); letter-spacing: -.065em; margin: 0 0 10px; font-weight: 730; }
 .intro h1 span { color: var(--accent); }
 .intro p { color: var(--muted); margin: 0; line-height: 1.55; font-size: 14px; }
+.title-row { display: flex; align-items: center; gap: clamp(8px,1.3vw,20px); margin-bottom: 10px; }
+.title-row h1 { margin: 0; }
+.topics-open {
+  display: inline-flex; align-items: center; gap: 7px; flex: none;
+  border: 1px solid #414252; border-radius: 7px; background: #20212b;
+  padding: 7px 10px; font-size: 13px; color: #d0cafa;
+}
+.topics-open svg { width: 16px; height: 16px; }
+.topics-open:hover, .topics-open[aria-pressed=true] { border-color: #8677b4; background: #302847; color: #ede7ff; }
+#topic-dialog {
+  width: min(520px,94vw); max-height: 91svh; border: 1px solid #383b48; padding: clamp(16px,3vw,27px);
+  color: var(--text); background: #181a21; border-radius: 16px;
+}
+#topic-dialog::backdrop { background: #060710cf; }
+.topic-head, .topic-option { display: flex; gap: 15px; align-items: center; justify-content: space-between; }
+.topic-head { margin-bottom: 15px; }
+.topic-head h2 { margin: 0; font-size: 23px; letter-spacing: -.03em; }
+.topic-head button { width: 38px; height: 38px; color: #cccddb; font-size: 24px; background: none; border: none; }
+#topic-list { display: grid; gap: 12px; }
+.topic-option {
+  width: 100%; border: 1px solid var(--line); border-radius: 11px; background: #20222c;
+  padding: 12px; color: var(--text); text-align: left;
+}
+.topic-option:hover:not(:disabled), .topic-option[aria-pressed=true] { background: #292a36; border-color: #897db8; }
+.topic-art { position: relative; width: 92px; height: 80px; flex: none; border-radius: 7px; overflow: hidden; }
+.topic-art::before, .topic-art::after { content: ""; position: absolute; }
+.topic-art.science {
+  background: radial-gradient(circle,#cafda6 0 4px,#91f5c754 5px,transparent 14px),
+    radial-gradient(circle at center, #34597d,#10233c);
+}
+.topic-art.science::before, .topic-art.science::after {
+  inset: 35% 7%; border: 1.5px solid #b2e4ff; border-radius: 50%; rotate: -34deg;
+}
+.topic-art.science::after { rotate: 34deg; }
+.topic-art.design { background: #4a3659; }
+.topic-art.design::before, .topic-art.design::after {
+  inset: 18% 27%; border-radius: 5px; rotate: -21deg; background: #bfaff9; box-shadow: -9px 5px #f39d86;
+}
+.topic-art.design::after { rotate: 10deg; left: 36%; right: 18%; background: linear-gradient(#ecf5ae 0 68%,#f8f8dd 68%); box-shadow: 0 1px 6px #19121b50; }
+.topic-art.night {
+  background: radial-gradient(circle at 68% 29%,#ffe094 0 9%,transparent 10%),linear-gradient(145deg,#141c46,#67538d);
+}
+.topic-art.night::before {
+  inset: 51% 0 0; background: radial-gradient(#ffcd86 1.4px,transparent 1.6px) 0 0/9px 10px #1f2239;
+  clip-path: polygon(0 28%,20% 28%,20% 0,39% 0,39% 45%,75% 45%,75% 15%,100% 15%,100% 100%,0 100%);
+}
+.topic-copy { display: grid; flex: 1; gap: 7px; font-size: 13px; line-height: 1.6; color: #c5c7d4; }
+.topic-copy strong { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; color: var(--text); font-size: 17px; }
+.topic-copy small { color: #b1b3c4; font-weight: 400; font-size: 12px; }
+.topic-arrow { color: #d8d2f9; font-size: 21px; }
 .discover-actions { display: flex; gap: 10px; }
 .shuffle { display: inline-flex; align-items: center; justify-content: center; gap: 7px; color: var(--accent); font-size: 13px; border: 1px solid #46563b; border-radius: 8px; background: #222b20; padding: 0 14px; white-space: nowrap; }
 .shuffle:hover:not(:disabled) { background: #2e3b27; border-color: #809968; }
@@ -164,6 +214,10 @@ nav { display: flex; gap: 25px; align-self: stretch; }
   .shuffle { padding-inline: 10px; }
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+@media (min-width: 681px) and (max-width: 740px) {
+  .search { width: 182px; }
+  .title-row h1 { font-size: 30px; }
+}
 @media (pointer: coarse) {
   .can-swipe .swipe-hint { display: block; }
   .arrow, .save, .primary, .action { min-height: 44px; }
@@ -179,6 +233,14 @@ nav { display: flex; gap: 25px; align-self: stretch; }
   .shell { padding-top: 17px; }
   .intro { align-items: stretch; flex-direction: column; gap: 11px; margin-bottom: 13px; }
   .intro h1 { margin-bottom: 4px; }
+  .title-row { margin-bottom: 4px; justify-content: space-between; }
+  .title-row h1 { margin-bottom: 0; }
+  .topics-open { padding: 7px 8px; font-size: 12px; gap: 5px; }
+  .topic-art { width: 68px; height: 68px; }
+  .topic-option { padding: 9px; gap: 10px; }
+  .topic-copy { font-size: 12px; gap: 3px; }
+  .topic-copy strong { font-size: 15px; }
+  .topic-arrow { display: none; }
   .intro p { font-size: 12px; }
   .search { flex: 1; min-width: 0; }
   .search input { padding: 9px 0; font-size: 16px; }
@@ -204,6 +266,8 @@ nav { display: flex; gap: 25px; align-self: stretch; }
   .log li { grid-template-columns: 56px 74px 1fr; font-size: 11px; }
 }
 @media (max-width: 350px) {
+  .title-row h1 { font-size: 26px; }
+  .topic-art { width: 54px; height: 58px; }
   .filters { display: grid; grid-template-columns: repeat(3, 1fr); }
   .local { display: none; }
   .header-inner { justify-content: space-between; }
@@ -369,12 +433,18 @@ nav { display: flex; gap: 25px; align-self: stretch; }
   <main class="shell">
     <section id="discover" aria-labelledby="discover-title">
       <div class="intro">
-        <div>
-          <h1 id="discover-title">发现独立网站<span>。</span></h1>
-          <p>离线体验五个互动网站，在预览里就能直接操作。</p>
+        <div class="discovery-heading">
+          <div class="title-row">
+            <h1 id="discover-title">发现独立网站<span>。</span></h1>
+            <button type="button" class="topics-open" id="topics-open" aria-pressed="false" aria-haspopup="dialog" aria-controls="topic-dialog">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5ZM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>
+              主题合集
+            </button>
+          </div>
+          <p id="discover-subtitle">离线体验五个互动网站，在预览里就能直接操作。</p>
         </div>
         <div class="discover-actions">
-          <label class="search"><span class="search-icon" aria-hidden="true"></span><input id="search" type="search" aria-label="搜索网站" placeholder="搜索网站、作者或类型"></label>
+          <label class="search"><span class="search-icon" aria-hidden="true"></span><input id="search" type="search" aria-label="搜索网站" placeholder="搜网站、作者或关键词" maxlength="160"></label>
           <button class="shuffle" id="shuffle" disabled>
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h2c6 0 8 12 14 12h2m-3-3 3 3-3 3M3 18h2c2 0 4-2 5-4m4-5c1-2 3-3 5-3h2m-3-3 3 3-3 3"/></svg>
             随机看看
@@ -537,6 +607,13 @@ nav { display: flex; gap: 25px; align-self: stretch; }
       </section>
     </section>
   </main>
+  <dialog id="topic-dialog" aria-labelledby="topic-title">
+    <form method="dialog" class="topic-head">
+      <h2 id="topic-title">主题合集</h2>
+      <button aria-label="关闭主题合集">×</button>
+    </form>
+    <div id="topic-list"></div>
+  </dialog>
   <dialog id="studio-dialog" class="studio-dialog" aria-labelledby="dialog-title">
     <form id="studio-action">
       <div class="form-head">
@@ -559,8 +636,8 @@ nav { display: flex; gap: 25px; align-self: stretch; }
       <p>Webshow 帮你发现个人创作者的作品。这个文件收录了五个互动示例，打开就能试。</p>
       <ol>
         <li><strong>动手试一试</strong>拖动「轨道实验室」的滑块，观察卫星快慢的变化。点「单独打开作品」可以在新标签页体验。</li>
-        <li><strong>找到喜欢的作品</strong>选「实用工具」，点「随机看看」换一个工具。点「收藏」后，可以在收藏分类里再找到它。</li>
-        <li><strong>让第六个作品登场</strong>在「投稿」里点「填入示例」，提交后去「巡检台」核对并收录。再回到「投稿」里点「查看作品」，试试采样观察室。</li>
+        <li><strong>找到喜欢的作品</strong>打开「主题合集」，选「设计工具箱」，点「随机看看」换一个工具。也可以点「全部」，搜索「手机 采样」。</li>
+        <li><strong>让第六个作品登场</strong>在「投稿」里点「填入示例」，提交后点「去审核」。打开作品，选择 4 Hz，核对观测频率为 1 Hz。审核通过后，回到「投稿」点「查看作品」。</li>
         <li><strong>看看故障怎么处理</strong>到「巡检台」发布故障更新，再点「立即巡检」。作品会暂停推荐。发布修复、再次巡检并确认恢复后，作品重新出现。</li>
       </ol>
       <p>刷新会清空演示投稿、故障和巡检记录。浏览器允许时会保留收藏。手动填写的外站链接只有在点击时才会联网。</p>
@@ -1225,12 +1302,26 @@ const session = storage('sessionStorage')
 const local = storage('localStorage')
 const labels = { pending: '等待首检', active: '推荐中', paused: '已暂停', ready: '复检通过 · 待恢复' }
 const filters = ['全部', '科研演示', '课程笔记', '实用工具', '互动创意', '收藏']
+const topics = [
+  { key: 'science', name: '动手学科学', themes: ['orbit', 'notes', 'sampling'], summary: '调参数、读笔记，在实验里理解科学。' },
+  { key: 'design', name: '设计工具箱', themes: ['palette', 'aspect'], summary: '从挑一款颜色到定下画幅尺寸。' },
+  { key: 'night', name: '夜空漫游', themes: ['orbit', 'lights'], summary: '看行星绕行，给夜里的城市点盏灯。' },
+]
+const defaultTitle = byId('discover-title').firstChild.textContent
+const defaultSubtitle = byId('discover-subtitle').textContent
 let sites = []
+let searchIndex = new Map()
 let selection = session.getItem('webshow-current') || ''
-const readSaved = () => new Set(JSON.parse(local.getItem('webshow-saved') || '[]'))
+function readSaved() {
+  try {
+    const ids = JSON.parse(local.getItem('webshow-saved') || '[]')
+    if (Array.isArray(ids)) return new Set(ids.filter((id) => typeof id === 'string'))
+  } catch { /* A partial or outdated record should not block the discovery page. */ }
+  return new Set()
+}
 let saved = readSaved()
 let filter = session.getItem('webshow-filter')
-if (!filters.includes(filter)) filter = '全部'
+if (!filters.includes(filter) && !topics.some((topic) => topic.name === filter)) filter = '全部'
 byId('search').value = session.getItem('webshow-search') || ''
 let returnY = Number(session.getItem('webshow-scroll'))
 let feedLoaded = false
@@ -1248,12 +1339,24 @@ function element(tag, css, text) {
   return node
 }
 
+function normalize(value) {
+  return value.normalize('NFKC').toLowerCase()
+}
+
+function indexSite(site) {
+  const memberships = topics.filter((topic) => topic.themes.includes(site.theme))
+  const fields = [site.name, site.author, site.type, site.description, site.task, site.expected,
+    site.device, site.login || '无需登录', site.address ?? site.url, ...memberships.map((topic) => topic.name)]
+  return [site.id, normalize(fields.join(' '))]
+}
+
 function results() {
-  const query = byId('search').value.trim().toLowerCase()
+  const words = normalize(byId('search').value).trim().split(/\s+/)
+  const topic = topics.find(({ name }) => name === filter)
   return sites.filter((site) => {
-    const matchesFilter = filter === '全部' || filter === site.type || (filter === '收藏' && saved.has(site.id))
-    return matchesFilter && [site.name, site.author, site.type, site.description, site.task, site.url]
-      .some((value) => value.toLowerCase().includes(query))
+    const matchesFilter = topic ? topic.themes.includes(site.theme)
+      : filter === '全部' || filter === site.type || (filter === '收藏' && saved.has(site.id))
+    return matchesFilter && words.every((word) => searchIndex.get(site.id).includes(word))
   })
 }
 
@@ -1367,6 +1470,8 @@ async function refreshFeed() {
   if (feedLoaded && JSON.stringify(sites) === JSON.stringify(data.sites)) return
   feedLoaded = true
   sites = data.sites
+  searchIndex = new Map(sites.map(indexSite))
+  updateTopics()
   renderFeed()
   if (returnY && sites.length && view === 'discover') {
     window.scrollTo(0, returnY)
@@ -1487,11 +1592,54 @@ function applyFilter(name) {
   filter = name
   session.setItem('webshow-filter', name)
   renderFilters()
-  byId('filters').querySelector('[aria-pressed=true]').focus({ preventScroll: true })
+  const current = byId('filters').querySelector('[aria-pressed=true]') ?? byId('topics-open')
+  current.focus({ preventScroll: true })
   renderFeed()
 }
 
+function clearSearch() {
+  byId('search').value = ''
+  session.removeItem('webshow-search')
+}
+
+const topicButtons = topics.map((topic) => {
+  const button = element('button', 'topic-option')
+  const art = element('span', 'topic-art ' + topic.key)
+  art.setAttribute('aria-hidden', 'true')
+  const copy = element('span', 'topic-copy')
+  const count = element('small')
+  const title = element('strong', '', topic.name)
+  title.append(count)
+  copy.append(title, element('span', '', topic.summary))
+  const arrow = element('span', 'topic-arrow', '→')
+  arrow.setAttribute('aria-hidden', 'true')
+  button.append(art, copy, arrow)
+  button.onclick = () => {
+    byId('topic-dialog').close()
+    clearSearch()
+    selection = ''
+    applyFilter(topic.name)
+  }
+  byId('topic-list').append(button)
+  return { topic, count, button }
+})
+
+function updateTopics() {
+  for (const { topic, count, button } of topicButtons) {
+    const total = sites.filter((site) => topic.themes.includes(site.theme)).length
+    button.disabled = !total
+    button.ariaPressed = String(filter === topic.name)
+    count.textContent = total + ' 个作品'
+  }
+}
+byId('topics-open').onclick = () => byId('topic-dialog').showModal()
+
 function renderFilters() {
+  const topic = topics.find(({ name }) => name === filter)
+  byId('topics-open').ariaPressed = String(Boolean(topic))
+  byId('discover-title').firstChild.textContent = topic?.name ?? defaultTitle
+  byId('discover-subtitle').textContent = topic?.summary ?? defaultSubtitle
+  updateTopics()
   byId('filters').replaceChildren(...filters.map((name) => {
     const option = element('button', name === filter ? 'filter selected' : 'filter', name)
     option.ariaPressed = String(name === filter)
@@ -1504,8 +1652,7 @@ const studio = setupStudio({
   request: fetchJSON, element, offline: Boolean(offline), refreshFeed, openTab,
   showEntry(id) {
     selection = id
-    byId('search').value = ''
-    session.removeItem('webshow-search')
+    clearSearch()
     openTab('discover')
     applyFilter('全部')
     byId('feature').scrollIntoView({ block: 'nearest' })
@@ -1523,8 +1670,7 @@ byId('search').oninput = () => {
   renderFeed()
 }
 byId('reset').onclick = () => {
-  byId('search').value = ''
-  session.removeItem('webshow-search')
+  clearSearch()
   applyFilter('全部')
 }
 byId('save').onclick = () => {
