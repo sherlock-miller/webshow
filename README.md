@@ -10,7 +10,7 @@
 
 ## 项目文档
 
-- [产品方向与路线图](docs/product-roadmap.md)说明服务对象、原站直达、质量准入、更新复审和各阶段验收。
+- [产品方向与路线图](docs/product-roadmap.md)说明服务对象、原站直达、质量准入、更新复审和各阶段验收，并记录[向 W3Cay 学习的产品做法](docs/product-roadmap.md#向-w3cay-学习的产品做法)。
 - [贡献指南](CONTRIBUTING.md)说明如何运行、从哪里读代码、接手哪些议题以及怎样验证改动。
 
 ## 一起做
