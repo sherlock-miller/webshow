@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#14151a">
   <title>Webshow · 发现独立网站</title>
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/studio.css">
   <script src="/app.js" type="module"></script>
 </head>
 <body>
@@ -14,6 +15,7 @@
       <a class="brand" href="/" aria-label="Webshow 首页"><span class="brand-mark" aria-hidden="true"></span>webshow<span class="brand-stop">.</span></a>
       <nav aria-label="主导航">
         <button class="nav-item selected" id="discover-tab" aria-pressed="true">发现</button>
+        <button class="nav-item" id="submit-tab" aria-pressed="false">投稿</button>
         <button class="nav-item" id="audit-tab" aria-pressed="false">巡检台</button>
       </nav>
       <span class="local"><span></span>本地演示</span>
@@ -34,7 +36,7 @@
           </button>
         </div>
       </div>
-      <div class="filters" id="filters" aria-label="作品类型"></div>
+      <div class="filters" id="filters" aria-label="分类筛选"></div>
       <div class="feature" id="feature" hidden>
         <div class="browser">
           <div class="browser-bar">
@@ -50,7 +52,7 @@
           <p class="author" id="author"></p>
           <p class="work-description" id="description"></p>
           <div class="task"><span class="task-arrow" aria-hidden="true">↳</span><p id="task"></p></div>
-          <a class="primary" id="open-site" target="_blank" rel="noopener noreferrer">打开作者原站
+          <a class="primary" id="open-site" target="_blank" rel="noopener noreferrer"><span id="open-label">打开作者原站</span>
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg>
           </a>
           <div class="controls">
@@ -78,12 +80,94 @@
         <div class="tiles" id="tiles"></div>
       </section>
     </section>
+    <section id="submit" hidden aria-labelledby="submit-title">
+      <div class="intro">
+        <div><h1 id="submit-title">推荐一个网站<span>。</span></h1><p id="submission-scope">投稿只保存在这台电脑，人工审核通过后才会出现在本地发现页。</p></div>
+        <button class="primary" id="new-entry" hidden><span aria-hidden="true">＋</span>新建投稿</button>
+      </div>
+      <p id="studio-status" role="status" hidden></p>
+      <div class="submit-grid" id="editor" hidden>
+        <form class="panel submit-form" id="pitch-form">
+          <div class="form-head">
+            <div class="step-index"><span id="step-number">01</span> / 02</div>
+            <h2 id="step-title">分享链接</h2>
+            <button class="inline-action" id="use-sample" type="button">填入示例</button>
+          </div>
+          <fieldset id="step-one">
+            <div class="personas">
+              <label><input type="radio" name="role" value="reader" checked>我来推荐</label>
+              <label><input type="radio" name="role" value="author">我是作者</label>
+            </div>
+            <label>原站地址<input name="url" type="url" inputmode="url" maxlength="2048" required placeholder="https://example.com/my-project" autocomplete="off"></label>
+            <small>请粘贴可以直接打开的公开页面，去掉登录凭据或私人参数。</small>
+            <label>推荐理由<textarea rows="4" name="description" maxlength="240" required placeholder="读者打开后能做什么？你最想分享的是哪一点？"></textarea></label>
+          </fieldset>
+          <fieldset id="step-two" hidden disabled>
+            <div class="split-fields">
+              <label>作品名称<input name="name" maxlength="60" required placeholder="作品的标题"></label>
+              <label>作者署名<input name="author" maxlength="40" required placeholder="作者名或团队名"></label>
+            </div>
+            <div class="split-fields select-fields">
+              <label for="entry-type">作品类型<select id="entry-type" name="type" required>
+                <option value="">请选择</option><option>科研演示</option><option>课程笔记</option><option>实用工具</option><option>互动创意</option>
+              </select></label>
+              <label for="entry-device">适用设备<select id="entry-device" name="device"><option>手机与桌面</option><option>仅桌面</option><option>仅手机</option></select></label>
+              <label for="entry-login">登录要求<select id="entry-login" name="login"><option>无需登录</option><option>需要登录</option></select></label>
+            </div>
+            <label>核心操作<input name="task" maxlength="160" required placeholder="例如，选择采样频率 4 Hz"></label>
+            <label>预期结果<input name="expected" maxlength="160" required placeholder="例如，观测频率从 3 Hz 变成 1 Hz"></label>
+          </fieldset>
+          <p id="pitch-error" role="alert" hidden></p>
+          <div class="form-foot">
+            <button type="button" id="back-step" class="action" hidden>上一步</button>
+            <button type="button" id="cancel-entry" class="inline-action" hidden>取消</button>
+            <button type="submit" id="send-entry" class="primary">下一步</button>
+          </div>
+        </form>
+        <aside class="preview-column" aria-labelledby="preview-label">
+          <h2 id="preview-label">卡片预览</h2>
+          <div id="submission-preview">
+            <div class="entry-art">
+              <svg aria-hidden="true" viewBox="0 0 300 128" preserveAspectRatio="xMidYMid slice">
+                <g fill="none" stroke="currentColor">
+                  <path d="M0 64H300M150 0V128" opacity=".18"/>
+                  <ellipse cx="150" cy="64" rx="106" ry="32" transform="rotate(-18 150 64)" opacity=".55"/>
+                  <ellipse cx="150" cy="64" rx="106" ry="32" transform="rotate(18 150 64)" opacity=".55"/>
+                  <path d="M142 56l29 10-12 4-5 13z" fill="currentColor"/>
+                  <circle cx="53" cy="104" r="3" fill="currentColor"/><circle cx="247" cy="24" r="3" fill="currentColor"/>
+                </g>
+              </svg>
+            </div>
+            <div class="entry-copy">
+              <span class="category" id="preview-type"></span>
+              <h3 id="preview-name"></h3>
+              <p id="preview-byline"></p>
+              <p id="preview-description"></p>
+            </div>
+          </div>
+          <p class="preview-help">外站只展示投稿信息。读者主动打开链接后，才会访问原站。</p>
+        </aside>
+      </div>
+      <section id="records" hidden aria-labelledby="records-heading">
+        <h2 id="records-heading">投稿记录</h2>
+        <div id="submission-list"></div>
+      </section>
+    </section>
     <section id="audit" hidden aria-labelledby="audit-title">
       <div class="intro">
         <div><h1 id="audit-title">网站巡检台<span>。</span></h1><p>检查原站的核心功能、复核新版本和恢复推荐。</p></div>
         <button class="primary audit-run" id="scan">立即巡检 <span aria-hidden="true">↻</span></button>
       </div>
       <p class="audit-status" id="audit-status" role="status"></p>
+      <p id="review-status" role="status" hidden></p>
+      <section id="review-queue" aria-labelledby="queue-title" hidden>
+        <h2 id="queue-title">投稿审核 <span id="queue-count"></span></h2>
+        <div id="review-list"></div>
+        <details id="accepted-entries" hidden>
+          <summary>查看人工收录的作品</summary>
+          <div id="accepted-list"></div>
+        </details>
+      </section>
       <div class="audit-grid">
         <section class="panel" aria-labelledby="demo-title">
           <h2 id="demo-title">模拟原站更新</h2>
@@ -108,5 +192,19 @@
       </section>
     </section>
   </main>
+  <dialog id="studio-dialog" class="studio-dialog" aria-labelledby="dialog-title">
+    <form id="studio-action">
+      <div class="form-head">
+        <h2 id="dialog-title"></h2>
+        <button class="close-studio" aria-label="关闭对话框" type="button">×</button>
+      </div>
+      <div id="dialog-body"></div>
+      <p id="dialog-error" role="alert" hidden></p>
+      <div class="form-foot">
+        <button class="inline-action close-studio" type="button">取消</button>
+        <button id="confirm-action" class="primary" type="submit"></button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>

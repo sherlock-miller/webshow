@@ -1,11 +1,18 @@
 // This function is embedded in the HTML download and must not depend on Node.js.
-export function createOfflineDemo(catalog, pages, demos) {
+export function createOfflineDemo({ catalog, pages, styles, demos, sample, samplingPage }, siteDocument, createSubmissions) {
   const sites = catalog.map((item) => ({
     ...item, revision: 1, broken: false, status: 'pending', checked_revision: null,
     address: '离线作品 / ' + item.id,
   }))
   const events = []
   const urls = new Map()
+  const entries = new Map()
+  const submissions = createSubmissions({
+    hasURL: (url) => Array.from(entries.values()).some((item) => item.url === url),
+    get: (id) => structuredClone(entries.get(id)),
+    put: (item) => entries.set(item.id, item),
+    all: () => Array.from(entries.values()).reverse(),
+  }, { ...sample, preview: objectURL(samplingPage) })
 
   function record(site, action, detail) {
     events.unshift({ site_id: site.id, time: new Date().toISOString(), action, detail })
@@ -13,15 +20,18 @@ export function createOfflineDemo(catalog, pages, demos) {
   }
 
   function html(site) {
-    return pages[site.id][site.broken ? 1 : 0]
+    return siteDocument(site, pages[site.id][site.broken ? 1 : 0], styles)
   }
 
-  function feedItem(site) {
-    const source = html(site)
+  function objectURL(source) {
     if (!urls.has(source)) {
       urls.set(source, URL.createObjectURL(new Blob([source], { type: 'text/html;charset=utf-8' })))
     }
-    return { ...site, url: urls.get(source), version: site.checked_revision, previewVersion: site.revision }
+    return urls.get(source)
+  }
+
+  function feedItem(site) {
+    return { ...site, url: objectURL(html(site)), version: site.checked_revision, previewVersion: site.revision }
   }
 
   // Runs inside a private copy of the sample. Only the outcome leaves its sandbox.
@@ -101,9 +111,13 @@ export function createOfflineDemo(catalog, pages, demos) {
   }
 
   const initial = scan()
-  async function request(path, method) {
+  async function request(path, method, body) {
+    if (path.startsWith('/api/submissions')) return submissions.request(path, method, body)
     await initial
-    if (path === '/api/feed') return { sites: sites.filter((site) => site.status === 'active').map(feedItem) }
+    if (path === '/api/feed') {
+      const builtIn = sites.filter((site) => site.status === 'active').map(feedItem)
+      return { sites: [...builtIn, ...submissions.feed()] }
+    }
     if (path === '/api/audit') return { sites, demos, events, interval: 0, running: false }
     if (method !== 'POST') throw new Error('操作不存在。')
     if (path === '/api/audit/scan') return scan()

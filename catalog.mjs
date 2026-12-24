@@ -1,5 +1,12 @@
 export const demoFailures = { orbit: '滑块故障', aspect: '换算故障' }
 
+export const sampleSubmission = {
+  role: 'author', url: 'https://signal.example/lin/sampling/',
+  name: '采样观察室', author: '林野', type: '科研演示', device: '手机与桌面', login: '无需登录',
+  description: '同一条波形，为什么看起来变慢了？切换采样频率，观察采样点怎样拼出另一条曲线。',
+  task: '把采样频率从 8 Hz 切换到 4 Hz。', expected: '原信号为 3 Hz，观测频率变为 1 Hz。',
+}
+
 export const catalog = [
   {
     id: 'orbit', name: '轨道实验室', author: 'Orbit Studio', type: '科研演示', theme: 'orbit',

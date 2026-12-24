@@ -4,8 +4,11 @@ import { createServer } from 'node:http'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { chromium } from 'playwright'
-import { catalog, demoFailures } from './catalog.mjs'
+import { catalog, demoFailures, sampleSubmission } from './catalog.mjs'
 import { renderSite } from './sites.mjs'
+import { createSubmissions } from './submissions.mjs'
+import { sqliteSubmissions } from './submission-store.mjs'
+import { samplingPage } from './sampling.mjs'
 
 const host = '127.0.0.1'
 const appPort = Number(process.env.WEBSHOW_PORT ?? 4173)
@@ -16,6 +19,8 @@ const interval = Number(process.env.WEBSHOW_SCAN_MS ?? 15000)
 const dataDir = process.env.WEBSHOW_DATA_DIR ?? '.webshow'
 mkdirSync(dataDir, { recursive: true })
 const db = new DatabaseSync(join(dataDir, 'audit.sqlite'))
+const samplePath = new URL(sampleSubmission.url).pathname
+const submissions = createSubmissions(sqliteSubmissions(db), { ...sampleSubmission, preview: authorOrigin + samplePath })
 db.exec(`
   CREATE TABLE IF NOT EXISTS sites (
     id TEXT PRIMARY KEY, revision INTEGER NOT NULL DEFAULT 1,
@@ -153,9 +158,29 @@ function list() {
   }))
 }
 
+async function readJSON(req) {
+  if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json') {
+    throw Object.assign(new Error('请提交 JSON 数据。'), { status: 415 })
+  }
+  const chunks = []
+  let size = 0
+  for await (const chunk of req) {
+    size += chunk.length
+    if (size > 16384) throw Object.assign(new Error('投稿内容过长。'), { status: 413 })
+    chunks.push(chunk)
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'))
+  } catch {
+    throw Object.assign(new Error('投稿格式有误。'), { status: 400 })
+  }
+}
+
 const files = new Map([
   ['/', ['index.html', 'text/html']],
   ['/app.js', ['app.js', 'text/javascript']],
+  ['/studio.js', ['studio.js', 'text/javascript']],
+  ['/studio.css', ['studio.css', 'text/css']],
   ['/style.css', ['style.css', 'text/css']],
 ])
 const app = createServer(async (req, res) => {
@@ -169,13 +194,18 @@ const app = createServer(async (req, res) => {
   }
   if (req.method === 'GET' && path === '/api/feed') {
     const sites = list().filter(({ status }) => status === 'active')
-    send(res, 200, { sites: sites.map(({ broken, revision, checked_at, checked_revision, fingerprint, reason, ...site }) =>
-      ({ ...site, version: checked_revision, previewVersion: revision })) })
+      .map(({ broken, revision, checked_at, checked_revision, fingerprint, reason, ...site }) =>
+        ({ ...site, version: checked_revision, previewVersion: revision }))
+    send(res, 200, { sites: [...sites, ...submissions.feed()] })
     return
   }
   if (req.method === 'GET' && path === '/api/audit') {
     send(res, 200, { sites: list(), demos: demoFailures, interval, running: Boolean(running),
       events: db.prepare('SELECT * FROM events ORDER BY id DESC LIMIT 30').all() })
+    return
+  }
+  if (req.method === 'GET' && path === '/api/submissions') {
+    send(res, 200, submissions.request(path, 'GET'))
     return
   }
   if (req.method !== 'POST') {
@@ -187,6 +217,11 @@ const app = createServer(async (req, res) => {
     return
   }
   try {
+    if (path === '/api/submissions' || path.startsWith('/api/submissions/')) {
+      const result = submissions.request(path, 'POST', await readJSON(req))
+      send(res, path === '/api/submissions' ? 201 : 200, result)
+      return
+    }
     const update = path.match(/^\/api\/demo\/([\w-]+)\/(break|fix)$/)
     const restore = path.match(/^\/api\/audit\/([\w-]+)\/restore$/)
     if (path === '/api/audit/scan') {
@@ -220,6 +255,10 @@ const app = createServer(async (req, res) => {
     }
     send(res, 200, { ok: true })
   } catch (error) {
+    if (error.status >= 400 && error.status < 500) {
+      send(res, error.status, { error: error.message })
+      return
+    }
     console.error(error)
     send(res, 503, { error: '巡检暂时不可用。请确认 Playwright 浏览器已安装，随后重试。' })
   }
@@ -227,9 +266,9 @@ const app = createServer(async (req, res) => {
 
 const authors = createServer((req, res) => {
   const site = catalog.find(({ id }) => req.url === `/${id}`)
-  if (req.method !== 'GET' || !site) return send(res, 404, 'Not found', 'text/plain')
-  const state = getSite.get(site.id)
-  send(res, 200, renderSite(site, state), 'text/html; charset=utf-8', {
+  if (req.method !== 'GET' || (!site && req.url !== samplePath)) return send(res, 404, 'Not found', 'text/plain')
+  const state = site ? getSite.get(site.id) : { revision: 1 }
+  send(res, 200, site ? renderSite(site, state) : samplingPage, 'text/html; charset=utf-8', {
     'X-Webshow-Revision': String(state.revision),
     'Content-Security-Policy': `default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors ${appOrigin}; base-uri 'none'; form-action 'none'`,
   })

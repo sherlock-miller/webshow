@@ -209,11 +209,22 @@ const css = `
   @media (prefers-reduced-motion:reduce) { .satellite { animation:none } }
 `
 
-export function renderSite(site, state) {
+export const siteStyles = { shared: css, aspect: aspectCss }
+
+export function siteContent(site, state) {
   const pages = { orbit: () => orbit(state.broken), notes: () => notes, palette: () => palette, lights: () => lights,
     aspect: () => aspect(state.broken) }
+  return pages[site.id]()
+}
+
+// The standalone file embeds this shell and the shared stylesheet only once.
+export function siteDocument(site, content, styles) {
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>${site.name}</title><style>${css}${site.id === 'aspect' ? aspectCss : ''}</style></head>
-    <body><main class="${site.id}">${pages[site.id]()}</main></body></html>`
+    <title>${site.name}</title><style>${styles.shared}${styles[site.id] ?? ''}</style></head>
+    <body><main class="${site.id}">${content}</main></body></html>`
+}
+
+export function renderSite(site, state) {
+  return siteDocument(site, siteContent(site, state), siteStyles)
 }

@@ -89,7 +89,8 @@ nav { display: flex; gap: 25px; align-self: stretch; }
 .address { background: #171923; color: #bbc0d0; border: 1px solid #2e3241; border-radius: 5px; min-width: 44%; padding: 4px 10px; text-align: center; font: 11px ui-monospace, monospace; }
 .toolbar-link { display: grid; place-items: center; width: 100%; height: 100%; color: #c5cadb; font-size: 19px; }
 .toolbar-link:hover { color: var(--accent); }
-.frame-wrap { display: flex; flex: 1; min-height: 0; background: #10152b; }
+.frame-wrap { position: relative; display: flex; flex: 1; min-height: 0; background: #10152b; }
+.frame-wrap[aria-busy]::after { content: '正在打开作品…'; position: absolute; inset: 0; display: grid; place-items: center; color: #c9d0ed; background: #121729ed; font-size: 13px; }
 .frame-wrap iframe { display: block; width: 100%; border: 0; min-width: 0; min-height: 0; }
 .details { padding: 27px; display: flex; flex-direction: column; align-items: start; }
 .category { color: #d1c9fa; background: #302847; border: 1px solid #514469; padding: 4px 8px; border-radius: 5px; font-size: 12px; }
@@ -214,6 +215,7 @@ nav { display: flex; gap: 25px; align-self: stretch; }
 
   #guide-open { background: none; border: 0; padding: 9px 0; color: var(--accent); display: flex; }
   #guide-open svg { width: 15px; }
+  #guide-open .guide-caption { width: auto; height: auto; background: none; }
   #guide { width: min(470px, 92vw); max-height: 90vh; padding: clamp(20px, 4vw, 32px); background: var(--surface); color: var(--text); border-radius: 16px; border: 1px solid var(--line); }
   #guide::backdrop { background: rgba(6,7,11,.76); }
   #guide small { color: var(--accent); font-size: 12px; letter-spacing: .1em; }
@@ -226,6 +228,127 @@ nav { display: flex; gap: 25px; align-self: stretch; }
   #guide p:last-of-type { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 14px; }
   #guide button { width: 100%; justify-content: center; margin-top: 5px; }
   @media (max-width: 380px) { .header-inner { gap: 10px; } #guide-open { gap: 4px; } }
+  @media (max-width: 350px) { #guide-open span { display: none; } #guide-open { padding-inline: 4px; } }
+</style>
+  <style>
+.submit-grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(275px, 1fr); gap: clamp(24px, 4vw, 56px); }
+.submit-form { padding: clamp(20px, 3vw, 36px); }
+.form-head, .form-foot, .submission-head, .row-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.form-head { margin-bottom: 25px; }
+.form-head h2 { margin: 0; font-size: 20px; }
+.step-index { font: 13px ui-monospace, monospace; color: var(--muted); }
+.step-index span, .inline-action { color: var(--accent); }
+.inline-action { border: 0; background: none; padding: 6px 0; font-size: 14px; }
+.inline-action:hover { text-decoration: underline; text-underline-offset: 4px; }
+#use-sample { margin-left: auto; }
+.submit-form fieldset { display: grid; gap: 18px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.submit-form label, .studio-dialog label { display: grid; min-width: 0; gap: 8px; font-size: 14px; }
+.submit-form small { margin-top: -10px; font-size: 12px; color: var(--muted); line-height: 1.65; }
+.submit-form :is(input:not([type="radio"]), textarea, select),
+.studio-dialog :is(input:not([type="checkbox"]), textarea) {
+  resize: vertical; width: 100%; min-width: 0; background: #15171e; border: 1px solid #383b47; border-radius: 7px;
+  padding: 11px 12px; color: var(--text); font: inherit; line-height: 1.5;
+}
+.submit-form input[readonly] { color: var(--muted); }
+.submit-form :is(input:not([type="radio"]), textarea, select):focus,
+.studio-dialog :is(input:not([type="checkbox"]), textarea):focus { outline: 1px solid var(--accent); outline-offset: 0; }
+.personas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.personas label { display: flex; align-items: center; justify-content: center; border: 1px solid #383b47; border-radius: 7px; min-height: 44px; cursor: pointer; }
+.personas label:has(:checked) { background: #273121; border-color: #647f48; color: var(--accent); }
+.personas input, .studio-dialog input { accent-color: var(--accent); margin: 0; }
+.split-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.select-fields { grid-template-columns: repeat(3, minmax(0,1fr)); }
+.form-foot { margin-top: 22px; }
+.form-foot .primary { min-width: 112px; justify-content: center; margin-left: auto; }
+.preview-column h2, #records-heading { font-size: 17px; margin: 0 0 14px; }
+.preview-column { align-self: start; }
+#submission-preview { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.entry-art { color: #c8f99a; background: radial-gradient(ellipse at 50% 60%, #335842, transparent 68%), #152722; }
+.entry-art svg { display: block; width: 100%; height: clamp(145px, 15vw, 205px); stroke-width: .85; }
+.entry-copy { padding: 24px; overflow-wrap: anywhere; }
+.entry-copy h3 { font-size: 25px; line-height: 1.25; letter-spacing: -.03em; margin: 14px 0 7px; }
+.entry-copy p { font-size: 14px; line-height: 1.65; margin: 14px 0 0; }
+#preview-byline, .preview-help, .submission p.meta { font-size: 12px; color: var(--muted); margin: 0; }
+.preview-help { margin-top: 16px; line-height: 1.7; }
+#studio-status, #pitch-error, .studio-dialog [role="alert"] { color: var(--accent); font-size: 14px; line-height: 1.6; margin: 16px 0; }
+#studio-status.error, #pitch-error, .studio-dialog [role="alert"] { color: #ffc0b7; }
+.submission { overflow-wrap: anywhere; }
+.submission-head { margin-bottom: 6px; }
+.submission h3 { margin: 0; font-size: 20px; }
+.submission + .submission { margin-top: 12px; }
+.status.pending { color: #ffe0a0; background: #423920; }
+.status.changes { color: #ffbcba; background: #432a33; }
+.address { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.browser-bar { grid-template-columns: 58px minmax(0,1fr) 38px; }
+.details, .tile-copy { overflow-wrap: anywhere; }
+.tile-art.external { background: repeating-radial-gradient(ellipse at 80% 92%, #2e5145 0 6px, #8ccea0 6px 7px); }
+.tile-art.sampling { background: radial-gradient(ellipse,#ffca78 1px,transparent 1.8px) center / 12px 14px, linear-gradient(30deg,#0c3534,#226c55); }
+.external-card {
+  display: grid; width: 100%; align-content: center; justify-items: center; gap: 12px; padding: 16px;
+  background: radial-gradient(ellipse at 50% 40%,#275146,transparent 62%), repeating-radial-gradient(ellipse at 50% 120%, transparent 0 24px,#82c4bd22 25px,transparent 26px), #0f2523;
+  color: #c4ded5; text-align: center; overflow: auto;
+}
+.external-mark { font-size: 38px; line-height: 1; color: var(--accent); }
+.external-card strong { font-size: clamp(20px,3vw,40px); overflow-wrap: anywhere; color: #fff; }
+.external-card p { font-size: 14px; margin: 0; }
+.external-card small { font-size: 12px; }
+#review-queue { margin: 0 0 24px; }
+#queue-title { display: flex; gap: 12px; align-items: center; font-size: 19px; }
+#queue-count { font-size: 13px; color: var(--muted); font-weight: 400; }
+#review-status { font-size: 14px; color: var(--accent); }
+#accepted-entries { margin-top: 12px; }
+#accepted-entries summary { font-size: 14px; cursor: pointer; color: var(--muted); padding: 8px 0; }
+.source-link { font-size: 14px; color: var(--accent); overflow-wrap: anywhere; }
+.source-link:hover { text-decoration: underline; }
+.studio-dialog {
+  width: min(480px, 94vw); max-height: 90svh; padding: clamp(18px,4vw,30px); color: var(--text);
+  background: var(--surface); border: 1px solid #3a3c48; border-radius: 14px; overflow-wrap: anywhere;
+}
+.studio-dialog::backdrop { background: #05060ad1; }
+.studio-dialog .form-head { justify-content: space-between; margin-bottom: 16px; }
+.studio-dialog .form-head button { color: var(--muted); border: 0; background: none; font-size: 24px; padding: 2px 8px; }
+#dialog-body { display: grid; gap: 14px; }
+#dialog-body strong { font-size: 15px; }
+#dialog-body p { font-size: 14px; line-height: 1.65; color: #cccfd9; margin: 0; }
+.studio-dialog .review-check { display: flex; align-items: center; cursor: pointer; gap: 9px; font-size: 14px; }
+.review-check input { width: 18px; height: 18px; }
+.status.claimed { color: #c8c2f5; background: #342d53; }
+#dialog-body small { color: var(--muted); font-size: 12px; }
+#dialog-body code { padding: 10px 12px; border-radius: 6px; background: #14151a; color: var(--accent); }
+.submission .feedback, .submission .release { padding: 12px; background: #17181e; border-left: 2px solid #edbd83; color: #ffd6a3; }
+.submission .release { color: #c5eafb; border-color: #85bfdf; }
+.entry-history { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 14px; }
+.entry-history summary { color: var(--muted); font-size: 13px; cursor: pointer; }
+.entry-history ol { list-style: none; padding: 0; margin: 14px 0 0; }
+.entry-history li { display: flex; gap: 8px 16px; flex-wrap: wrap; align-items: center; padding: 10px 0; font-size: 13px; }
+.entry-history li + li { border-top: 1px solid #2a2c34; }
+.entry-history time { color: var(--muted); font-size: 12px; }
+.entry-history li p { margin: 0; flex-basis: 100%; }
+@media (max-width: 880px) {
+  .submit-grid { grid-template-columns: minmax(0,1fr); }
+  .entry-art svg { height: 135px; }
+}
+@media (max-width: 680px) {
+  .header-inner { gap: 14px; }
+  nav { gap: 9px; }
+  .local { font-size: 11px; }
+  .submit-form { padding: 16px; }
+  .form-head { gap: 9px; margin-bottom: 18px; }
+  .form-head h2 { font-size: 17px; }
+  .submit-form label, .studio-dialog label { font-size: 16px; }
+  .personas label { font-size: 14px; }
+  .split-fields { grid-template-columns: minmax(0,1fr); }
+  .select-fields { grid-template-columns: 1fr 1fr; }
+  .select-fields label:first-child { grid-column: 1/-1; }
+  #new-entry { align-self: start; }
+}
+@media (max-width: 390px) {
+  .header-inner { gap: 9px; }
+  nav { gap: 6px; }
+  .brand { font-size: 19px; }
+  .brand-mark { width: 16px; height: 14px; }
+  .submit-form .primary { min-width: auto; }
+}
 </style>
 
 </head>
@@ -235,10 +358,11 @@ nav { display: flex; gap: 25px; align-self: stretch; }
       <a class="brand" href="#" aria-label="Webshow 首页"><span class="brand-mark" aria-hidden="true"></span>webshow<span class="brand-stop">.</span></a>
       <nav aria-label="主导航">
         <button class="nav-item selected" id="discover-tab" aria-pressed="true">发现</button>
+        <button class="nav-item" id="submit-tab" aria-pressed="false">投稿</button>
         <button class="nav-item" id="audit-tab" aria-pressed="false">巡检台</button>
       </nav>
-      <button class="local" id="guide-open" aria-haspopup="dialog">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.3"/></svg>演示指南
+      <button class="local" id="guide-open" aria-label="演示指南" aria-haspopup="dialog">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.3"/></svg><span class="guide-caption">演示指南</span>
       </button>
     </div>
   </header>
@@ -257,7 +381,7 @@ nav { display: flex; gap: 25px; align-self: stretch; }
           </button>
         </div>
       </div>
-      <div class="filters" id="filters" aria-label="作品类型"></div>
+      <div class="filters" id="filters" aria-label="分类筛选"></div>
       <div class="feature" id="feature" hidden>
         <div class="browser">
           <div class="browser-bar">
@@ -273,7 +397,7 @@ nav { display: flex; gap: 25px; align-self: stretch; }
           <p class="author" id="author"></p>
           <p class="work-description" id="description"></p>
           <div class="task"><span class="task-arrow" aria-hidden="true">↳</span><p id="task"></p></div>
-          <a class="primary" id="open-site" target="_blank" rel="noopener noreferrer">单独打开作品
+          <a class="primary" id="open-site" target="_blank" rel="noopener noreferrer"><span id="open-label">单独打开作品</span>
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg>
           </a>
           <div class="controls">
@@ -301,12 +425,94 @@ nav { display: flex; gap: 25px; align-self: stretch; }
         <div class="tiles" id="tiles"></div>
       </section>
     </section>
+    <section id="submit" hidden aria-labelledby="submit-title">
+      <div class="intro">
+        <div><h1 id="submit-title">推荐一个网站<span>。</span></h1><p id="submission-scope">投稿只保存在这台电脑，人工审核通过后才会出现在本地发现页。</p></div>
+        <button class="primary" id="new-entry" hidden><span aria-hidden="true">＋</span>新建投稿</button>
+      </div>
+      <p id="studio-status" role="status" hidden></p>
+      <div class="submit-grid" id="editor" hidden>
+        <form class="panel submit-form" id="pitch-form">
+          <div class="form-head">
+            <div class="step-index"><span id="step-number">01</span> / 02</div>
+            <h2 id="step-title">分享链接</h2>
+            <button class="inline-action" id="use-sample" type="button">填入示例</button>
+          </div>
+          <fieldset id="step-one">
+            <div class="personas">
+              <label><input type="radio" name="role" value="reader" checked>我来推荐</label>
+              <label><input type="radio" name="role" value="author">我是作者</label>
+            </div>
+            <label>原站地址<input name="url" type="url" inputmode="url" maxlength="2048" required placeholder="https://example.com/my-project" autocomplete="off"></label>
+            <small>请粘贴可以直接打开的公开页面，去掉登录凭据或私人参数。</small>
+            <label>推荐理由<textarea rows="4" name="description" maxlength="240" required placeholder="读者打开后能做什么？你最想分享的是哪一点？"></textarea></label>
+          </fieldset>
+          <fieldset id="step-two" hidden disabled>
+            <div class="split-fields">
+              <label>作品名称<input name="name" maxlength="60" required placeholder="作品的标题"></label>
+              <label>作者署名<input name="author" maxlength="40" required placeholder="作者名或团队名"></label>
+            </div>
+            <div class="split-fields select-fields">
+              <label for="entry-type">作品类型<select id="entry-type" name="type" required>
+                <option value="">请选择</option><option>科研演示</option><option>课程笔记</option><option>实用工具</option><option>互动创意</option>
+              </select></label>
+              <label for="entry-device">适用设备<select id="entry-device" name="device"><option>手机与桌面</option><option>仅桌面</option><option>仅手机</option></select></label>
+              <label for="entry-login">登录要求<select id="entry-login" name="login"><option>无需登录</option><option>需要登录</option></select></label>
+            </div>
+            <label>核心操作<input name="task" maxlength="160" required placeholder="例如，选择采样频率 4 Hz"></label>
+            <label>预期结果<input name="expected" maxlength="160" required placeholder="例如，观测频率从 3 Hz 变成 1 Hz"></label>
+          </fieldset>
+          <p id="pitch-error" role="alert" hidden></p>
+          <div class="form-foot">
+            <button type="button" id="back-step" class="action" hidden>上一步</button>
+            <button type="button" id="cancel-entry" class="inline-action" hidden>取消</button>
+            <button type="submit" id="send-entry" class="primary">下一步</button>
+          </div>
+        </form>
+        <aside class="preview-column" aria-labelledby="preview-label">
+          <h2 id="preview-label">卡片预览</h2>
+          <div id="submission-preview">
+            <div class="entry-art">
+              <svg aria-hidden="true" viewBox="0 0 300 128" preserveAspectRatio="xMidYMid slice">
+                <g fill="none" stroke="currentColor">
+                  <path d="M0 64H300M150 0V128" opacity=".18"/>
+                  <ellipse cx="150" cy="64" rx="106" ry="32" transform="rotate(-18 150 64)" opacity=".55"/>
+                  <ellipse cx="150" cy="64" rx="106" ry="32" transform="rotate(18 150 64)" opacity=".55"/>
+                  <path d="M142 56l29 10-12 4-5 13z" fill="currentColor"/>
+                  <circle cx="53" cy="104" r="3" fill="currentColor"/><circle cx="247" cy="24" r="3" fill="currentColor"/>
+                </g>
+              </svg>
+            </div>
+            <div class="entry-copy">
+              <span class="category" id="preview-type"></span>
+              <h3 id="preview-name"></h3>
+              <p id="preview-byline"></p>
+              <p id="preview-description"></p>
+            </div>
+          </div>
+          <p class="preview-help">外站只展示投稿信息。读者主动打开链接后，才会访问原站。</p>
+        </aside>
+      </div>
+      <section id="records" hidden aria-labelledby="records-heading">
+        <h2 id="records-heading">投稿记录</h2>
+        <div id="submission-list"></div>
+      </section>
+    </section>
     <section id="audit" hidden aria-labelledby="audit-title">
       <div class="intro">
         <div><h1 id="audit-title">网站巡检台<span>。</span></h1><p>离线检查文件内的五个示例。刷新页面可重置巡检演示。</p></div>
         <button class="primary audit-run" id="scan">立即巡检 <span aria-hidden="true">↻</span></button>
       </div>
       <p class="audit-status" id="audit-status" role="status"></p>
+      <p id="review-status" role="status" hidden></p>
+      <section id="review-queue" aria-labelledby="queue-title" hidden>
+        <h2 id="queue-title">投稿审核 <span id="queue-count"></span></h2>
+        <div id="review-list"></div>
+        <details id="accepted-entries" hidden>
+          <summary>查看人工收录的作品</summary>
+          <div id="accepted-list"></div>
+        </details>
+      </section>
       <div class="audit-grid">
         <section class="panel" aria-labelledby="demo-title">
           <h2 id="demo-title">模拟原站更新</h2>
@@ -331,6 +537,20 @@ nav { display: flex; gap: 25px; align-self: stretch; }
       </section>
     </section>
   </main>
+  <dialog id="studio-dialog" class="studio-dialog" aria-labelledby="dialog-title">
+    <form id="studio-action">
+      <div class="form-head">
+        <h2 id="dialog-title"></h2>
+        <button class="close-studio" aria-label="关闭对话框" type="button">×</button>
+      </div>
+      <div id="dialog-body"></div>
+      <p id="dialog-error" role="alert" hidden></p>
+      <div class="form-foot">
+        <button class="inline-action close-studio" type="button">取消</button>
+        <button id="confirm-action" class="primary" type="submit"></button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="guide" aria-labelledby="guide-title">
     <form method="dialog">
@@ -340,21 +560,29 @@ nav { display: flex; gap: 25px; align-self: stretch; }
       <ol>
         <li><strong>动手试一试</strong>拖动「轨道实验室」的滑块，观察卫星快慢的变化。点「单独打开作品」可以在新标签页体验。</li>
         <li><strong>找到喜欢的作品</strong>选「实用工具」，点「随机看看」换一个工具。点「收藏」后，可以在收藏分类里再找到它。</li>
+        <li><strong>让第六个作品登场</strong>在「投稿」里点「填入示例」，提交后去「巡检台」核对并收录。再回到「投稿」里点「查看作品」，试试采样观察室。</li>
         <li><strong>看看故障怎么处理</strong>到「巡检台」发布故障更新，再点「立即巡检」。作品会暂停推荐。发布修复、再次巡检并确认恢复后，作品重新出现。</li>
       </ol>
-      <p>所有检查只针对文件内的示例。刷新会重置演示故障和巡检记录，收藏保存在当前浏览器中。</p>
+      <p>刷新会清空演示投稿、故障和巡检记录。浏览器允许时会保留收藏。手动填写的外站链接只有在点击时才会联网。</p>
       <button class="primary">继续体验</button>
     </form>
   </dialog>
   <noscript>请使用浏览器打开此 HTML 文件，并允许 JavaScript 运行。</noscript>
   <script type="module">
-    globalThis.webshowOffline = (function createOfflineDemo(catalog, pages, demos) {
+    globalThis.webshowOffline = (function createOfflineDemo({ catalog, pages, styles, demos, sample, samplingPage }, siteDocument, createSubmissions) {
   const sites = catalog.map((item) => ({
     ...item, revision: 1, broken: false, status: 'pending', checked_revision: null,
     address: '离线作品 / ' + item.id,
   }))
   const events = []
   const urls = new Map()
+  const entries = new Map()
+  const submissions = createSubmissions({
+    hasURL: (url) => Array.from(entries.values()).some((item) => item.url === url),
+    get: (id) => structuredClone(entries.get(id)),
+    put: (item) => entries.set(item.id, item),
+    all: () => Array.from(entries.values()).reverse(),
+  }, { ...sample, preview: objectURL(samplingPage) })
 
   function record(site, action, detail) {
     events.unshift({ site_id: site.id, time: new Date().toISOString(), action, detail })
@@ -362,15 +590,18 @@ nav { display: flex; gap: 25px; align-self: stretch; }
   }
 
   function html(site) {
-    return pages[site.id][site.broken ? 1 : 0]
+    return siteDocument(site, pages[site.id][site.broken ? 1 : 0], styles)
   }
 
-  function feedItem(site) {
-    const source = html(site)
+  function objectURL(source) {
     if (!urls.has(source)) {
       urls.set(source, URL.createObjectURL(new Blob([source], { type: 'text/html;charset=utf-8' })))
     }
-    return { ...site, url: urls.get(source), version: site.checked_revision, previewVersion: site.revision }
+    return urls.get(source)
+  }
+
+  function feedItem(site) {
+    return { ...site, url: objectURL(html(site)), version: site.checked_revision, previewVersion: site.revision }
   }
 
   // Runs inside a private copy of the sample. Only the outcome leaves its sandbox.
@@ -450,9 +681,13 @@ nav { display: flex; gap: 25px; align-self: stretch; }
   }
 
   const initial = scan()
-  async function request(path, method) {
+  async function request(path, method, body) {
+    if (path.startsWith('/api/submissions')) return submissions.request(path, method, body)
     await initial
-    if (path === '/api/feed') return { sites: sites.filter((site) => site.status === 'active').map(feedItem) }
+    if (path === '/api/feed') {
+      const builtIn = sites.filter((site) => site.status === 'active').map(feedItem)
+      return { sites: [...builtIn, ...submissions.feed()] }
+    }
     if (path === '/api/audit') return { sites, demos, events, interval: 0, running: false }
     if (method !== 'POST') throw new Error('操作不存在。')
     if (path === '/api/audit/scan') return scan()
@@ -479,10 +714,486 @@ nav { display: flex; gap: 25px; align-self: stretch; }
     }
   }
   return { request }
-})(...[[{"id":"orbit","name":"轨道实验室","author":"Orbit Studio","type":"科研演示","theme":"orbit","description":"拖动滑块改变一颗行星的公转速度，看看同一条轨道可以有多少种节奏。","task":"调整公转速度，查看读数与轨道动画的变化。","device":"手机与桌面"},{"id":"notes","name":"信号与系统笔记","author":"小窗笔记","type":"课程笔记","theme":"notes","description":"用直观的图形和短例子读懂信号与系统。可以从采样、卷积或傅里叶变换任选一节。","task":"打开「采样」，阅读这一节的讲解。","device":"手机与桌面"},{"id":"palette","name":"色值工坊","author":"Palette Works","type":"实用工具","theme":"palette","description":"把 HEX 色值转成 RGB，对照一块实时更新的色样。给下一次网页配色留一个入口。","task":"输入 #34D399 并转换，得到 RGB 读数。","device":"手机与桌面"},{"id":"lights","name":"深夜点灯","author":"Quiet Canvas","type":"互动创意","theme":"lights","description":"在一扇安静的夜窗里随手点亮几盏灯，把城市变成你想看到的样子。","task":"点亮一扇窗，观察亮灯数量。","device":"手机与桌面"},{"id":"aspect","name":"画幅换算器","author":"方格纸工作室","type":"实用工具","theme":"aspect","description":"给封面、海报或视频定尺寸。输入宽度，切换画幅比例，预览构图并算出最接近的整数像素高度。","task":"输入宽度 1200，选择 4:3，得到 1200 × 900 px。","device":"手机与桌面"}],{"orbit":["\u003c!doctype html>\u003chtml lang=\"zh-CN\">\u003chead>\u003cmeta charset=\"utf-8\">\n    \u003cmeta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    \u003ctitle>轨道实验室\u003c/title>\u003cstyle>\n  * { box-sizing:border-box }\n  html,body { margin:0; min-height:100%; font:15px system-ui,sans-serif }\n  body { min-height:100vh; color:#edf1ff; background:#090f29 }\n  main { position:relative; width:100%; min-height:100vh; overflow:hidden }\n  small { font:600 11px/1.4 ui-monospace,monospace; letter-spacing:.19em }\n  h1 { font-size:clamp(35px,8vw,64px); margin:.16em 0 .4em; line-height:1.05; letter-spacing:-.06em }\n  p { line-height:1.7 }\n  button,input { font:inherit }\n  button { cursor:pointer }\n  button:focus-visible,input:focus-visible { outline:2px solid #5b79ec; outline-offset:3px }\n  .orbit { background:radial-gradient(ellipse at 65% 35%,#1d2d61 0%,#101936 49%,#090f23 100%) }\n  .orbit-copy { position:absolute; z-index:1; margin:0; top:13%; left:7% }\n  .orbit-copy small,.orbit-copy p { color:#b5c6fa }\n  .orbit-copy p { font-size:clamp(11px,2.6vw,15px); margin:0 }\n  .orbit-art { position:absolute; inset:0; overflow:hidden }\n  .stars { position:absolute; inset:0; opacity:.72; background-image:radial-gradient(circle,#abc6fc 1px,transparent 1.6px),radial-gradient(circle,#c6d3fb 0.7px,transparent 1.4px),radial-gradient(circle,#718edf 1px,transparent 1.6px); background-size:91px 81px,69px 95px,137px 61px; background-position:14px 20px,51px 53px,25px 12px }\n  .ring,.planet,.satellite { position:absolute; top:49%; left:65%; transform:translate(-50%,-50%) }\n  .ring { border:1px solid #90acff45; border-radius:50%; width:var(--diameter); aspect-ratio:1; max-width:none }\n  .r1 { --diameter:clamp(90px,20vw,128px) }.r2 { --diameter:clamp(134px,29vw,185px) }\n  .r3 { --diameter:clamp(180px,39vw,251px); border-color:#aac4ff90 }\n  .r4 { --diameter:clamp(239px,52vw,330px) }.r5 { --diameter:clamp(310px,68vw,430px); border-style:dashed }\n  .planet { width:clamp(61px,14vw,94px); aspect-ratio:1; border-radius:50%; background:radial-gradient(circle at 32% 26%,#ecf7ff 1%,#97aaf5 33%,#6c6dda 59%,#252b6a 78%); box-shadow:0 0 45px #889dfc70,inset -8px -12px 24px #221a5bae; }\n  .satellite { width:clamp(180px,39vw,251px); aspect-ratio:1; animation:orbits 12s linear infinite }\n  .satellite span { display:block; width:14px; height:14px; border-radius:50%; position:absolute; top:50%; left:0; transform:translate(-50%,-50%); background:#c5ffaf; box-shadow:0 0 19px 4px #b2ff97a6 }\n  @keyframes orbits { from { transform:translate(-50%,-50%) rotate(38deg) } to { transform:translate(-50%,-50%) rotate(398deg) } }\n  .axis { position:absolute; opacity:.21; background:#7890dd }.axis-x { top:49%; left:0; right:0; height:1px }.axis-y { left:65%; top:0; bottom:0; width:1px }\n  .orbit-control { position:absolute; display:grid; grid-template-columns:1fr auto; gap:7px; align-items:center; left:7%; right:7%; bottom:8%; max-width:240px; background:#0b132bc4; border:1px solid #9db4ff42; padding:10px 13px; border-radius:8px; color:#e4eaff; font-size:12px }\n  .orbit-control input { grid-column:span 2; width:100%; margin:0; accent-color:#c5ffaf }\n  .notes,.palette,.lights { min-height:100vh; padding:clamp(20px,7vw,65px) }\n  .notes { background:#f5ead3; color:#332a27 }.notes article { border-top:1px solid #74615263; max-width:500px; margin-top:24px }\n  .topics { display:flex; flex-wrap:wrap; gap:6px }.topics button,.color-entry button { border:1px solid currentColor; border-radius:6px; padding:6px 11px; background:transparent; color:inherit }\n  .palette { background:#e8e4fa; color:#282043 }.palette output,.lights output { display:block; margin-top:10px; font-family:monospace }\n  #swatch { width:min(100%,520px); height:clamp(58px,18vh,118px); border-radius:9px; background:#a895f9 }\n  .color-entry { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:14px }.color-entry input { width:120px; max-width:100%; padding:5px; background:#fff; color:#241e36; border:1px solid #9284b4; border-radius:4px }\n  .lights { background:linear-gradient(155deg,#252540,#100f19); color:#ffe3ae }\n  .windows { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; width:min(100%,290px) }.windows button { height:clamp(23px,9vh,53px); border:1px solid #807070; background:#373044; border-radius:2px }.windows button[aria-pressed=true] { background:#ffd17f; box-shadow:0 0 12px #ffd17f65 }\n  @media (max-height: 300px) {\n    .orbit-copy { top:10% }\n    .orbit-copy h1 { font-size:clamp(30px,8vw,43px); margin-bottom:5px }\n    .orbit-control { max-width:190px; bottom:8% }\n  }\n  @media (prefers-reduced-motion:reduce) { .satellite { animation:none } }\n\u003c/style>\u003c/head>\n    \u003cbody>\u003cmain class=\"orbit\">\n  \u003cdiv class=\"orbit-art\">\n    \u003cdiv class=\"stars\">\u003c/div>\u003cdiv class=\"ring r1\">\u003c/div>\u003cdiv class=\"ring r2\">\u003c/div>\n    \u003cdiv class=\"ring r3\">\u003c/div>\u003cdiv class=\"ring r4\">\u003c/div>\u003cdiv class=\"ring r5\">\u003c/div>\n    \u003cdiv class=\"planet\">\u003c/div>\u003cdiv class=\"satellite\">\u003cspan>\u003c/span>\u003c/div>\n    \u003cspan class=\"axis axis-x\">\u003c/span>\u003cspan class=\"axis axis-y\">\u003c/span>\n  \u003c/div>\n  \u003csection class=\"orbit-copy\">\n    \u003csmall>ORBIT STUDIO\u003c/small>\n    \u003ch1>轨道\u003cbr>实验室\u003c/h1>\n    \u003cp>观察运动中的行星\u003c/p>\n  \u003c/section>\n  \u003csection class=\"orbit-control\">\n    \u003clabel for=\"speed\">公转速度\u003c/label>\u003coutput id=\"reading\">1.0×\u003c/output>\n    \u003cinput id=\"speed\" type=\"range\" min=\"0.2\" max=\"2\" step=\"0.1\" value=\"1\">\n  \u003c/section>\n  \u003cscript>\n    const slider = document.querySelector('#speed')\n    const reading = document.querySelector('#reading')\n    slider.addEventListener('input', () => {\n      reading.value = Number(slider.value).toFixed(1) + '×'\n      document.querySelector('.satellite').style.animationDuration = (12 / Number(slider.value)) + 's'\n    })\n  \u003c/script>\u003c/main>\u003c/body>\u003c/html>","\u003c!doctype html>\u003chtml lang=\"zh-CN\">\u003chead>\u003cmeta charset=\"utf-8\">\n    \u003cmeta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    \u003ctitle>轨道实验室\u003c/title>\u003cstyle>\n  * { box-sizing:border-box }\n  html,body { margin:0; min-height:100%; font:15px system-ui,sans-serif }\n  body { min-height:100vh; color:#edf1ff; background:#090f29 }\n  main { position:relative; width:100%; min-height:100vh; overflow:hidden }\n  small { font:600 11px/1.4 ui-monospace,monospace; letter-spacing:.19em }\n  h1 { font-size:clamp(35px,8vw,64px); margin:.16em 0 .4em; line-height:1.05; letter-spacing:-.06em }\n  p { line-height:1.7 }\n  button,input { font:inherit }\n  button { cursor:pointer }\n  button:focus-visible,input:focus-visible { outline:2px solid #5b79ec; outline-offset:3px }\n  .orbit { background:radial-gradient(ellipse at 65% 35%,#1d2d61 0%,#101936 49%,#090f23 100%) }\n  .orbit-copy { position:absolute; z-index:1; margin:0; top:13%; left:7% }\n  .orbit-copy small,.orbit-copy p { color:#b5c6fa }\n  .orbit-copy p { font-size:clamp(11px,2.6vw,15px); margin:0 }\n  .orbit-art { position:absolute; inset:0; overflow:hidden }\n  .stars { position:absolute; inset:0; opacity:.72; background-image:radial-gradient(circle,#abc6fc 1px,transparent 1.6px),radial-gradient(circle,#c6d3fb 0.7px,transparent 1.4px),radial-gradient(circle,#718edf 1px,transparent 1.6px); background-size:91px 81px,69px 95px,137px 61px; background-position:14px 20px,51px 53px,25px 12px }\n  .ring,.planet,.satellite { position:absolute; top:49%; left:65%; transform:translate(-50%,-50%) }\n  .ring { border:1px solid #90acff45; border-radius:50%; width:var(--diameter); aspect-ratio:1; max-width:none }\n  .r1 { --diameter:clamp(90px,20vw,128px) }.r2 { --diameter:clamp(134px,29vw,185px) }\n  .r3 { --diameter:clamp(180px,39vw,251px); border-color:#aac4ff90 }\n  .r4 { --diameter:clamp(239px,52vw,330px) }.r5 { --diameter:clamp(310px,68vw,430px); border-style:dashed }\n  .planet { width:clamp(61px,14vw,94px); aspect-ratio:1; border-radius:50%; background:radial-gradient(circle at 32% 26%,#ecf7ff 1%,#97aaf5 33%,#6c6dda 59%,#252b6a 78%); box-shadow:0 0 45px #889dfc70,inset -8px -12px 24px #221a5bae; }\n  .satellite { width:clamp(180px,39vw,251px); aspect-ratio:1; animation:orbits 12s linear infinite }\n  .satellite span { display:block; width:14px; height:14px; border-radius:50%; position:absolute; top:50%; left:0; transform:translate(-50%,-50%); background:#c5ffaf; box-shadow:0 0 19px 4px #b2ff97a6 }\n  @keyframes orbits { from { transform:translate(-50%,-50%) rotate(38deg) } to { transform:translate(-50%,-50%) rotate(398deg) } }\n  .axis { position:absolute; opacity:.21; background:#7890dd }.axis-x { top:49%; left:0; right:0; height:1px }.axis-y { left:65%; top:0; bottom:0; width:1px }\n  .orbit-control { position:absolute; display:grid; grid-template-columns:1fr auto; gap:7px; align-items:center; left:7%; right:7%; bottom:8%; max-width:240px; background:#0b132bc4; border:1px solid #9db4ff42; padding:10px 13px; border-radius:8px; color:#e4eaff; font-size:12px }\n  .orbit-control input { grid-column:span 2; width:100%; margin:0; accent-color:#c5ffaf }\n  .notes,.palette,.lights { min-height:100vh; padding:clamp(20px,7vw,65px) }\n  .notes { background:#f5ead3; color:#332a27 }.notes article { border-top:1px solid #74615263; max-width:500px; margin-top:24px }\n  .topics { display:flex; flex-wrap:wrap; gap:6px }.topics button,.color-entry button { border:1px solid currentColor; border-radius:6px; padding:6px 11px; background:transparent; color:inherit }\n  .palette { background:#e8e4fa; color:#282043 }.palette output,.lights output { display:block; margin-top:10px; font-family:monospace }\n  #swatch { width:min(100%,520px); height:clamp(58px,18vh,118px); border-radius:9px; background:#a895f9 }\n  .color-entry { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:14px }.color-entry input { width:120px; max-width:100%; padding:5px; background:#fff; color:#241e36; border:1px solid #9284b4; border-radius:4px }\n  .lights { background:linear-gradient(155deg,#252540,#100f19); color:#ffe3ae }\n  .windows { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; width:min(100%,290px) }.windows button { height:clamp(23px,9vh,53px); border:1px solid #807070; background:#373044; border-radius:2px }.windows button[aria-pressed=true] { background:#ffd17f; box-shadow:0 0 12px #ffd17f65 }\n  @media (max-height: 300px) {\n    .orbit-copy { top:10% }\n    .orbit-copy h1 { font-size:clamp(30px,8vw,43px); margin-bottom:5px }\n    .orbit-control { max-width:190px; bottom:8% }\n  }\n  @media (prefers-reduced-motion:reduce) { .satellite { animation:none } }\n\u003c/style>\u003c/head>\n    \u003cbody>\u003cmain class=\"orbit\">\n  \u003cdiv class=\"orbit-art\">\n    \u003cdiv class=\"stars\">\u003c/div>\u003cdiv class=\"ring r1\">\u003c/div>\u003cdiv class=\"ring r2\">\u003c/div>\n    \u003cdiv class=\"ring r3\">\u003c/div>\u003cdiv class=\"ring r4\">\u003c/div>\u003cdiv class=\"ring r5\">\u003c/div>\n    \u003cdiv class=\"planet\">\u003c/div>\u003cdiv class=\"satellite\">\u003cspan>\u003c/span>\u003c/div>\n    \u003cspan class=\"axis axis-x\">\u003c/span>\u003cspan class=\"axis axis-y\">\u003c/span>\n  \u003c/div>\n  \u003csection class=\"orbit-copy\">\n    \u003csmall>ORBIT STUDIO\u003c/small>\n    \u003ch1>轨道\u003cbr>实验室\u003c/h1>\n    \u003cp>观察运动中的行星\u003c/p>\n  \u003c/section>\n  \u003csection class=\"orbit-control\">\n    \u003clabel for=\"speed\">公转速度\u003c/label>\u003coutput id=\"reading\">1.0×\u003c/output>\n    \u003cinput id=\"speed\" type=\"range\" min=\"0.2\" max=\"2\" step=\"0.1\" value=\"1\">\n  \u003c/section>\n  \u003cscript>\n    const slider = document.querySelector('#speed')\n    const reading = document.querySelector('#reading')\n    \n  \u003c/script>\u003c/main>\u003c/body>\u003c/html>"],"notes":["\u003c!doctype html>\u003chtml lang=\"zh-CN\">\u003chead>\u003cmeta charset=\"utf-8\">\n    \u003cmeta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    \u003ctitle>信号与系统笔记\u003c/title>\u003cstyle>\n  * { box-sizing:border-box }\n  html,body { margin:0; min-height:100%; font:15px system-ui,sans-serif }\n  body { min-height:100vh; color:#edf1ff; background:#090f29 }\n  main { position:relative; width:100%; min-height:100vh; overflow:hidden }\n  small { font:600 11px/1.4 ui-monospace,monospace; letter-spacing:.19em }\n  h1 { font-size:clamp(35px,8vw,64px); margin:.16em 0 .4em; line-height:1.05; letter-spacing:-.06em }\n  p { line-height:1.7 }\n  button,input { font:inherit }\n  button { cursor:pointer }\n  button:focus-visible,input:focus-visible { outline:2px solid #5b79ec; outline-offset:3px }\n  .orbit { background:radial-gradient(ellipse at 65% 35%,#1d2d61 0%,#101936 49%,#090f23 100%) }\n  .orbit-copy { position:absolute; z-index:1; margin:0; top:13%; left:7% }\n  .orbit-copy small,.orbit-copy p { color:#b5c6fa }\n  .orbit-copy p { font-size:clamp(11px,2.6vw,15px); margin:0 }\n  .orbit-art { position:absolute; inset:0; overflow:hidden }\n  .stars { position:absolute; inset:0; opacity:.72; background-image:radial-gradient(circle,#abc6fc 1px,transparent 1.6px),radial-gradient(circle,#c6d3fb 0.7px,transparent 1.4px),radial-gradient(circle,#718edf 1px,transparent 1.6px); background-size:91px 81px,69px 95px,137px 61px; background-position:14px 20px,51px 53px,25px 12px }\n  .ring,.planet,.satellite { position:absolute; top:49%; left:65%; transform:translate(-50%,-50%) }\n  .ring { border:1px solid #90acff45; border-radius:50%; width:var(--diameter); aspect-ratio:1; max-width:none }\n  .r1 { --diameter:clamp(90px,20vw,128px) }.r2 { --diameter:clamp(134px,29vw,185px) }\n  .r3 { --diameter:clamp(180px,39vw,251px); border-color:#aac4ff90 }\n  .r4 { --diameter:clamp(239px,52vw,330px) }.r5 { --diameter:clamp(310px,68vw,430px); border-style:dashed }\n  .planet { width:clamp(61px,14vw,94px); aspect-ratio:1; border-radius:50%; background:radial-gradient(circle at 32% 26%,#ecf7ff 1%,#97aaf5 33%,#6c6dda 59%,#252b6a 78%); box-shadow:0 0 45px #889dfc70,inset -8px -12px 24px #221a5bae; }\n  .satellite { width:clamp(180px,39vw,251px); aspect-ratio:1; animation:orbits 12s linear infinite }\n  .satellite span { display:block; width:14px; height:14px; border-radius:50%; position:absolute; top:50%; left:0; transform:translate(-50%,-50%); background:#c5ffaf; box-shadow:0 0 19px 4px #b2ff97a6 }\n  @keyframes orbits { from { transform:translate(-50%,-50%) rotate(38deg) } to { transform:translate(-50%,-50%) rotate(398deg) } }\n  .axis { position:absolute; opacity:.21; background:#7890dd }.axis-x { top:49%; left:0; right:0; height:1px }.axis-y { left:65%; top:0; bottom:0; width:1px }\n  .orbit-control { position:absolute; display:grid; grid-template-columns:1fr auto; gap:7px; align-items:center; left:7%; right:7%; bottom:8%; max-width:240px; background:#0b132bc4; border:1px solid #9db4ff42; padding:10px 13px; border-radius:8px; color:#e4eaff; font-size:12px }\n  .orbit-control input { grid-column:span 2; width:100%; margin:0; accent-color:#c5ffaf }\n  .notes,.palette,.lights { min-height:100vh; padding:clamp(20px,7vw,65px) }\n  .notes { background:#f5ead3; color:#332a27 }.notes article { border-top:1px solid #74615263; max-width:500px; margin-top:24px }\n  .topics { display:flex; flex-wrap:wrap; gap:6px }.topics button,.color-entry button { border:1px solid currentColor; border-radius:6px; padding:6px 11px; background:transparent; color:inherit }\n  .palette { background:#e8e4fa; color:#282043 }.palette output,.lights output { display:block; margin-top:10px; font-family:monospace }\n  #swatch { width:min(100%,520px); height:clamp(58px,18vh,118px); border-radius:9px; background:#a895f9 }\n  .color-entry { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:14px }.color-entry input { width:120px; max-width:100%; padding:5px; background:#fff; color:#241e36; border:1px solid #9284b4; border-radius:4px }\n  .lights { background:linear-gradient(155deg,#252540,#100f19); color:#ffe3ae }\n  .windows { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; width:min(100%,290px) }.windows button { height:clamp(23px,9vh,53px); border:1px solid #807070; background:#373044; border-radius:2px }.windows button[aria-pressed=true] { background:#ffd17f; box-shadow:0 0 12px #ffd17f65 }\n  @media (max-height: 300px) {\n    .orbit-copy { top:10% }\n    .orbit-copy h1 { font-size:clamp(30px,8vw,43px); margin-bottom:5px }\n    .orbit-control { max-width:190px; bottom:8% }\n  }\n  @media (prefers-reduced-motion:reduce) { .satellite { animation:none } }\n\u003c/style>\u003c/head>\n    \u003cbody>\u003cmain class=\"notes\">\n  \u003csmall>小窗笔记 · 课程资料\u003c/small>\u003ch1>信号与系统\u003c/h1>\n  \u003cdiv class=\"topics\">\u003cbutton>采样\u003c/button>\u003cbutton>卷积\u003c/button>\u003cbutton>傅里叶变换\u003c/button>\u003c/div>\n  \u003carticle>\u003ch2>从这里开始\u003c/h2>\u003cp>信号是描述变化的函数，系统对信号进行变换。选择一个章节继续阅读。\u003c/p>\u003c/article>\n  \u003cscript>\n    const sections = {\n      '采样': ['采样定理', '要从采样值恢复一个带限信号，采样频率需要高于最高频率的两倍。采样过慢可能发生混叠。'],\n      '卷积': ['理解卷积', '把卷积看成滑动的加权和。改变输入后，权重决定系统对过去样本的响应。'],\n      '傅里叶变换': ['进入频域', '把一个信号表示为不同频率分量的组合，可以更容易地观察周期结构。']\n    }\n    document.querySelectorAll('button').forEach((button) => button.onclick = () => {\n      const [title, paragraph] = sections[button.textContent]\n      document.querySelector('h2').textContent = title\n      document.querySelector('article p').textContent = paragraph\n    })\n  \u003c/script>\u003c/main>\u003c/body>\u003c/html>"],"palette":["\u003c!doctype html>\u003chtml lang=\"zh-CN\">\u003chead>\u003cmeta charset=\"utf-8\">\n    \u003cmeta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    \u003ctitle>色值工坊\u003c/title>\u003cstyle>\n  * { box-sizing:border-box }\n  html,body { margin:0; min-height:100%; font:15px system-ui,sans-serif }\n  body { min-height:100vh; color:#edf1ff; background:#090f29 }\n  main { position:relative; width:100%; min-height:100vh; overflow:hidden }\n  small { font:600 11px/1.4 ui-monospace,monospace; letter-spacing:.19em }\n  h1 { font-size:clamp(35px,8vw,64px); margin:.16em 0 .4em; line-height:1.05; letter-spacing:-.06em }\n  p { line-height:1.7 }\n  button,input { font:inherit }\n  button { cursor:pointer }\n  button:focus-visible,input:focus-visible { outline:2px solid #5b79ec; outline-offset:3px }\n  .orbit { background:radial-gradient(ellipse at 65% 35%,#1d2d61 0%,#101936 49%,#090f23 100%) }\n  .orbit-copy { position:absolute; z-index:1; margin:0; top:13%; left:7% }\n  .orbit-copy small,.orbit-copy p { color:#b5c6fa }\n  .orbit-copy p { font-size:clamp(11px,2.6vw,15px); margin:0 }\n  .orbit-art { position:absolute; inset:0; overflow:hidden }\n  .stars { position:absolute; inset:0; opacity:.72; background-image:radial-gradient(circle,#abc6fc 1px,transparent 1.6px),radial-gradient(circle,#c6d3fb 0.7px,transparent 1.4px),radial-gradient(circle,#718edf 1px,transparent 1.6px); background-size:91px 81px,69px 95px,137px 61px; background-position:14px 20px,51px 53px,25px 12px }\n  .ring,.planet,.satellite { position:absolute; top:49%; left:65%; transform:translate(-50%,-50%) }\n  .ring { border:1px solid #90acff45; border-radius:50%; width:var(--diameter); aspect-ratio:1; max-width:none }\n  .r1 { --diameter:clamp(90px,20vw,128px) }.r2 { --diameter:clamp(134px,29vw,185px) }\n  .r3 { --diameter:clamp(180px,39vw,251px); border-color:#aac4ff90 }\n  .r4 { --diameter:clamp(239px,52vw,330px) }.r5 { --diameter:clamp(310px,68vw,430px); border-style:dashed }\n  .planet { width:clamp(61px,14vw,94px); aspect-ratio:1; border-radius:50%; background:radial-gradient(circle at 32% 26%,#ecf7ff 1%,#97aaf5 33%,#6c6dda 59%,#252b6a 78%); box-shadow:0 0 45px #889dfc70,inset -8px -12px 24px #221a5bae; }\n  .satellite { width:clamp(180px,39vw,251px); aspect-ratio:1; animation:orbits 12s linear infinite }\n  .satellite span { display:block; width:14px; height:14px; border-radius:50%; position:absolute; top:50%; left:0; transform:translate(-50%,-50%); background:#c5ffaf; box-shadow:0 0 19px 4px #b2ff97a6 }\n  @keyframes orbits { from { transform:translate(-50%,-50%) rotate(38deg) } to { transform:translate(-50%,-50%) rotate(398deg) } }\n  .axis { position:absolute; opacity:.21; background:#7890dd }.axis-x { top:49%; left:0; right:0; height:1px }.axis-y { left:65%; top:0; bottom:0; width:1px }\n  .orbit-control { position:absolute; display:grid; grid-template-columns:1fr auto; gap:7px; align-items:center; left:7%; right:7%; bottom:8%; max-width:240px; background:#0b132bc4; border:1px solid #9db4ff42; padding:10px 13px; border-radius:8px; color:#e4eaff; font-size:12px }\n  .orbit-control input { grid-column:span 2; width:100%; margin:0; accent-color:#c5ffaf }\n  .notes,.palette,.lights { min-height:100vh; padding:clamp(20px,7vw,65px) }\n  .notes { background:#f5ead3; color:#332a27 }.notes article { border-top:1px solid #74615263; max-width:500px; margin-top:24px }\n  .topics { display:flex; flex-wrap:wrap; gap:6px }.topics button,.color-entry button { border:1px solid currentColor; border-radius:6px; padding:6px 11px; background:transparent; color:inherit }\n  .palette { background:#e8e4fa; color:#282043 }.palette output,.lights output { display:block; margin-top:10px; font-family:monospace }\n  #swatch { width:min(100%,520px); height:clamp(58px,18vh,118px); border-radius:9px; background:#a895f9 }\n  .color-entry { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:14px }.color-entry input { width:120px; max-width:100%; padding:5px; background:#fff; color:#241e36; border:1px solid #9284b4; border-radius:4px }\n  .lights { background:linear-gradient(155deg,#252540,#100f19); color:#ffe3ae }\n  .windows { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; width:min(100%,290px) }.windows button { height:clamp(23px,9vh,53px); border:1px solid #807070; background:#373044; border-radius:2px }.windows button[aria-pressed=true] { background:#ffd17f; box-shadow:0 0 12px #ffd17f65 }\n  @media (max-height: 300px) {\n    .orbit-copy { top:10% }\n    .orbit-copy h1 { font-size:clamp(30px,8vw,43px); margin-bottom:5px }\n    .orbit-control { max-width:190px; bottom:8% }\n  }\n  @media (prefers-reduced-motion:reduce) { .satellite { animation:none } }\n\u003c/style>\u003c/head>\n    \u003cbody>\u003cmain class=\"palette\">\n  \u003csmall>PALETTE WORKS\u003c/small>\u003ch1>色值工坊\u003c/h1>\n  \u003cdiv id=\"swatch\">\u003c/div>\n  \u003cdiv class=\"color-entry\">\u003clabel for=\"hex\">HEX 色值\u003c/label>\u003cinput id=\"hex\" value=\"#A895F9\" maxlength=\"7\">\u003cbutton>转换\u003c/button>\u003c/div>\n  \u003coutput id=\"color\">rgb(168, 149, 249)\u003c/output>\n  \u003cscript>\n    document.querySelector('button').onclick = () => {\n      const value = document.querySelector('#hex').value.trim()\n      if (!/^#[0-9a-f]{6}$/i.test(value)) {\n        document.querySelector('output').value = '请输入六位 HEX 色值'\n        return\n      }\n      const channels = [1, 3, 5].map((index) => parseInt(value.slice(index, index + 2), 16))\n      document.querySelector('#swatch').style.background = value\n      document.querySelector('output').value = 'rgb(' + channels.join(', ') + ')'\n    }\n  \u003c/script>\u003c/main>\u003c/body>\u003c/html>"],"lights":["\u003c!doctype html>\u003chtml lang=\"zh-CN\">\u003chead>\u003cmeta charset=\"utf-8\">\n    \u003cmeta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    \u003ctitle>深夜点灯\u003c/title>\u003cstyle>\n  * { box-sizing:border-box }\n  html,body { margin:0; min-height:100%; font:15px system-ui,sans-serif }\n  body { min-height:100vh; color:#edf1ff; background:#090f29 }\n  main { position:relative; width:100%; min-height:100vh; overflow:hidden }\n  small { font:600 11px/1.4 ui-monospace,monospace; letter-spacing:.19em }\n  h1 { font-size:clamp(35px,8vw,64px); margin:.16em 0 .4em; line-height:1.05; letter-spacing:-.06em }\n  p { line-height:1.7 }\n  button,input { font:inherit }\n  button { cursor:pointer }\n  button:focus-visible,input:focus-visible { outline:2px solid #5b79ec; outline-offset:3px }\n  .orbit { background:radial-gradient(ellipse at 65% 35%,#1d2d61 0%,#101936 49%,#090f23 100%) }\n  .orbit-copy { position:absolute; z-index:1; margin:0; top:13%; left:7% }\n  .orbit-copy small,.orbit-copy p { color:#b5c6fa }\n  .orbit-copy p { font-size:clamp(11px,2.6vw,15px); margin:0 }\n  .orbit-art { position:absolute; inset:0; overflow:hidden }\n  .stars { position:absolute; inset:0; opacity:.72; background-image:radial-gradient(circle,#abc6fc 1px,transparent 1.6px),radial-gradient(circle,#c6d3fb 0.7px,transparent 1.4px),radial-gradient(circle,#718edf 1px,transparent 1.6px); background-size:91px 81px,69px 95px,137px 61px; background-position:14px 20px,51px 53px,25px 12px }\n  .ring,.planet,.satellite { position:absolute; top:49%; left:65%; transform:translate(-50%,-50%) }\n  .ring { border:1px solid #90acff45; border-radius:50%; width:var(--diameter); aspect-ratio:1; max-width:none }\n  .r1 { --diameter:clamp(90px,20vw,128px) }.r2 { --diameter:clamp(134px,29vw,185px) }\n  .r3 { --diameter:clamp(180px,39vw,251px); border-color:#aac4ff90 }\n  .r4 { --diameter:clamp(239px,52vw,330px) }.r5 { --diameter:clamp(310px,68vw,430px); border-style:dashed }\n  .planet { width:clamp(61px,14vw,94px); aspect-ratio:1; border-radius:50%; background:radial-gradient(circle at 32% 26%,#ecf7ff 1%,#97aaf5 33%,#6c6dda 59%,#252b6a 78%); box-shadow:0 0 45px #889dfc70,inset -8px -12px 24px #221a5bae; }\n  .satellite { width:clamp(180px,39vw,251px); aspect-ratio:1; animation:orbits 12s linear infinite }\n  .satellite span { display:block; width:14px; height:14px; border-radius:50%; position:absolute; top:50%; left:0; transform:translate(-50%,-50%); background:#c5ffaf; box-shadow:0 0 19px 4px #b2ff97a6 }\n  @keyframes orbits { from { transform:translate(-50%,-50%) rotate(38deg) } to { transform:translate(-50%,-50%) rotate(398deg) } }\n  .axis { position:absolute; opacity:.21; background:#7890dd }.axis-x { top:49%; left:0; right:0; height:1px }.axis-y { left:65%; top:0; bottom:0; width:1px }\n  .orbit-control { position:absolute; display:grid; grid-template-columns:1fr auto; gap:7px; align-items:center; left:7%; right:7%; bottom:8%; max-width:240px; background:#0b132bc4; border:1px solid #9db4ff42; padding:10px 13px; border-radius:8px; color:#e4eaff; font-size:12px }\n  .orbit-control input { grid-column:span 2; width:100%; margin:0; accent-color:#c5ffaf }\n  .notes,.palette,.lights { min-height:100vh; padding:clamp(20px,7vw,65px) }\n  .notes { background:#f5ead3; color:#332a27 }.notes article { border-top:1px solid #74615263; max-width:500px; margin-top:24px }\n  .topics { display:flex; flex-wrap:wrap; gap:6px }.topics button,.color-entry button { border:1px solid currentColor; border-radius:6px; padding:6px 11px; background:transparent; color:inherit }\n  .palette { background:#e8e4fa; color:#282043 }.palette output,.lights output { display:block; margin-top:10px; font-family:monospace }\n  #swatch { width:min(100%,520px); height:clamp(58px,18vh,118px); border-radius:9px; background:#a895f9 }\n  .color-entry { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:14px }.color-entry input { width:120px; max-width:100%; padding:5px; background:#fff; color:#241e36; border:1px solid #9284b4; border-radius:4px }\n  .lights { background:linear-gradient(155deg,#252540,#100f19); color:#ffe3ae }\n  .windows { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; width:min(100%,290px) }.windows button { height:clamp(23px,9vh,53px); border:1px solid #807070; background:#373044; border-radius:2px }.windows button[aria-pressed=true] { background:#ffd17f; box-shadow:0 0 12px #ffd17f65 }\n  @media (max-height: 300px) {\n    .orbit-copy { top:10% }\n    .orbit-copy h1 { font-size:clamp(30px,8vw,43px); margin-bottom:5px }\n    .orbit-control { max-width:190px; bottom:8% }\n  }\n  @media (prefers-reduced-motion:reduce) { .satellite { animation:none } }\n\u003c/style>\u003c/head>\n    \u003cbody>\u003cmain class=\"lights\">\n  \u003csmall>QUIET CANVAS\u003c/small>\u003ch1>深夜点灯\u003c/h1>\n  \u003cdiv class=\"windows\">\u003cbutton aria-label=\"第 1 扇窗\" aria-pressed=\"false\">\u003c/button>\u003cbutton aria-label=\"第 2 扇窗\" aria-pressed=\"false\">\u003c/button>\u003cbutton aria-label=\"第 3 扇窗\" aria-pressed=\"false\">\u003c/button>\u003cbutton aria-label=\"第 4 扇窗\" aria-pressed=\"false\">\u003c/button>\u003cbutton aria-label=\"第 5 扇窗\" aria-pressed=\"false\">\u003c/button>\u003cbutton aria-label=\"第 6 扇窗\" aria-pressed=\"false\">\u003c/button>\u003cbutton aria-label=\"第 7 扇窗\" aria-pressed=\"false\">\u003c/button>\u003cbutton aria-label=\"第 8 扇窗\" aria-pressed=\"false\">\u003c/button>\u003cbutton aria-label=\"第 9 扇窗\" aria-pressed=\"false\">\u003c/button>\u003cbutton aria-label=\"第 10 扇窗\" aria-pressed=\"false\">\u003c/button>\u003cbutton aria-label=\"第 11 扇窗\" aria-pressed=\"false\">\u003c/button>\u003cbutton aria-label=\"第 12 扇窗\" aria-pressed=\"false\">\u003c/button>\u003c/div>\n  \u003coutput>已点亮 0 扇窗\u003c/output>\n  \u003cscript>\n    const windows = [...document.querySelectorAll('button')]\n    for (const button of windows) button.onclick = () => {\n      button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') === 'false'))\n      document.querySelector('output').value =\n        '已点亮 ' + windows.filter((item) => item.getAttribute('aria-pressed') === 'true').length + ' 扇窗'\n    }\n  \u003c/script>\u003c/main>\u003c/body>\u003c/html>"],"aspect":["\u003c!doctype html>\u003chtml lang=\"zh-CN\">\u003chead>\u003cmeta charset=\"utf-8\">\n    \u003cmeta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    \u003ctitle>画幅换算器\u003c/title>\u003cstyle>\n  * { box-sizing:border-box }\n  html,body { margin:0; min-height:100%; font:15px system-ui,sans-serif }\n  body { min-height:100vh; color:#edf1ff; background:#090f29 }\n  main { position:relative; width:100%; min-height:100vh; overflow:hidden }\n  small { font:600 11px/1.4 ui-monospace,monospace; letter-spacing:.19em }\n  h1 { font-size:clamp(35px,8vw,64px); margin:.16em 0 .4em; line-height:1.05; letter-spacing:-.06em }\n  p { line-height:1.7 }\n  button,input { font:inherit }\n  button { cursor:pointer }\n  button:focus-visible,input:focus-visible { outline:2px solid #5b79ec; outline-offset:3px }\n  .orbit { background:radial-gradient(ellipse at 65% 35%,#1d2d61 0%,#101936 49%,#090f23 100%) }\n  .orbit-copy { position:absolute; z-index:1; margin:0; top:13%; left:7% }\n  .orbit-copy small,.orbit-copy p { color:#b5c6fa }\n  .orbit-copy p { font-size:clamp(11px,2.6vw,15px); margin:0 }\n  .orbit-art { position:absolute; inset:0; overflow:hidden }\n  .stars { position:absolute; inset:0; opacity:.72; background-image:radial-gradient(circle,#abc6fc 1px,transparent 1.6px),radial-gradient(circle,#c6d3fb 0.7px,transparent 1.4px),radial-gradient(circle,#718edf 1px,transparent 1.6px); background-size:91px 81px,69px 95px,137px 61px; background-position:14px 20px,51px 53px,25px 12px }\n  .ring,.planet,.satellite { position:absolute; top:49%; left:65%; transform:translate(-50%,-50%) }\n  .ring { border:1px solid #90acff45; border-radius:50%; width:var(--diameter); aspect-ratio:1; max-width:none }\n  .r1 { --diameter:clamp(90px,20vw,128px) }.r2 { --diameter:clamp(134px,29vw,185px) }\n  .r3 { --diameter:clamp(180px,39vw,251px); border-color:#aac4ff90 }\n  .r4 { --diameter:clamp(239px,52vw,330px) }.r5 { --diameter:clamp(310px,68vw,430px); border-style:dashed }\n  .planet { width:clamp(61px,14vw,94px); aspect-ratio:1; border-radius:50%; background:radial-gradient(circle at 32% 26%,#ecf7ff 1%,#97aaf5 33%,#6c6dda 59%,#252b6a 78%); box-shadow:0 0 45px #889dfc70,inset -8px -12px 24px #221a5bae; }\n  .satellite { width:clamp(180px,39vw,251px); aspect-ratio:1; animation:orbits 12s linear infinite }\n  .satellite span { display:block; width:14px; height:14px; border-radius:50%; position:absolute; top:50%; left:0; transform:translate(-50%,-50%); background:#c5ffaf; box-shadow:0 0 19px 4px #b2ff97a6 }\n  @keyframes orbits { from { transform:translate(-50%,-50%) rotate(38deg) } to { transform:translate(-50%,-50%) rotate(398deg) } }\n  .axis { position:absolute; opacity:.21; background:#7890dd }.axis-x { top:49%; left:0; right:0; height:1px }.axis-y { left:65%; top:0; bottom:0; width:1px }\n  .orbit-control { position:absolute; display:grid; grid-template-columns:1fr auto; gap:7px; align-items:center; left:7%; right:7%; bottom:8%; max-width:240px; background:#0b132bc4; border:1px solid #9db4ff42; padding:10px 13px; border-radius:8px; color:#e4eaff; font-size:12px }\n  .orbit-control input { grid-column:span 2; width:100%; margin:0; accent-color:#c5ffaf }\n  .notes,.palette,.lights { min-height:100vh; padding:clamp(20px,7vw,65px) }\n  .notes { background:#f5ead3; color:#332a27 }.notes article { border-top:1px solid #74615263; max-width:500px; margin-top:24px }\n  .topics { display:flex; flex-wrap:wrap; gap:6px }.topics button,.color-entry button { border:1px solid currentColor; border-radius:6px; padding:6px 11px; background:transparent; color:inherit }\n  .palette { background:#e8e4fa; color:#282043 }.palette output,.lights output { display:block; margin-top:10px; font-family:monospace }\n  #swatch { width:min(100%,520px); height:clamp(58px,18vh,118px); border-radius:9px; background:#a895f9 }\n  .color-entry { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:14px }.color-entry input { width:120px; max-width:100%; padding:5px; background:#fff; color:#241e36; border:1px solid #9284b4; border-radius:4px }\n  .lights { background:linear-gradient(155deg,#252540,#100f19); color:#ffe3ae }\n  .windows { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; width:min(100%,290px) }.windows button { height:clamp(23px,9vh,53px); border:1px solid #807070; background:#373044; border-radius:2px }.windows button[aria-pressed=true] { background:#ffd17f; box-shadow:0 0 12px #ffd17f65 }\n  @media (max-height: 300px) {\n    .orbit-copy { top:10% }\n    .orbit-copy h1 { font-size:clamp(30px,8vw,43px); margin-bottom:5px }\n    .orbit-control { max-width:190px; bottom:8% }\n  }\n  @media (prefers-reduced-motion:reduce) { .satellite { animation:none } }\n\n  .aspect { display:grid; place-items:center; padding:clamp(12px,5vmin,48px); color:#412619; background:#fff2de; --ink:#ba3c17 }\n  .sheet { width:min(100%,960px); display:grid; align-items:center; gap:clamp(12px,4vh,24px) 5%;\n    grid-template-columns:minmax(218px,2fr) minmax(0,3fr);\n    grid-template-areas:\"name art\" \"entry art\" \"ratios art\" \"result art\" }\n  .aspect header { grid-area:name }\n  .aspect small { color:var(--ink) }\n  .aspect h1 { margin:7px 0 0; font-size:clamp(26px,5vw,48px) }\n  .entry { grid-area:entry; font-size:13px }\n  .entry input,.ratios button { width:100%; min-width:0; border:1px solid #d6b997; background:#fffaf1; color:inherit; border-radius:6px }\n  .entry input { display:block; margin-top:5px; padding:9px 12px; font:600 18px ui-monospace,monospace }\n  .ratios { grid-area:ratios; display:flex; gap:5px }\n  .ratios button { padding:11px 0; font:600 13px ui-monospace,monospace }\n  .ratios button[aria-pressed=true] { background:var(--ink); border-color:var(--ink); color:white }\n  #dimensions { grid-area:result; font:700 clamp(17px,2.8vw,27px) ui-monospace,monospace; color:var(--ink) }\n  .entry:has([aria-invalid=true]) ~ output { font:14px system-ui,sans-serif }\n  .drawing { grid-area:art; align-self:stretch; display:grid; place-items:center; container-type:size;\n    border:1px solid #e0c3a0; border-radius:8px; padding:33px 16px 16px 36px;\n    background:radial-gradient(#d6b896 1px,transparent 1.2px) 50% 50%/13px 13px #f9e7cb }\n  #canvas { --ratio:calc(16 / 9); aspect-ratio:var(--ratio); width:min(100cqw,calc(100cqh * var(--ratio)));\n    position:relative; border:2px solid #e25422; color:#923411; font:600 12px ui-monospace,monospace;\n    background:linear-gradient(90deg,#dc5d2b80 1px,transparent 1px),\n      linear-gradient(#dc5d2b80 1px,transparent 1px),repeating-linear-gradient(135deg,#fcb57466 0 2px,transparent 2px 6px) #ffdbb2;\n    background-size:calc(100% / 3) calc(100% / 3),calc(100% / 3) calc(100% / 3),auto }\n  #canvas::before,#canvas::after { position:absolute; text-align:center; white-space:nowrap }\n  #canvas::before { content:attr(data-width); inset:-23px 0 auto }\n  #canvas::after { content:attr(data-height); inset:0 auto 0 -23px; writing-mode:vertical-rl; rotate:180deg }\n  @media (max-width:510px) and (min-height:440px) {\n    .sheet { grid-template-columns:1fr; grid-template-areas:\"name\" \"art\" \"entry\" \"ratios\" \"result\"; gap:clamp(10px,3vh,22px) }\n    .drawing { height:clamp(150px,37vh,340px) }\n  }\n  @media (max-width:510px) and (max-height:439px) {\n    .sheet { grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-areas:\"name art\" \"entry art\" \"result art\" \"ratios ratios\"; gap:10px }\n    .aspect h1 { font-size:clamp(20px,6vw,26px); margin:0 }\n    .aspect small { display:none }\n    .drawing { padding:24px 8px 8px 24px }\n    #canvas { font-size:10px }\n    #canvas::before { top:-19px }\n    #canvas::after { left:-19px }\n    #dimensions { font-size:clamp(11px,3.8vw,17px) }\n  }\n  @media (max-height:265px) {\n    .aspect { padding:10px }\n    .sheet { row-gap:8px }\n    .aspect small { display:none }\n    .aspect h1 { margin:0; font-size:clamp(20px,6vw,26px) }\n    .entry input,.ratios button { padding-block:7px }\n  }\n\u003c/style>\u003c/head>\n    \u003cbody>\u003cmain class=\"aspect\">\n  \u003cdiv class=\"sheet\">\n    \u003cheader>\u003csmall>方格纸工作室\u003c/small>\u003ch1>画幅换算器\u003c/h1>\u003c/header>\n    \u003cdiv class=\"drawing\" aria-hidden=\"true\">\n      \u003cdiv id=\"canvas\" data-width=\"1920\" data-height=\"1080\">\u003c/div>\n    \u003c/div>\n    \u003cdiv class=\"entry\">\n      \u003clabel for=\"width\">宽度（像素）\u003c/label>\n      \u003cinput id=\"width\" type=\"text\" inputmode=\"numeric\" pattern=\"[0-9]{1,5}\" required value=\"1920\">\n    \u003c/div>\n    \u003cdiv class=\"ratios\" role=\"group\" aria-label=\"宽高比\">\n      \u003cbutton aria-pressed=\"true\">16:9\u003c/button>\n      \u003cbutton aria-pressed=\"false\">4:3\u003c/button>\n      \u003cbutton aria-pressed=\"false\">1:1\u003c/button>\n      \u003cbutton aria-pressed=\"false\">9:16\u003c/button>\n    \u003c/div>\n    \u003coutput id=\"dimensions\" for=\"width\">1920 × 1080 px\u003c/output>\n  \u003c/div>\n  \u003cscript>\n    const input = document.querySelector('#width')\n    const canvas = document.querySelector('#canvas')\n    const result = document.querySelector('#dimensions')\n    const ratios = document.querySelectorAll('.ratios button')\n    function update() {\n      if (false) return\n      const [x, y] = document.querySelector('.ratios [aria-pressed=true]').textContent.split(':').map(Number)\n      const width = Number(input.value)\n      const valid = input.validity.valid && width > 0\n      input.setAttribute('aria-invalid', String(!valid))\n      const height = Math.max(1, Math.round(width * y / x))\n      canvas.style.setProperty('--ratio', x / y)\n      canvas.dataset.width = valid ? width : '—'\n      canvas.dataset.height = valid ? height : '—'\n      result.value = valid ? width + ' × ' + height + ' px' : '请输入 1 到 99999 的整数'\n    }\n    input.oninput = update\n    for (const button of ratios) button.onclick = () => {\n      for (const option of ratios) option.setAttribute('aria-pressed', String(option === button))\n      update()\n    }\n  \u003c/script>\u003c/main>\u003c/body>\u003c/html>","\u003c!doctype html>\u003chtml lang=\"zh-CN\">\u003chead>\u003cmeta charset=\"utf-8\">\n    \u003cmeta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    \u003ctitle>画幅换算器\u003c/title>\u003cstyle>\n  * { box-sizing:border-box }\n  html,body { margin:0; min-height:100%; font:15px system-ui,sans-serif }\n  body { min-height:100vh; color:#edf1ff; background:#090f29 }\n  main { position:relative; width:100%; min-height:100vh; overflow:hidden }\n  small { font:600 11px/1.4 ui-monospace,monospace; letter-spacing:.19em }\n  h1 { font-size:clamp(35px,8vw,64px); margin:.16em 0 .4em; line-height:1.05; letter-spacing:-.06em }\n  p { line-height:1.7 }\n  button,input { font:inherit }\n  button { cursor:pointer }\n  button:focus-visible,input:focus-visible { outline:2px solid #5b79ec; outline-offset:3px }\n  .orbit { background:radial-gradient(ellipse at 65% 35%,#1d2d61 0%,#101936 49%,#090f23 100%) }\n  .orbit-copy { position:absolute; z-index:1; margin:0; top:13%; left:7% }\n  .orbit-copy small,.orbit-copy p { color:#b5c6fa }\n  .orbit-copy p { font-size:clamp(11px,2.6vw,15px); margin:0 }\n  .orbit-art { position:absolute; inset:0; overflow:hidden }\n  .stars { position:absolute; inset:0; opacity:.72; background-image:radial-gradient(circle,#abc6fc 1px,transparent 1.6px),radial-gradient(circle,#c6d3fb 0.7px,transparent 1.4px),radial-gradient(circle,#718edf 1px,transparent 1.6px); background-size:91px 81px,69px 95px,137px 61px; background-position:14px 20px,51px 53px,25px 12px }\n  .ring,.planet,.satellite { position:absolute; top:49%; left:65%; transform:translate(-50%,-50%) }\n  .ring { border:1px solid #90acff45; border-radius:50%; width:var(--diameter); aspect-ratio:1; max-width:none }\n  .r1 { --diameter:clamp(90px,20vw,128px) }.r2 { --diameter:clamp(134px,29vw,185px) }\n  .r3 { --diameter:clamp(180px,39vw,251px); border-color:#aac4ff90 }\n  .r4 { --diameter:clamp(239px,52vw,330px) }.r5 { --diameter:clamp(310px,68vw,430px); border-style:dashed }\n  .planet { width:clamp(61px,14vw,94px); aspect-ratio:1; border-radius:50%; background:radial-gradient(circle at 32% 26%,#ecf7ff 1%,#97aaf5 33%,#6c6dda 59%,#252b6a 78%); box-shadow:0 0 45px #889dfc70,inset -8px -12px 24px #221a5bae; }\n  .satellite { width:clamp(180px,39vw,251px); aspect-ratio:1; animation:orbits 12s linear infinite }\n  .satellite span { display:block; width:14px; height:14px; border-radius:50%; position:absolute; top:50%; left:0; transform:translate(-50%,-50%); background:#c5ffaf; box-shadow:0 0 19px 4px #b2ff97a6 }\n  @keyframes orbits { from { transform:translate(-50%,-50%) rotate(38deg) } to { transform:translate(-50%,-50%) rotate(398deg) } }\n  .axis { position:absolute; opacity:.21; background:#7890dd }.axis-x { top:49%; left:0; right:0; height:1px }.axis-y { left:65%; top:0; bottom:0; width:1px }\n  .orbit-control { position:absolute; display:grid; grid-template-columns:1fr auto; gap:7px; align-items:center; left:7%; right:7%; bottom:8%; max-width:240px; background:#0b132bc4; border:1px solid #9db4ff42; padding:10px 13px; border-radius:8px; color:#e4eaff; font-size:12px }\n  .orbit-control input { grid-column:span 2; width:100%; margin:0; accent-color:#c5ffaf }\n  .notes,.palette,.lights { min-height:100vh; padding:clamp(20px,7vw,65px) }\n  .notes { background:#f5ead3; color:#332a27 }.notes article { border-top:1px solid #74615263; max-width:500px; margin-top:24px }\n  .topics { display:flex; flex-wrap:wrap; gap:6px }.topics button,.color-entry button { border:1px solid currentColor; border-radius:6px; padding:6px 11px; background:transparent; color:inherit }\n  .palette { background:#e8e4fa; color:#282043 }.palette output,.lights output { display:block; margin-top:10px; font-family:monospace }\n  #swatch { width:min(100%,520px); height:clamp(58px,18vh,118px); border-radius:9px; background:#a895f9 }\n  .color-entry { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:14px }.color-entry input { width:120px; max-width:100%; padding:5px; background:#fff; color:#241e36; border:1px solid #9284b4; border-radius:4px }\n  .lights { background:linear-gradient(155deg,#252540,#100f19); color:#ffe3ae }\n  .windows { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; width:min(100%,290px) }.windows button { height:clamp(23px,9vh,53px); border:1px solid #807070; background:#373044; border-radius:2px }.windows button[aria-pressed=true] { background:#ffd17f; box-shadow:0 0 12px #ffd17f65 }\n  @media (max-height: 300px) {\n    .orbit-copy { top:10% }\n    .orbit-copy h1 { font-size:clamp(30px,8vw,43px); margin-bottom:5px }\n    .orbit-control { max-width:190px; bottom:8% }\n  }\n  @media (prefers-reduced-motion:reduce) { .satellite { animation:none } }\n\n  .aspect { display:grid; place-items:center; padding:clamp(12px,5vmin,48px); color:#412619; background:#fff2de; --ink:#ba3c17 }\n  .sheet { width:min(100%,960px); display:grid; align-items:center; gap:clamp(12px,4vh,24px) 5%;\n    grid-template-columns:minmax(218px,2fr) minmax(0,3fr);\n    grid-template-areas:\"name art\" \"entry art\" \"ratios art\" \"result art\" }\n  .aspect header { grid-area:name }\n  .aspect small { color:var(--ink) }\n  .aspect h1 { margin:7px 0 0; font-size:clamp(26px,5vw,48px) }\n  .entry { grid-area:entry; font-size:13px }\n  .entry input,.ratios button { width:100%; min-width:0; border:1px solid #d6b997; background:#fffaf1; color:inherit; border-radius:6px }\n  .entry input { display:block; margin-top:5px; padding:9px 12px; font:600 18px ui-monospace,monospace }\n  .ratios { grid-area:ratios; display:flex; gap:5px }\n  .ratios button { padding:11px 0; font:600 13px ui-monospace,monospace }\n  .ratios button[aria-pressed=true] { background:var(--ink); border-color:var(--ink); color:white }\n  #dimensions { grid-area:result; font:700 clamp(17px,2.8vw,27px) ui-monospace,monospace; color:var(--ink) }\n  .entry:has([aria-invalid=true]) ~ output { font:14px system-ui,sans-serif }\n  .drawing { grid-area:art; align-self:stretch; display:grid; place-items:center; container-type:size;\n    border:1px solid #e0c3a0; border-radius:8px; padding:33px 16px 16px 36px;\n    background:radial-gradient(#d6b896 1px,transparent 1.2px) 50% 50%/13px 13px #f9e7cb }\n  #canvas { --ratio:calc(16 / 9); aspect-ratio:var(--ratio); width:min(100cqw,calc(100cqh * var(--ratio)));\n    position:relative; border:2px solid #e25422; color:#923411; font:600 12px ui-monospace,monospace;\n    background:linear-gradient(90deg,#dc5d2b80 1px,transparent 1px),\n      linear-gradient(#dc5d2b80 1px,transparent 1px),repeating-linear-gradient(135deg,#fcb57466 0 2px,transparent 2px 6px) #ffdbb2;\n    background-size:calc(100% / 3) calc(100% / 3),calc(100% / 3) calc(100% / 3),auto }\n  #canvas::before,#canvas::after { position:absolute; text-align:center; white-space:nowrap }\n  #canvas::before { content:attr(data-width); inset:-23px 0 auto }\n  #canvas::after { content:attr(data-height); inset:0 auto 0 -23px; writing-mode:vertical-rl; rotate:180deg }\n  @media (max-width:510px) and (min-height:440px) {\n    .sheet { grid-template-columns:1fr; grid-template-areas:\"name\" \"art\" \"entry\" \"ratios\" \"result\"; gap:clamp(10px,3vh,22px) }\n    .drawing { height:clamp(150px,37vh,340px) }\n  }\n  @media (max-width:510px) and (max-height:439px) {\n    .sheet { grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-areas:\"name art\" \"entry art\" \"result art\" \"ratios ratios\"; gap:10px }\n    .aspect h1 { font-size:clamp(20px,6vw,26px); margin:0 }\n    .aspect small { display:none }\n    .drawing { padding:24px 8px 8px 24px }\n    #canvas { font-size:10px }\n    #canvas::before { top:-19px }\n    #canvas::after { left:-19px }\n    #dimensions { font-size:clamp(11px,3.8vw,17px) }\n  }\n  @media (max-height:265px) {\n    .aspect { padding:10px }\n    .sheet { row-gap:8px }\n    .aspect small { display:none }\n    .aspect h1 { margin:0; font-size:clamp(20px,6vw,26px) }\n    .entry input,.ratios button { padding-block:7px }\n  }\n\u003c/style>\u003c/head>\n    \u003cbody>\u003cmain class=\"aspect\">\n  \u003cdiv class=\"sheet\">\n    \u003cheader>\u003csmall>方格纸工作室\u003c/small>\u003ch1>画幅换算器\u003c/h1>\u003c/header>\n    \u003cdiv class=\"drawing\" aria-hidden=\"true\">\n      \u003cdiv id=\"canvas\" data-width=\"1920\" data-height=\"1080\">\u003c/div>\n    \u003c/div>\n    \u003cdiv class=\"entry\">\n      \u003clabel for=\"width\">宽度（像素）\u003c/label>\n      \u003cinput id=\"width\" type=\"text\" inputmode=\"numeric\" pattern=\"[0-9]{1,5}\" required value=\"1920\">\n    \u003c/div>\n    \u003cdiv class=\"ratios\" role=\"group\" aria-label=\"宽高比\">\n      \u003cbutton aria-pressed=\"true\">16:9\u003c/button>\n      \u003cbutton aria-pressed=\"false\">4:3\u003c/button>\n      \u003cbutton aria-pressed=\"false\">1:1\u003c/button>\n      \u003cbutton aria-pressed=\"false\">9:16\u003c/button>\n    \u003c/div>\n    \u003coutput id=\"dimensions\" for=\"width\">1920 × 1080 px\u003c/output>\n  \u003c/div>\n  \u003cscript>\n    const input = document.querySelector('#width')\n    const canvas = document.querySelector('#canvas')\n    const result = document.querySelector('#dimensions')\n    const ratios = document.querySelectorAll('.ratios button')\n    function update() {\n      if (true) return\n      const [x, y] = document.querySelector('.ratios [aria-pressed=true]').textContent.split(':').map(Number)\n      const width = Number(input.value)\n      const valid = input.validity.valid && width > 0\n      input.setAttribute('aria-invalid', String(!valid))\n      const height = Math.max(1, Math.round(width * y / x))\n      canvas.style.setProperty('--ratio', x / y)\n      canvas.dataset.width = valid ? width : '—'\n      canvas.dataset.height = valid ? height : '—'\n      result.value = valid ? width + ' × ' + height + ' px' : '请输入 1 到 99999 的整数'\n    }\n    input.oninput = update\n    for (const button of ratios) button.onclick = () => {\n      for (const option of ratios) option.setAttribute('aria-pressed', String(option === button))\n      update()\n    }\n  \u003c/script>\u003c/main>\u003c/body>\u003c/html>"]},{"orbit":"滑块故障","aspect":"换算故障"}])
+})({"catalog":[{"id":"orbit","name":"轨道实验室","author":"Orbit Studio","type":"科研演示","theme":"orbit","description":"拖动滑块改变一颗行星的公转速度，看看同一条轨道可以有多少种节奏。","task":"调整公转速度，查看读数与轨道动画的变化。","device":"手机与桌面"},{"id":"notes","name":"信号与系统笔记","author":"小窗笔记","type":"课程笔记","theme":"notes","description":"用直观的图形和短例子读懂信号与系统。可以从采样、卷积或傅里叶变换任选一节。","task":"打开「采样」，阅读这一节的讲解。","device":"手机与桌面"},{"id":"palette","name":"色值工坊","author":"Palette Works","type":"实用工具","theme":"palette","description":"把 HEX 色值转成 RGB，对照一块实时更新的色样。给下一次网页配色留一个入口。","task":"输入 #34D399 并转换，得到 RGB 读数。","device":"手机与桌面"},{"id":"lights","name":"深夜点灯","author":"Quiet Canvas","type":"互动创意","theme":"lights","description":"在一扇安静的夜窗里随手点亮几盏灯，把城市变成你想看到的样子。","task":"点亮一扇窗，观察亮灯数量。","device":"手机与桌面"},{"id":"aspect","name":"画幅换算器","author":"方格纸工作室","type":"实用工具","theme":"aspect","description":"给封面、海报或视频定尺寸。输入宽度，切换画幅比例，预览构图并算出最接近的整数像素高度。","task":"输入宽度 1200，选择 4:3，得到 1200 × 900 px。","device":"手机与桌面"}],"pages":{"orbit":["\n  \u003cdiv class=\"orbit-art\">\n    \u003cdiv class=\"stars\">\u003c/div>\u003cdiv class=\"ring r1\">\u003c/div>\u003cdiv class=\"ring r2\">\u003c/div>\n    \u003cdiv class=\"ring r3\">\u003c/div>\u003cdiv class=\"ring r4\">\u003c/div>\u003cdiv class=\"ring r5\">\u003c/div>\n    \u003cdiv class=\"planet\">\u003c/div>\u003cdiv class=\"satellite\">\u003cspan>\u003c/span>\u003c/div>\n    \u003cspan class=\"axis axis-x\">\u003c/span>\u003cspan class=\"axis axis-y\">\u003c/span>\n  \u003c/div>\n  \u003csection class=\"orbit-copy\">\n    \u003csmall>ORBIT STUDIO\u003c/small>\n    \u003ch1>轨道\u003cbr>实验室\u003c/h1>\n    \u003cp>观察运动中的行星\u003c/p>\n  \u003c/section>\n  \u003csection class=\"orbit-control\">\n    \u003clabel for=\"speed\">公转速度\u003c/label>\u003coutput id=\"reading\">1.0×\u003c/output>\n    \u003cinput id=\"speed\" type=\"range\" min=\"0.2\" max=\"2\" step=\"0.1\" value=\"1\">\n  \u003c/section>\n  \u003cscript>\n    const slider = document.querySelector('#speed')\n    const reading = document.querySelector('#reading')\n    slider.addEventListener('input', () => {\n      reading.value = Number(slider.value).toFixed(1) + '×'\n      document.querySelector('.satellite').style.animationDuration = (12 / Number(slider.value)) + 's'\n    })\n  \u003c/script>","\n  \u003cdiv class=\"orbit-art\">\n    \u003cdiv class=\"stars\">\u003c/div>\u003cdiv class=\"ring r1\">\u003c/div>\u003cdiv class=\"ring r2\">\u003c/div>\n    \u003cdiv class=\"ring r3\">\u003c/div>\u003cdiv class=\"ring r4\">\u003c/div>\u003cdiv class=\"ring r5\">\u003c/div>\n    \u003cdiv class=\"planet\">\u003c/div>\u003cdiv class=\"satellite\">\u003cspan>\u003c/span>\u003c/div>\n    \u003cspan class=\"axis axis-x\">\u003c/span>\u003cspan class=\"axis axis-y\">\u003c/span>\n  \u003c/div>\n  \u003csection class=\"orbit-copy\">\n    \u003csmall>ORBIT STUDIO\u003c/small>\n    \u003ch1>轨道\u003cbr>实验室\u003c/h1>\n    \u003cp>观察运动中的行星\u003c/p>\n  \u003c/section>\n  \u003csection class=\"orbit-control\">\n    \u003clabel for=\"speed\">公转速度\u003c/label>\u003coutput id=\"reading\">1.0×\u003c/output>\n    \u003cinput id=\"speed\" type=\"range\" min=\"0.2\" max=\"2\" step=\"0.1\" value=\"1\">\n  \u003c/section>\n  \u003cscript>\n    const slider = document.querySelector('#speed')\n    const reading = document.querySelector('#reading')\n    \n  \u003c/script>"],"notes":["\n  \u003csmall>小窗笔记 · 课程资料\u003c/small>\u003ch1>信号与系统\u003c/h1>\n  \u003cdiv class=\"topics\">\u003cbutton>采样\u003c/button>\u003cbutton>卷积\u003c/button>\u003cbutton>傅里叶变换\u003c/button>\u003c/div>\n  \u003carticle>\u003ch2>从这里开始\u003c/h2>\u003cp>信号是描述变化的函数，系统对信号进行变换。选择一个章节继续阅读。\u003c/p>\u003c/article>\n  \u003cscript>\n    const sections = {\n      '采样': ['采样定理', '要从采样值恢复一个带限信号，采样频率需要高于最高频率的两倍。采样过慢可能发生混叠。'],\n      '卷积': ['理解卷积', '把卷积看成滑动的加权和。改变输入后，权重决定系统对过去样本的响应。'],\n      '傅里叶变换': ['进入频域', '把一个信号表示为不同频率分量的组合，可以更容易地观察周期结构。']\n    }\n    document.querySelectorAll('button').forEach((button) => button.onclick = () => {\n      const [title, paragraph] = sections[button.textContent]\n      document.querySelector('h2').textContent = title\n      document.querySelector('article p').textContent = paragraph\n    })\n  \u003c/script>"],"palette":["\n  \u003csmall>PALETTE WORKS\u003c/small>\u003ch1>色值工坊\u003c/h1>\n  \u003cdiv id=\"swatch\">\u003c/div>\n  \u003cdiv class=\"color-entry\">\u003clabel for=\"hex\">HEX 色值\u003c/label>\u003cinput id=\"hex\" value=\"#A895F9\" maxlength=\"7\">\u003cbutton>转换\u003c/button>\u003c/div>\n  \u003coutput id=\"color\">rgb(168, 149, 249)\u003c/output>\n  \u003cscript>\n    document.querySelector('button').onclick = () => {\n      const value = document.querySelector('#hex').value.trim()\n      if (!/^#[0-9a-f]{6}$/i.test(value)) {\n        document.querySelector('output').value = '请输入六位 HEX 色值'\n        return\n      }\n      const channels = [1, 3, 5].map((index) => parseInt(value.slice(index, index + 2), 16))\n      document.querySelector('#swatch').style.background = value\n      document.querySelector('output').value = 'rgb(' + channels.join(', ') + ')'\n    }\n  \u003c/script>"],"lights":["\n  \u003csmall>QUIET CANVAS\u003c/small>\u003ch1>深夜点灯\u003c/h1>\n  \u003cdiv class=\"windows\">\u003cbutton aria-label=\"第 1 扇窗\" aria-pressed=\"false\">\u003c/button>\u003cbutton aria-label=\"第 2 扇窗\" aria-pressed=\"false\">\u003c/button>\u003cbutton aria-label=\"第 3 扇窗\" aria-pressed=\"false\">\u003c/button>\u003cbutton aria-label=\"第 4 扇窗\" aria-pressed=\"false\">\u003c/button>\u003cbutton aria-label=\"第 5 扇窗\" aria-pressed=\"false\">\u003c/button>\u003cbutton aria-label=\"第 6 扇窗\" aria-pressed=\"false\">\u003c/button>\u003cbutton aria-label=\"第 7 扇窗\" aria-pressed=\"false\">\u003c/button>\u003cbutton aria-label=\"第 8 扇窗\" aria-pressed=\"false\">\u003c/button>\u003cbutton aria-label=\"第 9 扇窗\" aria-pressed=\"false\">\u003c/button>\u003cbutton aria-label=\"第 10 扇窗\" aria-pressed=\"false\">\u003c/button>\u003cbutton aria-label=\"第 11 扇窗\" aria-pressed=\"false\">\u003c/button>\u003cbutton aria-label=\"第 12 扇窗\" aria-pressed=\"false\">\u003c/button>\u003c/div>\n  \u003coutput>已点亮 0 扇窗\u003c/output>\n  \u003cscript>\n    const windows = [...document.querySelectorAll('button')]\n    for (const button of windows) button.onclick = () => {\n      button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') === 'false'))\n      document.querySelector('output').value =\n        '已点亮 ' + windows.filter((item) => item.getAttribute('aria-pressed') === 'true').length + ' 扇窗'\n    }\n  \u003c/script>"],"aspect":["\n  \u003cdiv class=\"sheet\">\n    \u003cheader>\u003csmall>方格纸工作室\u003c/small>\u003ch1>画幅换算器\u003c/h1>\u003c/header>\n    \u003cdiv class=\"drawing\" aria-hidden=\"true\">\n      \u003cdiv id=\"canvas\" data-width=\"1920\" data-height=\"1080\">\u003c/div>\n    \u003c/div>\n    \u003cdiv class=\"entry\">\n      \u003clabel for=\"width\">宽度（像素）\u003c/label>\n      \u003cinput id=\"width\" type=\"text\" inputmode=\"numeric\" pattern=\"[0-9]{1,5}\" required value=\"1920\">\n    \u003c/div>\n    \u003cdiv class=\"ratios\" role=\"group\" aria-label=\"宽高比\">\n      \u003cbutton aria-pressed=\"true\">16:9\u003c/button>\n      \u003cbutton aria-pressed=\"false\">4:3\u003c/button>\n      \u003cbutton aria-pressed=\"false\">1:1\u003c/button>\n      \u003cbutton aria-pressed=\"false\">9:16\u003c/button>\n    \u003c/div>\n    \u003coutput id=\"dimensions\" for=\"width\">1920 × 1080 px\u003c/output>\n  \u003c/div>\n  \u003cscript>\n    const input = document.querySelector('#width')\n    const canvas = document.querySelector('#canvas')\n    const result = document.querySelector('#dimensions')\n    const ratios = document.querySelectorAll('.ratios button')\n    function update() {\n      if (false) return\n      const [x, y] = document.querySelector('.ratios [aria-pressed=true]').textContent.split(':').map(Number)\n      const width = Number(input.value)\n      const valid = input.validity.valid && width > 0\n      input.setAttribute('aria-invalid', String(!valid))\n      const height = Math.max(1, Math.round(width * y / x))\n      canvas.style.setProperty('--ratio', x / y)\n      canvas.dataset.width = valid ? width : '—'\n      canvas.dataset.height = valid ? height : '—'\n      result.value = valid ? width + ' × ' + height + ' px' : '请输入 1 到 99999 的整数'\n    }\n    input.oninput = update\n    for (const button of ratios) button.onclick = () => {\n      for (const option of ratios) option.setAttribute('aria-pressed', String(option === button))\n      update()\n    }\n  \u003c/script>","\n  \u003cdiv class=\"sheet\">\n    \u003cheader>\u003csmall>方格纸工作室\u003c/small>\u003ch1>画幅换算器\u003c/h1>\u003c/header>\n    \u003cdiv class=\"drawing\" aria-hidden=\"true\">\n      \u003cdiv id=\"canvas\" data-width=\"1920\" data-height=\"1080\">\u003c/div>\n    \u003c/div>\n    \u003cdiv class=\"entry\">\n      \u003clabel for=\"width\">宽度（像素）\u003c/label>\n      \u003cinput id=\"width\" type=\"text\" inputmode=\"numeric\" pattern=\"[0-9]{1,5}\" required value=\"1920\">\n    \u003c/div>\n    \u003cdiv class=\"ratios\" role=\"group\" aria-label=\"宽高比\">\n      \u003cbutton aria-pressed=\"true\">16:9\u003c/button>\n      \u003cbutton aria-pressed=\"false\">4:3\u003c/button>\n      \u003cbutton aria-pressed=\"false\">1:1\u003c/button>\n      \u003cbutton aria-pressed=\"false\">9:16\u003c/button>\n    \u003c/div>\n    \u003coutput id=\"dimensions\" for=\"width\">1920 × 1080 px\u003c/output>\n  \u003c/div>\n  \u003cscript>\n    const input = document.querySelector('#width')\n    const canvas = document.querySelector('#canvas')\n    const result = document.querySelector('#dimensions')\n    const ratios = document.querySelectorAll('.ratios button')\n    function update() {\n      if (true) return\n      const [x, y] = document.querySelector('.ratios [aria-pressed=true]').textContent.split(':').map(Number)\n      const width = Number(input.value)\n      const valid = input.validity.valid && width > 0\n      input.setAttribute('aria-invalid', String(!valid))\n      const height = Math.max(1, Math.round(width * y / x))\n      canvas.style.setProperty('--ratio', x / y)\n      canvas.dataset.width = valid ? width : '—'\n      canvas.dataset.height = valid ? height : '—'\n      result.value = valid ? width + ' × ' + height + ' px' : '请输入 1 到 99999 的整数'\n    }\n    input.oninput = update\n    for (const button of ratios) button.onclick = () => {\n      for (const option of ratios) option.setAttribute('aria-pressed', String(option === button))\n      update()\n    }\n  \u003c/script>"]},"styles":{"shared":"\n  * { box-sizing:border-box }\n  html,body { margin:0; min-height:100%; font:15px system-ui,sans-serif }\n  body { min-height:100vh; color:#edf1ff; background:#090f29 }\n  main { position:relative; width:100%; min-height:100vh; overflow:hidden }\n  small { font:600 11px/1.4 ui-monospace,monospace; letter-spacing:.19em }\n  h1 { font-size:clamp(35px,8vw,64px); margin:.16em 0 .4em; line-height:1.05; letter-spacing:-.06em }\n  p { line-height:1.7 }\n  button,input { font:inherit }\n  button { cursor:pointer }\n  button:focus-visible,input:focus-visible { outline:2px solid #5b79ec; outline-offset:3px }\n  .orbit { background:radial-gradient(ellipse at 65% 35%,#1d2d61 0%,#101936 49%,#090f23 100%) }\n  .orbit-copy { position:absolute; z-index:1; margin:0; top:13%; left:7% }\n  .orbit-copy small,.orbit-copy p { color:#b5c6fa }\n  .orbit-copy p { font-size:clamp(11px,2.6vw,15px); margin:0 }\n  .orbit-art { position:absolute; inset:0; overflow:hidden }\n  .stars { position:absolute; inset:0; opacity:.72; background-image:radial-gradient(circle,#abc6fc 1px,transparent 1.6px),radial-gradient(circle,#c6d3fb 0.7px,transparent 1.4px),radial-gradient(circle,#718edf 1px,transparent 1.6px); background-size:91px 81px,69px 95px,137px 61px; background-position:14px 20px,51px 53px,25px 12px }\n  .ring,.planet,.satellite { position:absolute; top:49%; left:65%; transform:translate(-50%,-50%) }\n  .ring { border:1px solid #90acff45; border-radius:50%; width:var(--diameter); aspect-ratio:1; max-width:none }\n  .r1 { --diameter:clamp(90px,20vw,128px) }.r2 { --diameter:clamp(134px,29vw,185px) }\n  .r3 { --diameter:clamp(180px,39vw,251px); border-color:#aac4ff90 }\n  .r4 { --diameter:clamp(239px,52vw,330px) }.r5 { --diameter:clamp(310px,68vw,430px); border-style:dashed }\n  .planet { width:clamp(61px,14vw,94px); aspect-ratio:1; border-radius:50%; background:radial-gradient(circle at 32% 26%,#ecf7ff 1%,#97aaf5 33%,#6c6dda 59%,#252b6a 78%); box-shadow:0 0 45px #889dfc70,inset -8px -12px 24px #221a5bae; }\n  .satellite { width:clamp(180px,39vw,251px); aspect-ratio:1; animation:orbits 12s linear infinite }\n  .satellite span { display:block; width:14px; height:14px; border-radius:50%; position:absolute; top:50%; left:0; transform:translate(-50%,-50%); background:#c5ffaf; box-shadow:0 0 19px 4px #b2ff97a6 }\n  @keyframes orbits { from { transform:translate(-50%,-50%) rotate(38deg) } to { transform:translate(-50%,-50%) rotate(398deg) } }\n  .axis { position:absolute; opacity:.21; background:#7890dd }.axis-x { top:49%; left:0; right:0; height:1px }.axis-y { left:65%; top:0; bottom:0; width:1px }\n  .orbit-control { position:absolute; display:grid; grid-template-columns:1fr auto; gap:7px; align-items:center; left:7%; right:7%; bottom:8%; max-width:240px; background:#0b132bc4; border:1px solid #9db4ff42; padding:10px 13px; border-radius:8px; color:#e4eaff; font-size:12px }\n  .orbit-control input { grid-column:span 2; width:100%; margin:0; accent-color:#c5ffaf }\n  .notes,.palette,.lights { min-height:100vh; padding:clamp(20px,7vw,65px) }\n  .notes { background:#f5ead3; color:#332a27 }.notes article { border-top:1px solid #74615263; max-width:500px; margin-top:24px }\n  .topics { display:flex; flex-wrap:wrap; gap:6px }.topics button,.color-entry button { border:1px solid currentColor; border-radius:6px; padding:6px 11px; background:transparent; color:inherit }\n  .palette { background:#e8e4fa; color:#282043 }.palette output,.lights output { display:block; margin-top:10px; font-family:monospace }\n  #swatch { width:min(100%,520px); height:clamp(58px,18vh,118px); border-radius:9px; background:#a895f9 }\n  .color-entry { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:14px }.color-entry input { width:120px; max-width:100%; padding:5px; background:#fff; color:#241e36; border:1px solid #9284b4; border-radius:4px }\n  .lights { background:linear-gradient(155deg,#252540,#100f19); color:#ffe3ae }\n  .windows { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; width:min(100%,290px) }.windows button { height:clamp(23px,9vh,53px); border:1px solid #807070; background:#373044; border-radius:2px }.windows button[aria-pressed=true] { background:#ffd17f; box-shadow:0 0 12px #ffd17f65 }\n  @media (max-height: 300px) {\n    .orbit-copy { top:10% }\n    .orbit-copy h1 { font-size:clamp(30px,8vw,43px); margin-bottom:5px }\n    .orbit-control { max-width:190px; bottom:8% }\n  }\n  @media (prefers-reduced-motion:reduce) { .satellite { animation:none } }\n","aspect":"\n  .aspect { display:grid; place-items:center; padding:clamp(12px,5vmin,48px); color:#412619; background:#fff2de; --ink:#ba3c17 }\n  .sheet { width:min(100%,960px); display:grid; align-items:center; gap:clamp(12px,4vh,24px) 5%;\n    grid-template-columns:minmax(218px,2fr) minmax(0,3fr);\n    grid-template-areas:\"name art\" \"entry art\" \"ratios art\" \"result art\" }\n  .aspect header { grid-area:name }\n  .aspect small { color:var(--ink) }\n  .aspect h1 { margin:7px 0 0; font-size:clamp(26px,5vw,48px) }\n  .entry { grid-area:entry; font-size:13px }\n  .entry input,.ratios button { width:100%; min-width:0; border:1px solid #d6b997; background:#fffaf1; color:inherit; border-radius:6px }\n  .entry input { display:block; margin-top:5px; padding:9px 12px; font:600 18px ui-monospace,monospace }\n  .ratios { grid-area:ratios; display:flex; gap:5px }\n  .ratios button { padding:11px 0; font:600 13px ui-monospace,monospace }\n  .ratios button[aria-pressed=true] { background:var(--ink); border-color:var(--ink); color:white }\n  #dimensions { grid-area:result; font:700 clamp(17px,2.8vw,27px) ui-monospace,monospace; color:var(--ink) }\n  .entry:has([aria-invalid=true]) ~ output { font:14px system-ui,sans-serif }\n  .drawing { grid-area:art; align-self:stretch; display:grid; place-items:center; container-type:size;\n    border:1px solid #e0c3a0; border-radius:8px; padding:33px 16px 16px 36px;\n    background:radial-gradient(#d6b896 1px,transparent 1.2px) 50% 50%/13px 13px #f9e7cb }\n  #canvas { --ratio:calc(16 / 9); aspect-ratio:var(--ratio); width:min(100cqw,calc(100cqh * var(--ratio)));\n    position:relative; border:2px solid #e25422; color:#923411; font:600 12px ui-monospace,monospace;\n    background:linear-gradient(90deg,#dc5d2b80 1px,transparent 1px),\n      linear-gradient(#dc5d2b80 1px,transparent 1px),repeating-linear-gradient(135deg,#fcb57466 0 2px,transparent 2px 6px) #ffdbb2;\n    background-size:calc(100% / 3) calc(100% / 3),calc(100% / 3) calc(100% / 3),auto }\n  #canvas::before,#canvas::after { position:absolute; text-align:center; white-space:nowrap }\n  #canvas::before { content:attr(data-width); inset:-23px 0 auto }\n  #canvas::after { content:attr(data-height); inset:0 auto 0 -23px; writing-mode:vertical-rl; rotate:180deg }\n  @media (max-width:510px) and (min-height:440px) {\n    .sheet { grid-template-columns:1fr; grid-template-areas:\"name\" \"art\" \"entry\" \"ratios\" \"result\"; gap:clamp(10px,3vh,22px) }\n    .drawing { height:clamp(150px,37vh,340px) }\n  }\n  @media (max-width:510px) and (max-height:439px) {\n    .sheet { grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-areas:\"name art\" \"entry art\" \"result art\" \"ratios ratios\"; gap:10px }\n    .aspect h1 { font-size:clamp(20px,6vw,26px); margin:0 }\n    .aspect small { display:none }\n    .drawing { padding:24px 8px 8px 24px }\n    #canvas { font-size:10px }\n    #canvas::before { top:-19px }\n    #canvas::after { left:-19px }\n    #dimensions { font-size:clamp(11px,3.8vw,17px) }\n  }\n  @media (max-height:265px) {\n    .aspect { padding:10px }\n    .sheet { row-gap:8px }\n    .aspect small { display:none }\n    .aspect h1 { margin:0; font-size:clamp(20px,6vw,26px) }\n    .entry input,.ratios button { padding-block:7px }\n  }\n"},"demos":{"orbit":"滑块故障","aspect":"换算故障"},"sample":{"role":"author","url":"https://signal.example/lin/sampling/","name":"采样观察室","author":"林野","type":"科研演示","device":"手机与桌面","login":"无需登录","description":"同一条波形，为什么看起来变慢了？切换采样频率，观察采样点怎样拼出另一条曲线。","task":"把采样频率从 8 Hz 切换到 4 Hz。","expected":"原信号为 3 Hz，观测频率变为 1 Hz。"},"samplingPage":"\u003c!doctype html>\n\u003chtml lang=\"zh-CN\">\n\u003chead>\n  \u003cmeta charset=\"utf-8\">\n  \u003cmeta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  \u003ctitle>采样观察室 · 林野\u003c/title>\n  \u003cstyle>\n    * { box-sizing: border-box }\n    body { margin: 0; color: #e5fff4; background: radial-gradient(ellipse at 40% 0%,#154743,transparent 75%), #092624; font: 15px system-ui,sans-serif }\n    main { width: min(100%,1020px); margin: auto; min-height: 100svh; display: flex; flex-direction: column; justify-content: center; gap: clamp(15px,3.4vh,30px); padding: clamp(22px,5vmin,52px) }\n    header,footer,.rates { display: flex; align-items: center; justify-content: space-between; gap: 10px }\n    small,label { font-size: 12px; color: #99c5bb; letter-spacing: .07em }\n    h1 { margin: 4px 0 0; font-size: clamp(24px,4vw,42px); letter-spacing: -.05em }\n    .reading { text-align: right }\n    output { display: block; color: #ffca78; font: bold clamp(24px,5vw,44px) ui-monospace,monospace }\n    .graph { background: linear-gradient(#86e7c014 1px,transparent 1px),linear-gradient(90deg,#86e7c015 1px,transparent 1px), #031f20a6; background-size: 6.25% 25%; padding-inline: 4px; border: 1px solid #37605c; border-radius: 10px }\n    svg { display: block; width: 100%; height: clamp(110px,33vh,310px); overflow: visible }\n    path { stroke: #6df3c2; stroke-width: 2; fill: none; vector-effect: non-scaling-stroke }\n    #alias { stroke: #ffca78; stroke-dasharray: 6 5 }\n    circle { fill: #ffcb77; stroke: #153830; stroke-width: 1.4 }\n    .rates { gap: 6px }\n    button { font: 600 14px ui-monospace,monospace; padding: 11px 15px; color: #c8e9df; border: 1px solid #44746a; background: #153a35; border-radius: 7px; cursor: pointer }\n    button[aria-pressed=\"true\"] { background: #85f3c4; border-color: #85f3c4; color: #0b2d2b }\n    button:focus-visible { outline: 2px solid white; outline-offset: 2px }\n    p { font-size: 14px; margin: 0; color: #b5d6cd; line-height: 1.6 }\n    .line,.dot { display: inline-block; vertical-align: middle; margin-right: 4px; background: #6df3c2; width: 16px; height: 2px }\n    .dot { background: #ffca78; width: 7px; height: 7px; border-radius: 50%; margin-left: 12px }\n    @media(max-width:510px) {\n      footer { flex-direction: column; align-items: stretch; gap: 14px }\n      button { flex: 1 }\n    }\n    @media(max-height:420px) {\n      main { padding: clamp(12px,3.6vh,18px); gap: 10px }\n      h1,output { font-size: 22px; margin: 0 }\n      svg { height: clamp(85px,40vh,162px) }\n      .eyebrow,p { display: none }\n      footer { flex-direction: row; align-items: center; gap: 6px }\n      button { font-size: 12px; padding: 9px 10px; white-space: nowrap }\n      small,label { font-size: 11px; letter-spacing: 0 }\n    }\n    @media(max-width:390px) and (max-height:420px) {\n      .dots { display: none }\n      button { padding: 9px 6px }\n    }\n  \u003c/style>\n\u003c/head>\n\u003cbody>\n  \u003cmain>\n    \u003cheader>\n      \u003cdiv>\u003csmall class=\"eyebrow\">林野 · 信号与系统\u003c/small>\u003ch1>采样观察室\u003c/h1>\u003c/div>\n      \u003cdiv class=\"reading\">\u003clabel for=\"reading\">观测频率\u003c/label>\u003coutput id=\"reading\">3 Hz\u003c/output>\u003c/div>\n    \u003c/header>\n    \u003cdiv class=\"graph\">\n      \u003csvg role=\"img\" aria-label=\"一秒内的正弦波、采样点及混叠波形\" preserveAspectRatio=\"none\">\n        \u003cpath id=\"source\"/>\u003cpath id=\"alias\"/>\u003cg id=\"points\">\u003c/g>\n      \u003c/svg>\n    \u003c/div>\n    \u003cfooter>\n      \u003csmall>\u003cspan class=\"line\">\u003c/span>原信号 3 Hz\u003cspan class=\"dots\">\u003cspan class=\"dot\">\u003c/span>采样点\u003c/span>\u003c/small>\n      \u003cdiv class=\"rates\" role=\"group\" aria-label=\"采样频率\">\n        \u003cbutton aria-pressed=\"false\">4 Hz\u003c/button>\u003cbutton aria-pressed=\"true\">8 Hz\u003c/button>\u003cbutton aria-pressed=\"false\">16 Hz\u003c/button>\n      \u003c/div>\n    \u003c/footer>\n    \u003cp id=\"explain\">\u003c/p>\n  \u003c/main>\n  \u003cscript>\n    const graph = document.querySelector('svg')\n    const buttons = Array.from(document.querySelectorAll('button'))\n    let rate = 8\n    function draw() {\n      const {width, height} = graph.getBoundingClientRect()\n      const frequency = 3 - Math.round(3 / rate) * rate\n      const x = t => 6 + t * (width - 12)\n      const y = (t, f) => height * (.5 - .36 * Math.sin(2 * Math.PI * t * f))\n      const curve = f => Array.from({length: 241}, (_, i) =>\n        (i === 0 ? 'M' : 'L') + x(i/240) + ',' + y(i/240, f)).join(' ')\n      document.getElementById('source').setAttribute('d', curve(3))\n      document.getElementById('alias').setAttribute('d', frequency === 3 ? '' : curve(frequency))\n      const points = document.getElementById('points')\n      points.replaceChildren()\n      for (let i = 0; i \u003c= rate; i++) {\n        const point = document.createElementNS(graph.namespaceURI, 'circle')\n        point.setAttribute('cx', x(i/rate))\n        point.setAttribute('cy', y(i/rate, 3))\n        point.setAttribute('r', width \u003c 450 ? 4 : 5.5)\n        points.append(point)\n      }\n      document.getElementById('reading').value = Math.abs(frequency) + ' Hz'\n      document.getElementById('explain').textContent = frequency === 3\n        ? '采样频率高于原信号频率的两倍。试试 4 Hz，看看同一组采样点还能落在哪条曲线上。'\n        : '发生了混叠。橙色虚线每秒只走一个周期，却通过了所有采样点。'\n    }\n    for (const button of buttons) button.onclick = () => {\n      buttons.forEach(item => item.setAttribute('aria-pressed', String(item === button)))\n      rate = parseInt(button.textContent, 10)\n      draw()\n    }\n    window.addEventListener('resize', draw)\n    draw()\n    // Let the chart and the embedded frame paint before accepting input.\n    buttons.forEach(button => { button.disabled = true })\n    requestAnimationFrame(() => requestAnimationFrame(() => {\n      buttons.forEach(button => { button.disabled = false })\n    }))\n  \u003c/script>\n\u003c/body>\n\u003c/html>"}, function siteDocument(site, content, styles) {
+  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>${site.name}</title><style>${styles.shared}${styles[site.id] ?? ''}</style></head>
+    <body><main class="${site.id}">${content}</main></body></html>`
+}, function createSubmissions(store, sample) {
+  function reject(message, status = 400) {
+    throw Object.assign(new Error(message), { status })
+  }
+
+  function text(value, label, max) {
+    if (typeof value !== 'string' || !value.trim()) reject('请填写' + label + '。')
+    if (value.trim().length > max) reject(label + '不能超过 ' + max + ' 个字符。')
+    return value.trim()
+  }
+
+  function choice(value, label, allowed) {
+    if (!allowed.includes(value)) reject('请选择' + label + '。')
+    return value
+  }
+
+  function publicURL(value) {
+    const raw = text(value, '原站地址', 2048)
+    let url
+    try { url = new URL(raw) } catch { reject('请输入完整的网页地址。') }
+    const host = url.hostname.replace(/\.$/, '')
+    const labels = host.split('.')
+    if (!/^https?:\/\/[^/]/i.test(raw) || /[\s\\\u0000-\u001f\u007f]/.test(raw) ||
+        host.length > 253 || labels.length < 2 || labels.some((label) => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label)) ||
+        /^(\d+|local|localhost|internal|lan)$/.test(labels.at(-1))) {
+      reject('请使用带有公开域名的 HTTP 或 HTTPS 地址。')
+    }
+    const fragment = new URLSearchParams(url.hash.slice(1).replaceAll('?', '&'))
+    const privateKey = /^(access[_-]?token|refresh[_-]?token|id[_-]?token|token|password|api[_-]?key|session([_-]?id)?|secret|auth|signature)$/i
+    if (url.username || url.password || [...url.searchParams.keys(), ...fragment.keys()].some((key) => privateKey.test(key))) {
+      reject('地址包含登录或授权信息，请改用公开链接。')
+    }
+    url.hostname = host
+    if (!url.hash) url.hash = ''
+    if (!url.search) url.search = ''
+    return url.href
+  }
+
+  function checkURL(value) {
+    const url = publicURL(value)
+    if (store.hasURL(url)) reject('这个页面已提交过，请在投稿记录中查看。', 409)
+    return url
+  }
+
+  function details(input) {
+    return {
+      name: text(input.name, '作品名称', 60),
+      author: text(input.author, '作者署名', 40),
+      type: choice(input.type, '作品类型', ['科研演示', '课程笔记', '实用工具', '互动创意']),
+      device: choice(input.device, '适用设备', ['手机与桌面', '仅桌面', '仅手机']),
+      login: choice(input.login, '登录要求', ['无需登录', '需要登录']),
+      description: text(input.description, '推荐理由', 240),
+      task: text(input.task, '核心操作', 160),
+      expected: text(input.expected, '预期结果', 160),
+    }
+  }
+
+  function submit(input) {
+    if (!input || typeof input !== 'object') reject('请填写投稿资料。')
+    const url = checkURL(input.url)
+    const item = {
+      id: 'entry-' + crypto.randomUUID(), url, ...details(input),
+      role: choice(input.role, '投稿身份', ['reader', 'author']),
+      status: 'pending', revision: 1, history: [],
+    }
+    if (url === sample.url && item.role === 'author') {
+      item.proof = {
+        path: new URL('webshow-verification.txt', url).pathname,
+        code: 'webshow-' + crypto.randomUUID(),
+      }
+    }
+    return save(item, '提交审核')
+  }
+
+  function save(item, action, note = '', release) {
+    item.updated = new Date().toISOString()
+    item.history.unshift({ time: item.updated, action, note, revision: item.revision, release })
+    store.put(item)
+    return { item }
+  }
+
+  function change(id, action, body) {
+    const item = store.get(id)
+    if (!item) reject('找不到这条投稿。', 404)
+    if (action === 'notify') {
+      if (!item.claimed || item.url !== sample.url) reject('请先完成示例目录认领。', 403)
+      const release = text(body?.release, '发布版本', 48)
+      if (item.history.some((event) => event.release === release)) return { item, duplicate: true }
+      if (!['active', 'changes'].includes(item.status) || body.revision !== item.revision) {
+        reject('请核对当前版本和审核状态。', 409)
+      }
+      const note = text(body.note, '更新说明', 240)
+      return save({ ...item, revision: item.revision + 1, release, status: 'pending', note: '' },
+        '更新送审', note, release)
+    }
+    if (item.revision !== body?.revision) reject('版本已变化，请刷新记录后重试。', 409)
+    if (action === 'claim') {
+      // The local exercise is scoped to exactly one fictional page, never a real domain.
+      if (item.claimed || item.status === 'withdrawn') reject('当前状态不能认领。', 409)
+      if (item.url !== sample.url || !item.proof || item.proof.path !== body.path || item.proof.code !== body.code) {
+        reject('演示验证文件与作品目录不匹配。', 403)
+      }
+      delete item.proof
+      return save({ ...item, claimed: true }, '完成示例目录认领')
+    }
+    if (action === 'review') {
+      if (body.decision === 'changes' && ['pending', 'active'].includes(item.status)) {
+        const note = text(body.note, '需要修改的原因', 240)
+        return save({ ...item, status: 'changes', note }, '退回修改', note)
+      }
+      if (item.status !== 'pending') reject('这条投稿当前不在审核队列中。', 409)
+      if (body.decision !== 'approve' || body.content !== true || body.functional !== true) {
+        reject('请完成内容与功能两项检查。')
+      }
+      return save({ ...item, status: 'active', note: '' }, '审核通过', '已核对内容与核心操作。')
+    }
+    if (action === 'withdraw') {
+      if (item.status === 'withdrawn') reject('投稿已撤回。', 409)
+      return save({ ...item, status: 'withdrawn' }, '撤回投稿')
+    }
+    if (action === 'edit') {
+      if (!['changes', 'withdrawn', 'active'].includes(item.status)) reject('请等待当前版本审核完成。', 409)
+      return save({ ...item, ...details(body), revision: item.revision + 1, status: 'pending', note: '' }, '修订后送审')
+    }
+    reject('投稿操作不存在。', 404)
+  }
+
+  function feed() {
+    return store.all().filter((item) => item.status === 'active').map((item) => {
+      const { id, url, revision, name, author, type, device, login, description, task, expected } = item
+      const demo = item.url === sample.url
+      return {
+        id, url: demo ? sample.preview : url, name, author, type, device, login, description, task, expected,
+        external: !demo, theme: demo ? 'sampling' : 'external', version: revision, previewVersion: revision,
+        address: demo ? '演示站 / lin / sampling' : undefined,
+      }
+    })
+  }
+
+  function request(path, method, body) {
+    if (path === '/api/submissions/check' && method === 'POST') return { url: checkURL(body?.url) }
+    if (path === '/api/submissions') {
+      if (method === 'GET') return { items: store.all(), sample }
+      if (method === 'POST') return submit(body)
+    }
+    const match = path.match(/^\/api\/submissions\/([\w-]+)\/([a-z]+)$/)
+    if (method === 'POST' && match) return change(match[1], match[2], body)
+    reject('投稿操作不存在。', 404)
+  }
+  return { request, feed }
+})
     document.getElementById('guide-open').onclick = () => document.getElementById('guide').showModal()
-    document.querySelector('.brand').onclick = () => openTab(false)
-    const byId = (id) => document.getElementById(id)
+    document.querySelector('.brand').onclick = () => openTab('discover')
+    function setupStudio({ request, element, offline, refreshFeed, showEntry, openTab }) {
+  const el = (id) => document.getElementById(id)
+  const form = el('pitch-form')
+  const field = (key) => form.elements.namedItem(key)
+  const labels = { pending: '待审核', active: '已收录', changes: '待修改', withdrawn: '已撤回' }
+  let sample, items, last, editing, sending = false, requestId = 0, appliedId = 0
+
+  function showStatus(message, error = false) {
+    el('studio-status').hidden = !message
+    el('studio-status').textContent = message
+    el('studio-status').classList.toggle('error', error)
+  }
+
+  function preview() {
+    let host = ''
+    try { host = new URL(field('url').value).hostname } catch { /* The address may still be incomplete. */ }
+    el('preview-name').textContent = field('name').value.trim() || host || '你的作品名称'
+    el('preview-type').textContent = field('type').value || '作品类型'
+    el('preview-byline').textContent = [field('author').value.trim() || '作者署名', host].filter(Boolean).join(' · ')
+    el('preview-description').textContent = field('description').value.trim() || '写下一句推荐理由，这里会显示读者看到的简介。'
+  }
+
+  function step(second) {
+    el('step-one').hidden = el('step-one').disabled = second
+    el('step-two').hidden = el('step-two').disabled = !second
+    el('step-title').textContent = second ? '补充作品资料' : '分享链接'
+    el('step-number').textContent = second ? '02' : '01'
+    el('back-step').hidden = !second
+    el('use-sample').hidden = second || Boolean(editing)
+    el('send-entry').textContent = second ? '提交审核' : '下一步'
+    el('pitch-error').hidden = true
+    preview()
+  }
+
+  function fill(values) {
+    for (const key of ['url', 'role', 'name', 'author', 'type', 'device', 'login', 'description', 'task', 'expected']) {
+      field(key).value = values[key]
+    }
+    preview()
+  }
+
+  function edit(item) {
+    editing = item
+    form.reset()
+    if (editing) fill(editing)
+    field('url').readOnly = Boolean(editing)
+    for (const radio of field('role')) radio.disabled = Boolean(editing)
+    el('editor').hidden = false
+    el('records').hidden = el('new-entry').hidden = true
+    el('cancel-entry').hidden = !items.length
+    showStatus('')
+    step(false)
+  }
+
+  const dialog = el('studio-dialog')
+  const body = el('dialog-body')
+  const confirm = el('confirm-action')
+  for (const close of dialog.querySelectorAll('.close-studio')) close.onclick = () => dialog.close()
+  dialog.oncancel = (event) => {
+    if (dialog.ariaBusy === 'true') event.preventDefault()
+  }
+
+  function lockDialog(busy, stale = false) {
+    dialog.ariaBusy = String(busy)
+    for (const close of dialog.querySelectorAll('.close-studio')) close.disabled = busy
+    for (const input of body.querySelectorAll('input, textarea')) input.disabled = busy || stale
+    confirm.disabled = busy || stale
+  }
+
+  function button(label, onClick, css = 'action') {
+    const node = element('button', css, label)
+    node.type = 'button'
+    node.onclick = onClick
+    return node
+  }
+
+  function actionDialog(item, title, submitLabel, action, fields, success) {
+    el('dialog-title').textContent = title
+    el('dialog-error').hidden = true
+    confirm.disabled = false
+    confirm.textContent = submitLabel
+    body.replaceChildren(element('strong', '', item.name + ' · 第 ' + item.revision + ' 版'))
+    el('studio-action').onsubmit = async (event) => {
+      event.preventDefault()
+      if (confirm.disabled) return
+      lockDialog(true)
+      let stale = false
+      try {
+        const payload = { revision: item.revision, ...fields() }
+        const result = await request('/api/submissions/' + item.id + '/' + action, 'POST', payload)
+        const refreshed = await Promise.allSettled([refresh(), refreshFeed()])
+        dialog.close()
+        let message = result.duplicate ? '这个发布版本已经处理过，无需重复送审。' : success
+        if (refreshed.some((r) => r.status === 'rejected')) message += ' 已保存，请稍后刷新查看。'
+        if (!el('audit').hidden) {
+          el('review-status').textContent = message
+          el('review-status').hidden = false
+        } else {
+          showStatus(message)
+        }
+      } catch (error) {
+        stale = error.status === 409
+        if (stale) await Promise.allSettled([refresh(), refreshFeed()])
+        el('dialog-error').textContent = error.message + (stale ? ' 请关闭对话框，重新核对最新记录。' : '')
+        el('dialog-error').hidden = false
+      } finally {
+        lockDialog(false, stale)
+      }
+    }
+    dialog.showModal()
+  }
+
+  function sourceLink(item) {
+    const demo = item.url === sample.url
+    const link = element('a', 'source-link', demo ? '打开演示作品 ↗' : item.url + ' ↗')
+    link.href = demo ? sample.preview : item.url
+    link.target = '_blank'
+    link.rel = 'noopener noreferrer'
+    return link
+  }
+
+  function review(item) {
+    function check(text) {
+      const label = element('label', 'review-check')
+      const input = element('input')
+      input.type = 'checkbox'
+      input.onchange = () => { confirm.disabled = !(content.checked && functional.checked) }
+      label.append(input, text)
+      body.append(label)
+      return input
+    }
+    actionDialog(item, '审核投稿', '通过并收录', 'review',
+      () => ({ decision: 'approve', content: content.checked, functional: functional.checked }),
+      '审核通过。作品已出现在发现页。')
+    body.append(sourceLink(item), element('p', '', item.author + ' · ' + item.type + ' · ' + item.device + ' · ' + item.login),
+      element('p', '', '核心操作　' + item.task), element('p', '', '预期结果　' + item.expected))
+    const content = check('已核对内容、署名和授权')
+    const functional = check('已完成核心操作并得到预期结果')
+    confirm.disabled = true
+  }
+
+  function withdraw(item) {
+    actionDialog(item, '撤回投稿', '确认撤回', 'withdraw', () => ({}), '已撤回，可修改后重新提交。')
+    body.append(element('p', '', '作品会从发现和审核队列中移除。记录和收藏保留，原站不受影响。'))
+  }
+
+  function claim(item) {
+    actionDialog(item, '认领示例目录', '模拟放置并验证', 'claim', () => item.proof,
+      '已完成示例认领。收录后可以发送版本更新通知。')
+    body.append(
+      element('p', '', '模拟在自己管理的目录内放置验证文件。验证只适用于这个示例页面，不代表你拥有整个域名。'),
+      element('small', '', '文件路径'), element('code', '', item.proof.path),
+      element('small', '', '文件内容'), element('code', '', item.proof.code),
+      element('p', '', '本次演示不会访问、写入或验证任何真实外站。'))
+  }
+
+  function input(labelText, placeholder, multiline = false) {
+    const label = element('label', '', labelText)
+    const field = element(multiline ? 'textarea' : 'input')
+    field.placeholder = placeholder
+    field.required = true
+    field.maxLength = multiline ? 240 : 48
+    if (multiline) field.rows = 3
+    label.append(field)
+    body.append(label)
+    return field
+  }
+
+  function notify(item) {
+    actionDialog(item, '通知更新', '送交复查', 'notify',
+      () => ({ release: release.value, note: note.value }), '已提交更新。复查通过前暂停推荐。')
+    body.append(element('p', '', '每个发布版本只需提交一次。新版本复查通过前，作品会暂时从推荐中移除。'))
+    const release = input('发布版本', '例如 v1.2.0')
+    const note = input('更新说明', '改动了什么？需要复查哪一步？', true)
+  }
+
+  function sendBack(item) {
+    actionDialog(item, '退回修改', '确认退回', 'review',
+      () => ({ decision: 'changes', note: note.value }), '已退回，可在投稿记录中查看修改原因。')
+    if (item.status === 'active') body.append(element('p', '', '退回后，作品会暂停推荐。'))
+    const note = input('修改原因', '写下遇到的问题和建议修改的地方。', true)
+  }
+
+  function history(item) {
+    const panel = element('details', 'entry-history')
+    panel.append(element('summary', '', '处理记录'))
+    const list = element('ol')
+    for (const event of item.history) {
+      const row = element('li')
+      const time = new Date(event.time).toLocaleString('zh-CN', { hour12: false })
+      row.append(element('span', '', '第 ' + event.revision + ' 版 · ' + event.action),
+        element('time', '', time))
+      if (event.release) row.append(element('code', '', event.release))
+      if (event.note) row.append(element('p', '', event.note))
+      list.append(row)
+    }
+    panel.append(list)
+    return panel
+  }
+
+  function record(item, isReview = false) {
+    const entry = element('article', 'panel submission')
+    const heading = element('div', 'submission-head')
+    heading.append(element('h3', '', item.name), element('span', 'status ' + item.status, labels[item.status]))
+    if (item.claimed) heading.append(element('span', 'status claimed', '已认领示例'))
+    const role = item.role === 'author' ? '作者投稿' : '读者推荐'
+    entry.append(heading, element('p', 'meta', [role, item.author, new URL(item.url).host, '第 ' + item.revision + ' 版'].join(' · ')),
+      element('p', '', item.description))
+    if (item.status === 'changes') entry.append(element('p', 'feedback', item.note))
+    if (isReview && item.history[0].release) {
+      entry.append(element('p', 'release', '版本 ' + item.release + ' · ' + item.history[0].note))
+    }
+    const actions = element('div', 'row-actions')
+    if (isReview) {
+      entry.id = 'review-' + item.id
+      if (item.status === 'pending') actions.append(button('审核投稿', () => review(item), 'primary'))
+      else actions.append(button('查看作品', () => showEntry(item.id), 'primary'), sourceLink(item))
+      actions.append(button('退回修改', () => sendBack(item)))
+    } else {
+      if (item.status === 'pending') actions.append(button('去审核', () => {
+        openTab('audit')
+        el('review-' + item.id)?.querySelector('button')?.focus()
+      }, 'primary'))
+      if (item.proof && item.status !== 'withdrawn') actions.append(button('认领示例', () => claim(item)))
+      if (item.status === 'active') actions.append(button('查看作品', () => showEntry(item.id), 'primary'))
+      if (item.claimed && ['active', 'changes'].includes(item.status)) actions.append(button('通知更新', () => notify(item)))
+      if (item.status !== 'pending') actions.append(button('修改并重投', () => edit(item)))
+      if (item.status !== 'withdrawn') actions.append(button('撤回', () => withdraw(item)))
+    }
+    entry.append(actions)
+    if (!isReview) entry.append(history(item))
+    return entry
+  }
+
+  function showQueue() {
+    const pending = items.filter((item) => item.status === 'pending')
+    const active = items.filter((item) => item.status === 'active')
+    el('review-queue').hidden = !(active.length || pending.length)
+    el('queue-count').textContent = pending.length + ' 条待处理'
+    el('review-list').replaceChildren(...pending.map((item) => record(item, true)))
+    el('accepted-entries').hidden = !active.length
+    el('accepted-list').replaceChildren(...active.map((item) => record(item, true)))
+  }
+
+  function showRecords() {
+    el('editor').hidden = true
+    el('records').hidden = el('new-entry').hidden = false
+    el('submission-list').replaceChildren(...items.map((item) => record(item)))
+  }
+
+  async function refresh() {
+    const id = ++requestId
+    const data = await request('/api/submissions')
+    if (id < appliedId) return
+    appliedId = id
+    const value = JSON.stringify(data)
+    if (last === value) return
+    last = value
+    const first = !items
+    items = data.items
+    sample = data.sample
+    showQueue()
+    el('cancel-entry').hidden = !items.length
+    if (first && !items.length) edit()
+    else if (el('editor').hidden) showRecords()
+  }
+
+  form.oninput = () => {
+    el('pitch-error').hidden = true
+    preview()
+  }
+  el('use-sample').onclick = () => {
+    el('pitch-error').hidden = true
+    fill(sample)
+  }
+  el('back-step').onclick = () => step(false)
+  el('new-entry').onclick = () => edit()
+  el('cancel-entry').onclick = showRecords
+  if (offline) el('submission-scope').textContent = '离线体验投稿与审核。资料仅保留在当前页面，刷新后清空。'
+
+  form.onsubmit = async (event) => {
+    event.preventDefault()
+    if (sending) return
+    const firstStep = el('step-two').hidden
+    sending = true
+    for (const button of form.querySelectorAll('button')) button.disabled = true
+    try {
+      if (firstStep) {
+        const url = field('url').value
+        if (!editing) await request('/api/submissions/check', 'POST', { url })
+        if (url !== field('url').value) return
+        if (!field('description').value.trim()) throw new Error('请填写推荐理由。')
+        step(true)
+        field('name').focus()
+        return
+      }
+      const body = Object.fromEntries(new FormData(form))
+      body.url = field('url').value
+      body.role = field('role').value
+      body.description = field('description').value
+      if (editing) body.revision = editing.revision
+      const route = '/api/submissions' + (editing ? '/' + editing.id + '/edit' : '')
+      await request(route, 'POST', body)
+      await refresh()
+      showRecords()
+      showStatus('已收到投稿。到巡检台核对内容和功能后，就能决定是否收录。')
+    } catch (error) {
+      if (error.status === 409) {
+        if (!editing) step(false)
+        await refresh().catch(() => {})
+      }
+      el('pitch-error').textContent = error.message
+      el('pitch-error').hidden = false
+    } finally {
+      sending = false
+      for (const button of form.querySelectorAll('button')) button.disabled = false
+    }
+  }
+  return { refresh }
+}
+
+const byId = (id) => document.getElementById(id)
 const offline = globalThis.webshowOffline
 
 // Some browsers disable storage for local files. The open tab still works in memory.
@@ -523,7 +1234,7 @@ if (!filters.includes(filter)) filter = '全部'
 byId('search').value = session.getItem('webshow-search') || ''
 let returnY = Number(session.getItem('webshow-scroll'))
 let feedLoaded = false
-let auditOpen = false
+let view = 'discover'
 let actionPending = false
 let feedRequest = 0
 let auditRequest = 0
@@ -558,6 +1269,17 @@ function advance(offset) {
   select(visible[(index + offset + visible.length) % visible.length].id)
 }
 
+function externalCard(site) {
+  const card = element('div', 'external-card')
+  const mark = element('span', 'external-mark', '↗')
+  mark.setAttribute('aria-hidden', 'true')
+  card.append(mark, element('small', '', '独立网站 · 人工收录'),
+    element('strong', '', new URL(site.url).hostname),
+    element('p', '', [site.device, site.login].join(' · ')),
+    element('small', '', '点「打开作者原站」访问此页面，需要联网。'))
+  return card
+}
+
 function renderFeed() {
   const visible = results()
   const site = visible.find(({ id }) => id === selection) ?? visible[0]
@@ -569,6 +1291,9 @@ function renderFeed() {
   const wrapper = byId('frame-wrap')
   if (!site) {
     wrapper.replaceChildren()
+    wrapper.removeAttribute('aria-busy')
+    byId('tiles').replaceChildren()
+    for (const id of ['open-site', 'preview-link']) byId(id).removeAttribute('href')
     delete wrapper.dataset.site
     byId('empty-message').textContent = !sites.length ? '暂无可推荐作品，请稍后重试或查看巡检台。'
       : filter === '收藏' && !saved.size ? '还没有收藏。遇到喜欢的作品，点「收藏」就能在这里找到。' : '没有符合条件的作品。'
@@ -579,20 +1304,32 @@ function renderFeed() {
   session.setItem('webshow-current', site.id)
   const previewKey = `${site.id}:${site.previewVersion}`
   if (wrapper.dataset.site !== previewKey) {
-    const iframe = element('iframe')
-    iframe.title = `${site.name} · 原站预览`
-    iframe.setAttribute('sandbox', 'allow-scripts')
-    iframe.src = site.url
-    wrapper.replaceChildren(iframe)
+    if (site.external) {
+      wrapper.removeAttribute('aria-busy')
+      wrapper.replaceChildren(externalCard(site))
+    } else {
+      const iframe = element('iframe')
+      iframe.title = `${site.name} · 原站预览`
+      iframe.setAttribute('sandbox', 'allow-scripts')
+      wrapper.setAttribute('aria-busy', 'true')
+      iframe.addEventListener('load', () => {
+        if (iframe.isConnected) wrapper.removeAttribute('aria-busy')
+      }, { once: true })
+      iframe.src = site.url
+      wrapper.replaceChildren(iframe)
+    }
     wrapper.dataset.site = previewKey
   }
   const url = new URL(site.url)
   byId('address').textContent = site.address ?? url.host + url.pathname
+  byId('address').title = site.address ?? site.url
   byId('category').textContent = site.type
   byId('work-name').textContent = site.name
   byId('author').textContent = site.author
   byId('description').textContent = site.description
-  byId('task').textContent = site.task
+  byId('task').textContent = [site.task, site.expected].filter(Boolean).join(' ')
+  byId('open-label').textContent = offline && !site.external ? '单独打开作品' : '打开作者原站'
+  byId('preview-link').ariaLabel = offline && !site.external ? '在新标签页打开示例作品' : '在新标签页打开作者原站'
   byId('open-site').href = byId('preview-link').href = site.url
   byId('position').textContent = `${visible.indexOf(site) + 1} / ${visible.length}`
   byId('prev').disabled = byId('next').disabled = visible.length < 2
@@ -614,11 +1351,12 @@ function renderFeed() {
   }))
 }
 
-async function fetchJSON(path, method = 'GET') {
-  if (offline) return offline.request(path, method)
-  const response = await fetch(path, { method })
+async function fetchJSON(path, method = 'GET', body) {
+  if (offline) return offline.request(path, method, body)
+  const options = body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}
+  const response = await fetch(path, { method, ...options })
   const data = await response.json()
-  if (!response.ok) throw new Error(data.error)
+  if (!response.ok) throw Object.assign(new Error(data.error), { status: response.status })
   return data
 }
 
@@ -630,7 +1368,7 @@ async function refreshFeed() {
   feedLoaded = true
   sites = data.sites
   renderFeed()
-  if (returnY && sites.length && !auditOpen) {
+  if (returnY && sites.length && view === 'discover') {
     window.scrollTo(0, returnY)
     returnY = 0
   }
@@ -715,12 +1453,16 @@ async function perform(path, message) {
 }
 
 async function refresh() {
-  await Promise.all([refreshFeed(), auditOpen && refreshAudit()])
+  await Promise.all([refreshFeed(), view === 'audit' && refreshAudit(), view !== 'discover' && studio.refresh()])
 }
 
 function refreshViews() {
   void refresh().catch(() => {
-    if (auditOpen) byId('audit-status').textContent = '无法连接本地巡检服务。'
+    if (view === 'audit') byId('audit-status').textContent = '无法连接本地巡检服务。'
+    else if (view === 'submit') {
+      byId('studio-status').hidden = false
+      byId('studio-status').textContent = '无法读取投稿记录，请稍后重试。'
+    }
     else if (!sites.length) {
       feedLoaded = false
       byId('empty-message').textContent = '无法连接本地发现服务。'
@@ -728,13 +1470,15 @@ function refreshViews() {
   })
 }
 
-function openTab(showAudit) {
-  auditOpen = showAudit
-  byId('audit').hidden = !showAudit
-  byId('discover').hidden = showAudit
-  for (const [id, selected] of [['audit-tab', showAudit], ['discover-tab', !showAudit]]) {
-    byId(id).classList.toggle('selected', selected)
-    byId(id).ariaPressed = String(selected)
+const views = ['discover', 'submit', 'audit']
+function openTab(name) {
+  view = name
+  byId('review-status').hidden = true
+  byId('studio-status').hidden = true
+  for (const id of views) {
+    byId(id).hidden = id !== view
+    byId(id + '-tab').classList.toggle('selected', id === view)
+    byId(id + '-tab').ariaPressed = String(id === view)
   }
   refreshViews()
 }
@@ -756,8 +1500,18 @@ function renderFilters() {
   }))
 }
 
-byId('discover-tab').onclick = () => openTab(false)
-byId('audit-tab').onclick = () => openTab(true)
+const studio = setupStudio({
+  request: fetchJSON, element, offline: Boolean(offline), refreshFeed, openTab,
+  showEntry(id) {
+    selection = id
+    byId('search').value = ''
+    session.removeItem('webshow-search')
+    openTab('discover')
+    applyFilter('全部')
+    byId('feature').scrollIntoView({ block: 'nearest' })
+  },
+})
+for (const id of views) byId(id + '-tab').onclick = () => openTab(id)
 byId('prev').onclick = () => advance(-1)
 byId('next').onclick = () => advance(1)
 byId('shuffle').onclick = () => {
@@ -784,7 +1538,7 @@ byId('break').onclick = () => perform(`/api/demo/${demoSelect.value}/break`, '�
 byId('fix').onclick = () => perform(`/api/demo/${demoSelect.value}/fix`, '正在发布修复版本…')
 
 document.addEventListener('keydown', (event) => {
-  if (auditOpen || event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input, button, a')) return
+  if (view !== 'discover' || event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input, button, a')) return
   if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return
   event.preventDefault()
   advance(event.key === 'ArrowDown' ? 1 : -1)
@@ -806,7 +1560,7 @@ byId('feature').addEventListener('pointerup', (event) => {
   if (Math.abs(dy) > 60 && Math.abs(dy) > Math.abs(dx) * 1.5) advance(dy < 0 ? 1 : -1)
 })
 function rememberScroll() {
-  if (!auditOpen && feedLoaded) session.setItem('webshow-scroll', String(window.scrollY))
+  if (view === 'discover' && feedLoaded) session.setItem('webshow-scroll', String(window.scrollY))
 }
 window.addEventListener('pagehide', rememberScroll)
 document.addEventListener('visibilitychange', () => {

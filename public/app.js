@@ -1,3 +1,5 @@
+import { setupStudio } from './studio.js'
+
 const byId = (id) => document.getElementById(id)
 const offline = globalThis.webshowOffline
 
@@ -39,7 +41,7 @@ if (!filters.includes(filter)) filter = '全部'
 byId('search').value = session.getItem('webshow-search') || ''
 let returnY = Number(session.getItem('webshow-scroll'))
 let feedLoaded = false
-let auditOpen = false
+let view = 'discover'
 let actionPending = false
 let feedRequest = 0
 let auditRequest = 0
@@ -74,6 +76,17 @@ function advance(offset) {
   select(visible[(index + offset + visible.length) % visible.length].id)
 }
 
+function externalCard(site) {
+  const card = element('div', 'external-card')
+  const mark = element('span', 'external-mark', '↗')
+  mark.setAttribute('aria-hidden', 'true')
+  card.append(mark, element('small', '', '独立网站 · 人工收录'),
+    element('strong', '', new URL(site.url).hostname),
+    element('p', '', [site.device, site.login].join(' · ')),
+    element('small', '', '点「打开作者原站」访问此页面，需要联网。'))
+  return card
+}
+
 function renderFeed() {
   const visible = results()
   const site = visible.find(({ id }) => id === selection) ?? visible[0]
@@ -85,6 +98,9 @@ function renderFeed() {
   const wrapper = byId('frame-wrap')
   if (!site) {
     wrapper.replaceChildren()
+    wrapper.removeAttribute('aria-busy')
+    byId('tiles').replaceChildren()
+    for (const id of ['open-site', 'preview-link']) byId(id).removeAttribute('href')
     delete wrapper.dataset.site
     byId('empty-message').textContent = !sites.length ? '暂无可推荐作品，请稍后重试或查看巡检台。'
       : filter === '收藏' && !saved.size ? '还没有收藏。遇到喜欢的作品，点「收藏」就能在这里找到。' : '没有符合条件的作品。'
@@ -95,20 +111,32 @@ function renderFeed() {
   session.setItem('webshow-current', site.id)
   const previewKey = `${site.id}:${site.previewVersion}`
   if (wrapper.dataset.site !== previewKey) {
-    const iframe = element('iframe')
-    iframe.title = `${site.name} · 原站预览`
-    iframe.setAttribute('sandbox', 'allow-scripts')
-    iframe.src = site.url
-    wrapper.replaceChildren(iframe)
+    if (site.external) {
+      wrapper.removeAttribute('aria-busy')
+      wrapper.replaceChildren(externalCard(site))
+    } else {
+      const iframe = element('iframe')
+      iframe.title = `${site.name} · 原站预览`
+      iframe.setAttribute('sandbox', 'allow-scripts')
+      wrapper.setAttribute('aria-busy', 'true')
+      iframe.addEventListener('load', () => {
+        if (iframe.isConnected) wrapper.removeAttribute('aria-busy')
+      }, { once: true })
+      iframe.src = site.url
+      wrapper.replaceChildren(iframe)
+    }
     wrapper.dataset.site = previewKey
   }
   const url = new URL(site.url)
   byId('address').textContent = site.address ?? url.host + url.pathname
+  byId('address').title = site.address ?? site.url
   byId('category').textContent = site.type
   byId('work-name').textContent = site.name
   byId('author').textContent = site.author
   byId('description').textContent = site.description
-  byId('task').textContent = site.task
+  byId('task').textContent = [site.task, site.expected].filter(Boolean).join(' ')
+  byId('open-label').textContent = offline && !site.external ? '单独打开作品' : '打开作者原站'
+  byId('preview-link').ariaLabel = offline && !site.external ? '在新标签页打开示例作品' : '在新标签页打开作者原站'
   byId('open-site').href = byId('preview-link').href = site.url
   byId('position').textContent = `${visible.indexOf(site) + 1} / ${visible.length}`
   byId('prev').disabled = byId('next').disabled = visible.length < 2
@@ -130,11 +158,12 @@ function renderFeed() {
   }))
 }
 
-async function fetchJSON(path, method = 'GET') {
-  if (offline) return offline.request(path, method)
-  const response = await fetch(path, { method })
+async function fetchJSON(path, method = 'GET', body) {
+  if (offline) return offline.request(path, method, body)
+  const options = body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}
+  const response = await fetch(path, { method, ...options })
   const data = await response.json()
-  if (!response.ok) throw new Error(data.error)
+  if (!response.ok) throw Object.assign(new Error(data.error), { status: response.status })
   return data
 }
 
@@ -146,7 +175,7 @@ async function refreshFeed() {
   feedLoaded = true
   sites = data.sites
   renderFeed()
-  if (returnY && sites.length && !auditOpen) {
+  if (returnY && sites.length && view === 'discover') {
     window.scrollTo(0, returnY)
     returnY = 0
   }
@@ -231,12 +260,16 @@ async function perform(path, message) {
 }
 
 async function refresh() {
-  await Promise.all([refreshFeed(), auditOpen && refreshAudit()])
+  await Promise.all([refreshFeed(), view === 'audit' && refreshAudit(), view !== 'discover' && studio.refresh()])
 }
 
 function refreshViews() {
   void refresh().catch(() => {
-    if (auditOpen) byId('audit-status').textContent = '无法连接本地巡检服务。'
+    if (view === 'audit') byId('audit-status').textContent = '无法连接本地巡检服务。'
+    else if (view === 'submit') {
+      byId('studio-status').hidden = false
+      byId('studio-status').textContent = '无法读取投稿记录，请稍后重试。'
+    }
     else if (!sites.length) {
       feedLoaded = false
       byId('empty-message').textContent = '无法连接本地发现服务。'
@@ -244,13 +277,15 @@ function refreshViews() {
   })
 }
 
-function openTab(showAudit) {
-  auditOpen = showAudit
-  byId('audit').hidden = !showAudit
-  byId('discover').hidden = showAudit
-  for (const [id, selected] of [['audit-tab', showAudit], ['discover-tab', !showAudit]]) {
-    byId(id).classList.toggle('selected', selected)
-    byId(id).ariaPressed = String(selected)
+const views = ['discover', 'submit', 'audit']
+function openTab(name) {
+  view = name
+  byId('review-status').hidden = true
+  byId('studio-status').hidden = true
+  for (const id of views) {
+    byId(id).hidden = id !== view
+    byId(id + '-tab').classList.toggle('selected', id === view)
+    byId(id + '-tab').ariaPressed = String(id === view)
   }
   refreshViews()
 }
@@ -272,8 +307,18 @@ function renderFilters() {
   }))
 }
 
-byId('discover-tab').onclick = () => openTab(false)
-byId('audit-tab').onclick = () => openTab(true)
+const studio = setupStudio({
+  request: fetchJSON, element, offline: Boolean(offline), refreshFeed, openTab,
+  showEntry(id) {
+    selection = id
+    byId('search').value = ''
+    session.removeItem('webshow-search')
+    openTab('discover')
+    applyFilter('全部')
+    byId('feature').scrollIntoView({ block: 'nearest' })
+  },
+})
+for (const id of views) byId(id + '-tab').onclick = () => openTab(id)
 byId('prev').onclick = () => advance(-1)
 byId('next').onclick = () => advance(1)
 byId('shuffle').onclick = () => {
@@ -300,7 +345,7 @@ byId('break').onclick = () => perform(`/api/demo/${demoSelect.value}/break`, '�
 byId('fix').onclick = () => perform(`/api/demo/${demoSelect.value}/fix`, '正在发布修复版本…')
 
 document.addEventListener('keydown', (event) => {
-  if (auditOpen || event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input, button, a')) return
+  if (view !== 'discover' || event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input, button, a')) return
   if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return
   event.preventDefault()
   advance(event.key === 'ArrowDown' ? 1 : -1)
@@ -322,7 +367,7 @@ byId('feature').addEventListener('pointerup', (event) => {
   if (Math.abs(dy) > 60 && Math.abs(dy) > Math.abs(dx) * 1.5) advance(dy < 0 ? 1 : -1)
 })
 function rememberScroll() {
-  if (!auditOpen && feedLoaded) session.setItem('webshow-scroll', String(window.scrollY))
+  if (view === 'discover' && feedLoaded) session.setItem('webshow-scroll', String(window.scrollY))
 }
 window.addEventListener('pagehide', rememberScroll)
 document.addEventListener('visibilitychange', () => {

@@ -1,7 +1,10 @@
-import { readFile, writeFile } from 'node:fs/promises'
-import { catalog, demoFailures } from '../catalog.mjs'
-import { renderSite } from '../sites.mjs'
+import { readFile, rename, unlink, writeFile } from 'node:fs/promises'
+import { catalog, demoFailures, sampleSubmission } from '../catalog.mjs'
+import { siteContent, siteDocument, siteStyles } from '../sites.mjs'
 import { createOfflineDemo } from './offline.mjs'
+import { createSubmissions } from '../submissions.mjs'
+import { samplingPage } from '../sampling.mjs'
+import { setupStudio } from '../public/studio.js'
 
 const read = (path) => readFile(new URL('../' + path, import.meta.url), 'utf8')
 
@@ -14,9 +17,10 @@ const guide = `
       <ol>
         <li><strong>动手试一试</strong>拖动「轨道实验室」的滑块，观察卫星快慢的变化。点「单独打开作品」可以在新标签页体验。</li>
         <li><strong>找到喜欢的作品</strong>选「实用工具」，点「随机看看」换一个工具。点「收藏」后，可以在收藏分类里再找到它。</li>
+        <li><strong>让第六个作品登场</strong>在「投稿」里点「填入示例」，提交后去「巡检台」核对并收录。再回到「投稿」里点「查看作品」，试试采样观察室。</li>
         <li><strong>看看故障怎么处理</strong>到「巡检台」发布故障更新，再点「立即巡检」。作品会暂停推荐。发布修复、再次巡检并确认恢复后，作品重新出现。</li>
       </ol>
-      <p>所有检查只针对文件内的示例。刷新会重置演示故障和巡检记录，收藏保存在当前浏览器中。</p>
+      <p>刷新会清空演示投稿、故障和巡检记录。浏览器允许时会保留收藏。手动填写的外站链接只有在点击时才会联网。</p>
       <button class="primary">继续体验</button>
     </form>
   </dialog>`
@@ -24,6 +28,7 @@ const guide = `
 const guideStyle = `
   #guide-open { background: none; border: 0; padding: 9px 0; color: var(--accent); display: flex; }
   #guide-open svg { width: 15px; }
+  #guide-open .guide-caption { width: auto; height: auto; background: none; }
   #guide { width: min(470px, 92vw); max-height: 90vh; padding: clamp(20px, 4vw, 32px); background: var(--surface); color: var(--text); border-radius: 16px; border: 1px solid var(--line); }
   #guide::backdrop { background: rgba(6,7,11,.76); }
   #guide small { color: var(--accent); font-size: 12px; letter-spacing: .1em; }
@@ -36,30 +41,36 @@ const guideStyle = `
   #guide p:last-of-type { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 14px; }
   #guide button { width: 100%; justify-content: center; margin-top: 5px; }
   @media (max-width: 380px) { .header-inner { gap: 10px; } #guide-open { gap: 4px; } }
+  @media (max-width: 350px) { #guide-open span { display: none; } #guide-open { padding-inline: 4px; } }
 `
 
 export async function buildHTML() {
-  const [template, css, app, license] = await Promise.all([
-    read('public/index.html'), read('public/style.css'), read('public/app.js'), read('LICENSE'),
+  const [template, css, studioCSS, app, license] = await Promise.all([
+    read('public/index.html'), read('public/style.css'), read('public/studio.css'), read('public/app.js'), read('LICENSE'),
   ])
   const pages = Object.fromEntries(catalog.map((site) => {
     const states = demoFailures[site.id] ? [false, true] : [false]
-    return [site.id, states.map((broken) => renderSite(site, { broken }))]
+    return [site.id, states.map((broken) => siteContent(site, { broken }))]
   }))
-  const data = JSON.stringify([catalog, pages, demoFailures]).replaceAll('<', '\\u003c')
+  const data = JSON.stringify({
+    catalog, pages, styles: siteStyles, demos: demoFailures, sample: sampleSubmission, samplingPage,
+  }).replaceAll('<', '\\u003c')
+  const entry = app.replace("import { setupStudio } from './studio.js'", () => setupStudio.toString())
+  if (entry === app || /^\s*import\s/m.test(entry)) throw new Error('请检查离线版入口依赖。')
   const script = `
-    globalThis.webshowOffline = (${createOfflineDemo.toString()})(...${data})
+    globalThis.webshowOffline = (${createOfflineDemo.toString()})(${data}, ${siteDocument.toString()}, ${createSubmissions.toString()})
     document.getElementById('guide-open').onclick = () => document.getElementById('guide').showModal()
-    document.querySelector('.brand').onclick = () => openTab(false)
-    ${app}
+    document.querySelector('.brand').onclick = () => openTab('discover')
+    ${entry}
   `.replace(/<\/script/gi, '<\\/script')
   const replacements = [
     ['<title>Webshow · 发现独立网站</title>', '<title>Webshow · 发现独立网站 · 离线演示</title>'],
     ['<link rel="stylesheet" href="/style.css">', `<style>\n${css}${guideStyle}</style>`],
+    ['<link rel="stylesheet" href="/studio.css">', `<style>\n${studioCSS}</style>`],
     ['  <script src="/app.js" type="module"></script>', ''],
     ['class="brand" href="/"', 'class="brand" href="#"'],
-    ['<span class="local"><span></span>本地演示</span>', `<button class="local" id="guide-open" aria-haspopup="dialog">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.3"/></svg>演示指南
+    ['<span class="local"><span></span>本地演示</span>', `<button class="local" id="guide-open" aria-label="演示指南" aria-haspopup="dialog">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.3"/></svg><span class="guide-caption">演示指南</span>
       </button>`],
     ['每次遇见一个网站，打开就是作者的原站。', '离线体验五个互动网站，在预览里就能直接操作。'],
     ['在新标签页打开作者原站', '在新标签页打开示例作品'],
@@ -80,6 +91,19 @@ export async function buildHTML() {
 
 if (import.meta.main) {
   const output = new URL('../Webshow.html', import.meta.url)
-  await writeFile(output, await buildHTML(), 'utf8')
-  console.log('Webshow.html')
+  const html = await buildHTML()
+  const previous = await readFile(output, 'utf8').catch((error) => {
+    if (error.code !== 'ENOENT') throw error
+  })
+  if (html !== previous) {
+    const temp = new URL('../.Webshow-' + crypto.randomUUID() + '.tmp', import.meta.url)
+    try {
+      await writeFile(temp, html, { encoding: 'utf8', flag: 'wx' })
+      await rename(temp, output)
+    } catch (error) {
+      await unlink(temp).catch(() => {})
+      throw error
+    }
+  }
+  console.log('Webshow.html · ' + Buffer.byteLength(html) + ' bytes · ' + (html === previous ? '已是最新' : '已更新'))
 }

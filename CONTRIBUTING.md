@@ -10,9 +10,13 @@
 
 | 想改哪里 | 入口 |
 | --- | --- |
-| 示例条目和原站页面 | [catalog.mjs](catalog.mjs) 和 [sites.mjs](sites.mjs) |
+| 示例条目和原站页面 | [catalog.mjs](catalog.mjs)、[sites.mjs](sites.mjs) 和 [sampling.mjs](sampling.mjs) |
 | 发现、搜索、筛选、收藏、巡检台 | [public/index.html](public/index.html)、[public/app.js](public/app.js) 和 [public/style.css](public/style.css) |
 | 巡检断言、状态更新、API 和两个本地服务 | [server.mjs](server.mjs) |
+| 投稿、作者演示、人工复核 | [规则说明](docs/submissions.md)、[public/studio.js](public/studio.js)、[public/studio.css](public/studio.css) |
+| 两版共用的投稿规则与 SQLite 存储 | [submissions.mjs](submissions.mjs)、[submission-store.mjs](submission-store.mjs) |
+| 单文件构建与离线运行 | [scripts/export-html.mjs](scripts/export-html.mjs)、[scripts/offline.mjs](scripts/offline.mjs) |
+| 投稿接口与两版页面回归 | [test/submissions.test.mjs](test/submissions.test.mjs)、[test/studio.test.mjs](test/studio.test.mjs) |
 | 启动临时服务、原站跳转和轨道实验室回归 | [test/lifecycle.test.mjs](test/lifecycle.test.mjs) |
 | 画幅换算器故障和跨版本恢复 | [test/inspection.mjs](test/inspection.mjs) |
 | 触摸手势、筛选、收藏和返回位置 | [test/discovery.mjs](test/discovery.mjs) |
@@ -28,7 +32,7 @@
 
 ## 提交前验证
 
-1. 运行 `npm test`。回归使用独立临时数据库和端口。若使用已安装的 Chrome，在运行前设置 `WEBSHOW_BROWSER_CHANNEL=chrome`。Windows PowerShell 可用 `$env:WEBSHOW_BROWSER_CHANNEL = 'chrome'`。
+1. 运行 `npm run build` 和 `npm test`。请把更新后的 `Webshow.html` 和源码一起提交。回归会比对构建结果，在断网的浏览器里打开单文件，并在独立临时数据库和端口上运行服务版。若使用已安装的 Chrome，在运行前设置 `WEBSHOW_BROWSER_CHANNEL=chrome`。Windows PowerShell 可用 `$env:WEBSHOW_BROWSER_CHANNEL = 'chrome'`。
 2. 巡检改动按 [README 的体验流程](README.md#体验流程)复现一次故障到恢复，检查搜索和发现页同步变化。发现页改动可补测窄屏和触屏，记录所用设备或仿真条件。
 3. 提交 Pull Request 时关联 Issue，写明影响到的用户操作、复现步骤和验证结果。涉及当前功能范围或产品方向的变化时，同步更新路线图。
 
