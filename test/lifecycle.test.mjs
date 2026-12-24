@@ -7,6 +7,9 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
+import { catalog } from '../catalog.mjs'
+import { verifyDiscovery } from './discovery.mjs'
+import { verifyAspectLifecycle } from './inspection.mjs'
 
 async function availablePort() {
   const socket = createServer()
@@ -27,7 +30,7 @@ async function waitFor(check, message) {
   assert.fail(message)
 }
 
-test('发现作品、直达原站、巡检暂停与复审恢复', { timeout: 70000 }, async () => {
+test('发现作品、直达原站、巡检暂停与复审恢复', { timeout: 70000 }, async (t) => {
   const dataDir = await mkdtemp(join(tmpdir(), 'webshow-audit-test-'))
   const appPort = await availablePort()
   const authorPort = await availablePort()
@@ -46,11 +49,12 @@ test('发现作品、直达原站、巡检暂停与复审恢复', { timeout: 700
   let browser
   try {
     await waitFor(async () => {
-      try { return (await feed()).length === 4 } catch { return false }
+      try { return (await feed()).length === catalog.length } catch { return false }
     }, '所有样例应通过首次真实浏览器巡检')
     const channel = process.env.WEBSHOW_BROWSER_CHANNEL
     browser = await chromium.launch(channel ? { channel } : {})
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+    const mobile = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
+    const page = await browser.newPage(mobile)
     const pageErrors = []
     page.on('pageerror', (error) => pageErrors.push(error.message))
     await page.goto(appOrigin)
@@ -79,17 +83,26 @@ test('发现作品、直达原站、巡检暂停与复审恢复', { timeout: 700
     await page.getByRole('button', { name: '巡检台' }).click()
     await page.getByRole('button', { name: '发布修复' }).click()
     await page.getByText('原站 v3 · 功能正常').waitFor()
-    const earlyRestore = await fetch(appOrigin + '/api/audit/orbit/restore', { method: 'POST', headers: { Origin: appOrigin } })
+    const earlyRestore = await fetch(appOrigin + '/api/audit/orbit/restore?revision=3', { method: 'POST', headers: { Origin: appOrigin } })
     assert.equal(earlyRestore.status, 409)
     await scan.click()
     await page.getByText('复检通过 · 待恢复', { exact: true }).waitFor()
-    assert.equal((await feed()).length, 3)
+    assert.equal((await feed()).length, catalog.length - 1)
     await page.getByRole('button', { name: '确认恢复推荐' }).click()
-    await waitFor(async () => (await feed()).length === 4, '恢复后所有作品重新可见')
+    await waitFor(async () => (await feed()).length === catalog.length, '恢复后所有作品重新可见')
     await page.getByRole('button', { name: '发现', exact: true }).click()
     await orbit.waitFor()
-    assert.deepEqual(pageErrors, [])
+    await t.test('画幅换算器故障暂停、旧版复检失效与新版恢复', () =>
+      verifyAspectLifecycle({ page, appOrigin, authorPort, feed }))
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
+    await t.test('触屏切换、筛选与随机发现、原站往返和刷新恢复', async () => {
+      const reader = await browser.newPage(mobile)
+      reader.on('pageerror', (error) => pageErrors.push(error.message))
+      reader.setDefaultTimeout(5000)
+      await reader.goto(appOrigin)
+      await verifyDiscovery({ page: reader, authorPort })
+    })
+    assert.deepEqual(pageErrors, [])
   } catch (error) {
     if (errors) console.error(errors)
     throw error

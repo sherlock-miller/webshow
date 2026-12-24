@@ -72,6 +72,98 @@ const lights = `
     }
   </script>`
 
+const aspect = (broken) => `
+  <div class="sheet">
+    <header><small>方格纸工作室</small><h1>画幅换算器</h1></header>
+    <div class="drawing" aria-hidden="true">
+      <div id="canvas" data-width="1920" data-height="1080"></div>
+    </div>
+    <div class="entry">
+      <label for="width">宽度（像素）</label>
+      <input id="width" type="text" inputmode="numeric" pattern="[0-9]{1,5}" required value="1920">
+    </div>
+    <div class="ratios" role="group" aria-label="宽高比">
+      <button aria-pressed="true">16:9</button>
+      <button aria-pressed="false">4:3</button>
+      <button aria-pressed="false">1:1</button>
+      <button aria-pressed="false">9:16</button>
+    </div>
+    <output id="dimensions" for="width">1920 × 1080 px</output>
+  </div>
+  <script>
+    const input = document.querySelector('#width')
+    const canvas = document.querySelector('#canvas')
+    const result = document.querySelector('#dimensions')
+    const ratios = document.querySelectorAll('.ratios button')
+    function update() {
+      if (${Boolean(broken)}) return
+      const [x, y] = document.querySelector('.ratios [aria-pressed=true]').textContent.split(':').map(Number)
+      const width = Number(input.value)
+      const valid = input.validity.valid && width > 0
+      input.setAttribute('aria-invalid', String(!valid))
+      const height = Math.max(1, Math.round(width * y / x))
+      canvas.style.setProperty('--ratio', x / y)
+      canvas.dataset.width = valid ? width : '—'
+      canvas.dataset.height = valid ? height : '—'
+      result.value = valid ? width + ' × ' + height + ' px' : '请输入 1 到 99999 的整数'
+    }
+    input.oninput = update
+    for (const button of ratios) button.onclick = () => {
+      for (const option of ratios) option.setAttribute('aria-pressed', String(option === button))
+      update()
+    }
+  </script>`
+
+const aspectCss = `
+  .aspect { display:grid; place-items:center; padding:clamp(12px,5vmin,48px); color:#412619; background:#fff2de; --ink:#ba3c17 }
+  .sheet { width:min(100%,960px); display:grid; align-items:center; gap:clamp(12px,4vh,24px) 5%;
+    grid-template-columns:minmax(218px,2fr) minmax(0,3fr);
+    grid-template-areas:"name art" "entry art" "ratios art" "result art" }
+  .aspect header { grid-area:name }
+  .aspect small { color:var(--ink) }
+  .aspect h1 { margin:7px 0 0; font-size:clamp(26px,5vw,48px) }
+  .entry { grid-area:entry; font-size:13px }
+  .entry input,.ratios button { width:100%; min-width:0; border:1px solid #d6b997; background:#fffaf1; color:inherit; border-radius:6px }
+  .entry input { display:block; margin-top:5px; padding:9px 12px; font:600 18px ui-monospace,monospace }
+  .ratios { grid-area:ratios; display:flex; gap:5px }
+  .ratios button { padding:11px 0; font:600 13px ui-monospace,monospace }
+  .ratios button[aria-pressed=true] { background:var(--ink); border-color:var(--ink); color:white }
+  #dimensions { grid-area:result; font:700 clamp(17px,2.8vw,27px) ui-monospace,monospace; color:var(--ink) }
+  .entry:has([aria-invalid=true]) ~ output { font:14px system-ui,sans-serif }
+  .drawing { grid-area:art; align-self:stretch; display:grid; place-items:center; container-type:size;
+    border:1px solid #e0c3a0; border-radius:8px; padding:33px 16px 16px 36px;
+    background:radial-gradient(#d6b896 1px,transparent 1.2px) 50% 50%/13px 13px #f9e7cb }
+  #canvas { --ratio:calc(16 / 9); aspect-ratio:var(--ratio); width:min(100cqw,calc(100cqh * var(--ratio)));
+    position:relative; border:2px solid #e25422; color:#923411; font:600 12px ui-monospace,monospace;
+    background:linear-gradient(90deg,#dc5d2b80 1px,transparent 1px),
+      linear-gradient(#dc5d2b80 1px,transparent 1px),repeating-linear-gradient(135deg,#fcb57466 0 2px,transparent 2px 6px) #ffdbb2;
+    background-size:calc(100% / 3) calc(100% / 3),calc(100% / 3) calc(100% / 3),auto }
+  #canvas::before,#canvas::after { position:absolute; text-align:center; white-space:nowrap }
+  #canvas::before { content:attr(data-width); inset:-23px 0 auto }
+  #canvas::after { content:attr(data-height); inset:0 auto 0 -23px; writing-mode:vertical-rl; rotate:180deg }
+  @media (max-width:510px) and (min-height:440px) {
+    .sheet { grid-template-columns:1fr; grid-template-areas:"name" "art" "entry" "ratios" "result"; gap:clamp(10px,3vh,22px) }
+    .drawing { height:clamp(150px,37vh,340px) }
+  }
+  @media (max-width:510px) and (max-height:439px) {
+    .sheet { grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-areas:"name art" "entry art" "result art" "ratios ratios"; gap:10px }
+    .aspect h1 { font-size:clamp(20px,6vw,26px); margin:0 }
+    .aspect small { display:none }
+    .drawing { padding:24px 8px 8px 24px }
+    #canvas { font-size:10px }
+    #canvas::before { top:-19px }
+    #canvas::after { left:-19px }
+    #dimensions { font-size:clamp(11px,3.8vw,17px) }
+  }
+  @media (max-height:265px) {
+    .aspect { padding:10px }
+    .sheet { row-gap:8px }
+    .aspect small { display:none }
+    .aspect h1 { margin:0; font-size:clamp(20px,6vw,26px) }
+    .entry input,.ratios button { padding-block:7px }
+  }
+`
+
 const css = `
   * { box-sizing:border-box }
   html,body { margin:0; min-height:100%; font:15px system-ui,sans-serif }
@@ -118,9 +210,10 @@ const css = `
 `
 
 export function renderSite(site, state) {
-  const pages = { orbit: () => orbit(state.broken), notes: () => notes, palette: () => palette, lights: () => lights }
+  const pages = { orbit: () => orbit(state.broken), notes: () => notes, palette: () => palette, lights: () => lights,
+    aspect: () => aspect(state.broken) }
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>${site.name}</title><style>${css}</style></head>
+    <title>${site.name}</title><style>${css}${site.id === 'aspect' ? aspectCss : ''}</style></head>
     <body><main class="${site.id}">${pages[site.id]()}</main></body></html>`
 }

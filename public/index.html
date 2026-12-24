@@ -26,7 +26,13 @@
           <h1 id="discover-title">发现独立网站<span>。</span></h1>
           <p>每次遇见一个网站，打开就是作者的原站。</p>
         </div>
-        <label class="search"><span class="search-icon" aria-hidden="true"></span><input id="search" type="search" aria-label="搜索网站" placeholder="搜索网站、作者或类型"></label>
+        <div class="discover-actions">
+          <label class="search"><span class="search-icon" aria-hidden="true"></span><input id="search" type="search" aria-label="搜索网站" placeholder="搜索网站、作者或类型"></label>
+          <button class="shuffle" id="shuffle" disabled>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h2c6 0 8 12 14 12h2m-3-3 3 3-3 3M3 18h2c2 0 4-2 5-4m4-5c1-2 3-3 5-3h2m-3-3 3 3-3 3"/></svg>
+            随机看看
+          </button>
+        </div>
       </div>
       <div class="filters" id="filters" aria-label="作品类型"></div>
       <div class="feature" id="feature" hidden>
@@ -40,22 +46,33 @@
         </div>
         <aside class="details" aria-labelledby="work-name">
           <span class="category" id="category"></span>
-          <h2 id="work-name"></h2>
+          <h2 id="work-name" tabindex="-1"></h2>
           <p class="author" id="author"></p>
           <p class="work-description" id="description"></p>
           <div class="task"><span class="task-arrow" aria-hidden="true">↳</span><p id="task"></p></div>
-          <a class="primary" id="open-site" target="_blank" rel="noopener noreferrer">打开作者原站 <span aria-hidden="true">↗</span></a>
+          <a class="primary" id="open-site" target="_blank" rel="noopener noreferrer">打开作者原站
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg>
+          </a>
           <div class="controls">
             <div class="steps">
-              <button id="prev" class="arrow" aria-label="上一个作品">↑</button>
-              <button id="next" class="arrow" aria-label="下一个作品">↓</button>
+              <button id="prev" class="arrow" aria-label="上一个作品"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
+              <button id="next" class="arrow" aria-label="下一个作品"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
             </div>
-            <span id="position" aria-live="polite"></span>
-            <button class="save" id="save" aria-pressed="false">收藏</button>
+            <div class="progress">
+              <span id="position" aria-live="polite"></span>
+              <span class="swipe-hint">上下滑动切换</span>
+            </div>
+            <button class="save" id="save" aria-pressed="false">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4Z"/></svg>
+              <span id="save-label">收藏</span>
+            </button>
           </div>
         </aside>
       </div>
-      <div class="empty" id="empty" role="status">正在加载作品…</div>
+      <div class="empty" id="empty" role="status">
+        <span id="empty-message">正在加载作品…</span>
+        <button class="action" id="reset" hidden>清除筛选</button>
+      </div>
       <section class="browse" id="browse" hidden aria-labelledby="browse-title">
         <h2 id="browse-title">继续探索</h2>
         <div class="tiles" id="tiles"></div>
@@ -69,14 +86,16 @@
       <p class="audit-status" id="audit-status" role="status"></p>
       <div class="audit-grid">
         <section class="panel" aria-labelledby="demo-title">
-          <h2 id="demo-title">轨道实验室 · 原站更新</h2>
-          <p>作者更新会改变原站的滑块行为。复检通过后，由审核员确认恢复推荐。</p>
+          <h2 id="demo-title">模拟原站更新</h2>
+          <label class="demo-choice">演示作品 <select id="demo-select" disabled></select></label>
+          <p id="demo-task"></p>
           <div id="demo-version" class="demo-version"></div>
           <div class="demo-actions">
-            <button id="break" class="action">发布故障更新</button>
-            <button id="fix" class="action">发布修复</button>
-            <button id="restore" class="action">确认恢复推荐</button>
+            <button id="break" class="action" disabled>发布故障更新</button>
+            <button id="fix" class="action" disabled>发布修复</button>
+            <button id="restore" class="action" disabled>确认恢复推荐</button>
           </div>
+          <p>发布更新后点「立即巡检」。故障作品会暂停推荐，修复并通过复检后再确认恢复。</p>
         </section>
         <section class="panel" aria-labelledby="health-title">
           <h2 id="health-title">站点状态</h2>

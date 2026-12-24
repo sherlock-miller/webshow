@@ -63,7 +63,13 @@ const checks = {
     await page.getByRole('button', { name: '第 1 扇窗' }).click({ timeout: 2000 })
     await page.getByText('已点亮 1 扇窗', { exact: true }).waitFor({ timeout: 2000 })
   },
+  aspect: async (page) => {
+    await page.getByLabel('宽度（像素）').fill('1200', { timeout: 2000 })
+    await page.getByRole('button', { name: '4:3', exact: true }).click({ timeout: 2000 })
+    await page.getByText('1200 × 900 px', { exact: true }).waitFor({ timeout: 2000 })
+  },
 }
+const demos = new Map([['orbit', '滑块故障'], ['aspect', '换算故障']])
 
 let browser
 async function getBrowser() {
@@ -71,7 +77,8 @@ async function getBrowser() {
   const options = process.env.WEBSHOW_BROWSER_CHANNEL
     ? { channel: process.env.WEBSHOW_BROWSER_CHANNEL }
     : {}
-  browser = await chromium.launch(options)
+  // The server owns shutdown so a signal also closes both HTTP listeners.
+  browser = await chromium.launch({ ...options, handleSIGTERM: false, handleSIGINT: false })
   return browser
 }
 
@@ -111,7 +118,7 @@ async function inspect(context, site) {
       .run(status, new Date().toISOString(), latest.revision, fingerprint, issue, site.id)
     if (status !== latest.status || latest.checked_revision !== latest.revision || fingerprint !== latest.fingerprint || issue !== latest.reason) {
       const labels = { active: '检查通过', paused: '暂停分发', ready: '复检通过' }
-      record(site.id, labels[status], issue ?? `版本 ${latest.revision} 核心功能通过。`)
+      record(site.id, labels[status], `版本 ${latest.revision} · ${issue ?? '核心功能通过。'}`)
     }
   })
 }
@@ -153,7 +160,7 @@ const files = new Map([
   ['/style.css', ['style.css', 'text/css']],
 ])
 const app = createServer(async (req, res) => {
-  const path = new URL(req.url, appOrigin).pathname
+  const { pathname: path, searchParams } = new URL(req.url, appOrigin)
   if (req.method === 'GET' && files.has(path)) {
     const [file, type] = files.get(path)
     send(res, 200, readFileSync(new URL(`./public/${file}`, import.meta.url)), `${type}; charset=utf-8`, {
@@ -164,11 +171,11 @@ const app = createServer(async (req, res) => {
   if (req.method === 'GET' && path === '/api/feed') {
     const sites = list().filter(({ status }) => status === 'active')
     send(res, 200, { sites: sites.map(({ broken, revision, checked_at, checked_revision, fingerprint, reason, ...site }) =>
-      ({ ...site, version: checked_revision })) })
+      ({ ...site, version: checked_revision, previewVersion: revision })) })
     return
   }
   if (req.method === 'GET' && path === '/api/audit') {
-    send(res, 200, { sites: list(), interval, running: Boolean(running),
+    send(res, 200, { sites: list(), demos: Object.fromEntries(demos), interval, running: Boolean(running),
       events: db.prepare('SELECT * FROM events ORDER BY id DESC LIMIT 30').all() })
     return
   }
@@ -181,25 +188,32 @@ const app = createServer(async (req, res) => {
     return
   }
   try {
+    const update = path.match(/^\/api\/demo\/([\w-]+)\/(break|fix)$/)
+    const restore = path.match(/^\/api\/audit\/([\w-]+)\/restore$/)
     if (path === '/api/audit/scan') {
       await scan()
-    } else if (path === '/api/demo/orbit/break' || path === '/api/demo/orbit/fix') {
-      const broken = Number(path.endsWith('/break'))
-      const previous = getSite.get('orbit')
+    } else if (update && demos.has(update[1])) {
+      const [, id, action] = update
+      const broken = Number(action === 'break')
+      const previous = getSite.get(id)
       if (previous.broken !== broken) transaction(() => {
         db.prepare(`UPDATE sites SET broken = ?, revision = revision + 1,
-          status = CASE WHEN status = 'ready' THEN 'paused' ELSE status END WHERE id = 'orbit'`).run(broken)
-        record('orbit', '作者更新原站', `版本 ${previous.revision + 1} · 等待巡检`)
+          status = CASE WHEN status = 'ready' THEN 'paused' ELSE status END WHERE id = ?`).run(broken, id)
+        record(id, '作者更新原站', `版本 ${previous.revision + 1} · 等待巡检`)
       })
-    } else if (path === '/api/audit/orbit/restore') {
-      const site = getSite.get('orbit')
+    } else if (restore && catalog.some(({ id }) => id === restore[1])) {
+      const site = getSite.get(restore[1])
+      if (searchParams.get('revision') !== String(site.revision)) {
+        send(res, 409, { error: '原站版本已变化，请核对最新复检记录后再确认。' })
+        return
+      }
       if (site.status !== 'ready' || site.checked_revision !== site.revision) {
         send(res, 409, { error: '当前版本还未通过复检。' })
         return
       }
       transaction(() => {
-        db.prepare("UPDATE sites SET status = 'active' WHERE id = 'orbit'").run()
-        record('orbit', '恢复分发', `审核员确认版本 ${site.revision}，重新进入推荐。`)
+        db.prepare("UPDATE sites SET status = 'active' WHERE id = ?").run(site.id)
+        record(site.id, '恢复分发', `审核员确认版本 ${site.revision}，重新进入推荐。`)
       })
     } else {
       send(res, 404, { error: '操作不存在。' })
@@ -233,4 +247,17 @@ await listen(app, appPort)
 console.log(`Webshow ${appOrigin} · demo origins ${authorOrigin}`)
 const autoScan = () => scan().catch((error) => console.error('巡检失败', error.message))
 void autoScan()
-if (interval > 0) setInterval(autoScan, interval).unref()
+const timer = interval > 0 ? setInterval(autoScan, interval).unref() : null
+
+async function shutdown() {
+  process.off('SIGTERM', shutdown)
+  process.off('SIGINT', shutdown)
+  clearInterval(timer)
+  await new Promise((resolve) => app.close(resolve))
+  await running?.catch(() => {})
+  await new Promise((resolve) => authors.close(resolve))
+  await browser?.close()
+  db.close()
+}
+process.once('SIGTERM', shutdown)
+process.once('SIGINT', shutdown)

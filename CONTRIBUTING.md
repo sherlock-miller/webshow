@@ -13,9 +13,18 @@
 | 示例条目和原站页面 | [catalog.mjs](catalog.mjs) 和 [sites.mjs](sites.mjs) |
 | 发现、搜索、筛选、收藏、巡检台 | [public/index.html](public/index.html)、[public/app.js](public/app.js) 和 [public/style.css](public/style.css) |
 | 巡检断言、状态更新、API 和两个本地服务 | [server.mjs](server.mjs) |
-| 原站跳转和暂停恢复回归 | [test/lifecycle.test.mjs](test/lifecycle.test.mjs) |
+| 启动临时服务、原站跳转和轨道实验室回归 | [test/lifecycle.test.mjs](test/lifecycle.test.mjs) |
+| 画幅换算器故障和跨版本恢复 | [test/inspection.mjs](test/inspection.mjs) |
+| 触摸手势、筛选、收藏和返回位置 | [test/discovery.mjs](test/discovery.mjs) |
 
 巡检为每个示例执行约定的浏览器操作。新站点等待首检，通过后进入推荐，失败后暂停分发。暂停的站点复检通过时进入待恢复，恢复前会核对当前版本。发现和搜索共同使用 `/api/feed` 返回的可分发条目。
+
+### 用画幅换算器读懂一次更新
+
+1. `catalog.mjs` 提供推荐卡片和巡检任务。`sites.mjs` 在 4174 端口的 `/aspect` 页面中根据 `broken` 决定是否更新换算结果。发布故障或修复时，服务端递增 `revision`。
+2. `/api/feed` 里，`previewVersion` 代表原站当前版本，`version` 代表巡检通过的版本。发布后到巡检前，这两个值可以不同。发现页只在切换作品或原站版本变化时重建预览，平常轮询不会打断操作。
+3. 巡检在浏览器中输入 1200，再点 4:3，检查是否出现 `1200 × 900 px`。巡检途中版本变化会丢弃本轮结果。站点状态和审核记录写入同一个 SQLite 事务。
+4. 恢复时，前端通过 `POST /api/audit/aspect/restore?revision=5` 提交页面显示的版本。只有站点处于待恢复，且提交版本、已检版本和原站版本都相同，才能恢复推荐。版本缺失或不匹配会返回 HTTP 409。
 
 ## 提交前验证
 

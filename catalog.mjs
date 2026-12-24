@@ -19,4 +19,9 @@ export const catalog = [
     description: '在一扇安静的夜窗里随手点亮几盏灯，把城市变成你想看到的样子。',
     task: '点亮一扇窗，观察亮灯数量。', device: '手机与桌面',
   },
+  {
+    id: 'aspect', name: '画幅换算器', author: '方格纸工作室', type: '实用工具', theme: 'aspect',
+    description: '给封面、海报或视频定尺寸。输入宽度，切换画幅比例，预览构图并算出最接近的整数像素高度。',
+    task: '输入宽度 1200，选择 4:3，得到 1200 × 900 px。', device: '手机与桌面',
+  },
 ]

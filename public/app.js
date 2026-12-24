@@ -3,13 +3,19 @@ const labels = { pending: '等待首检', active: '推荐中', paused: '已暂�
 const filters = ['全部', '科研演示', '课程笔记', '实用工具', '互动创意', '收藏']
 let sites = []
 let selection = sessionStorage.getItem('webshow-current') || ''
-let saved = new Set(JSON.parse(localStorage.getItem('webshow-saved') || '[]'))
-let filter = '全部'
+const readSaved = () => new Set(JSON.parse(localStorage.getItem('webshow-saved') || '[]'))
+let saved = readSaved()
+let filter = sessionStorage.getItem('webshow-filter')
+if (!filters.includes(filter)) filter = '全部'
+byId('search').value = sessionStorage.getItem('webshow-search') || ''
+let returnY = Number(sessionStorage.getItem('webshow-scroll'))
+let feedLoaded = false
 let auditOpen = false
 let actionPending = false
 let feedRequest = 0
 let auditRequest = 0
 let touchStart
+const demoSelect = byId('demo-select')
 
 function element(tag, css, text) {
   const node = document.createElement(tag)
@@ -22,20 +28,19 @@ function results() {
   const query = byId('search').value.trim().toLowerCase()
   return sites.filter((site) => {
     const matchesFilter = filter === '全部' || filter === site.type || (filter === '收藏' && saved.has(site.id))
-    return matchesFilter && [site.name, site.author, site.type, site.description, site.url]
+    return matchesFilter && [site.name, site.author, site.type, site.description, site.task, site.url]
       .some((value) => value.toLowerCase().includes(query))
   })
 }
 
 function select(id) {
   selection = id
-  sessionStorage.setItem('webshow-current', id)
   renderFeed()
 }
 
 function advance(offset) {
   const visible = results()
-  if (!visible.length) return
+  if (visible.length < 2) return
   const index = visible.findIndex(({ id }) => id === selection)
   select(visible[(index + offset + visible.length) % visible.length].id)
 }
@@ -46,16 +51,20 @@ function renderFeed() {
   byId('feature').hidden = !site
   byId('empty').hidden = Boolean(site)
   byId('browse').hidden = visible.length < 2
+  byId('shuffle').disabled = visible.length < 2
+  byId('feature').classList.toggle('can-swipe', visible.length > 1)
   const wrapper = byId('frame-wrap')
   if (!site) {
     wrapper.replaceChildren()
     delete wrapper.dataset.site
-    byId('empty').textContent = sites.length ? '没有符合条件的作品。' : '暂无可推荐作品，请稍后重试或查看巡检台。'
+    byId('empty-message').textContent = !sites.length ? '暂无可推荐作品，请稍后重试或查看巡检台。'
+      : filter === '收藏' && !saved.size ? '还没有收藏。遇到喜欢的作品，点「收藏」就能在这里找到。' : '没有符合条件的作品。'
+    byId('reset').hidden = !sites.length
     return
   }
   selection = site.id
   sessionStorage.setItem('webshow-current', site.id)
-  const previewKey = `${site.id}:${site.version}`
+  const previewKey = `${site.id}:${site.previewVersion}`
   if (wrapper.dataset.site !== previewKey) {
     const iframe = element('iframe')
     iframe.title = `${site.name} · 原站预览`
@@ -64,7 +73,8 @@ function renderFeed() {
     wrapper.replaceChildren(iframe)
     wrapper.dataset.site = previewKey
   }
-  byId('address').textContent = new URL(site.url).host + '/' + site.id
+  const url = new URL(site.url)
+  byId('address').textContent = url.host + url.pathname
   byId('category').textContent = site.type
   byId('work-name').textContent = site.name
   byId('author').textContent = site.author
@@ -74,7 +84,7 @@ function renderFeed() {
   byId('position').textContent = `${visible.indexOf(site) + 1} / ${visible.length}`
   byId('prev').disabled = byId('next').disabled = visible.length < 2
   byId('save').ariaPressed = String(saved.has(site.id))
-  byId('save').textContent = saved.has(site.id) ? '已收藏' : '收藏'
+  byId('save-label').textContent = saved.has(site.id) ? '已收藏' : '收藏'
   byId('tiles').replaceChildren(...visible.filter(({ id }) => id !== site.id).map((item) => {
     const tile = element('button', 'tile')
     const art = element('span', `tile-art ${item.theme}`)
@@ -82,7 +92,11 @@ function renderFeed() {
     const copy = element('span', 'tile-copy')
     copy.append(element('small', '', item.type), element('strong', '', item.name))
     tile.append(art, copy, element('span', 'tile-arrow', '↗'))
-    tile.onclick = () => select(item.id)
+    tile.onclick = () => {
+      select(item.id)
+      byId('work-name').focus({ preventScroll: true })
+      byId('feature').scrollIntoView({ block: 'nearest' })
+    }
     return tile
   }))
 }
@@ -98,17 +112,39 @@ async function refreshFeed() {
   const request = ++feedRequest
   const data = await fetchJSON('/api/feed')
   if (request !== feedRequest) return
-  if (JSON.stringify(sites) === JSON.stringify(data.sites) && byId('empty').textContent !== '正在加载作品…') return
+  if (feedLoaded && JSON.stringify(sites) === JSON.stringify(data.sites)) return
+  feedLoaded = true
   sites = data.sites
   renderFeed()
+  if (returnY && sites.length && !auditOpen) {
+    window.scrollTo(0, returnY)
+    returnY = 0
+  }
 }
 
-function renderAudit({ sites: audited, events, interval, running }) {
-  const demo = audited.find(({ id }) => id === 'orbit')
-  byId('demo-version').textContent = `原站 v${demo.revision} · ${demo.broken ? '滑块故障' : '功能正常'}`
+function restoreSite({ id, revision }) {
+  return perform(`/api/audit/${id}/restore?revision=${revision}`, '正在恢复推荐…')
+}
+
+function renderDemo(audited, demos) {
+  const demo = audited.find(({ id }) => id === demoSelect.value)
+  byId('demo-task').textContent = `巡检任务 · ${demo.task}`
+  byId('demo-version').textContent = `原站 v${demo.revision} · ${demo.broken ? demos[demo.id] : '功能正常'}`
   byId('break').disabled = actionPending || Boolean(demo.broken)
   byId('fix').disabled = actionPending || !demo.broken
   byId('restore').disabled = actionPending || demo.status !== 'ready'
+  byId('restore').onclick = () => restoreSite(demo)
+}
+
+function renderAudit({ sites: audited, events, interval, running, demos }) {
+  if (!demoSelect.options.length) {
+    for (const { id, name } of audited) {
+      if (demos[id]) demoSelect.add(new Option(name, id))
+    }
+  }
+  demoSelect.disabled = actionPending
+  demoSelect.onchange = () => renderDemo(audited, demos)
+  renderDemo(audited, demos)
   byId('scan').disabled = actionPending || running
   byId('audit-status').textContent = running ? '正在使用浏览器检查原站…'
     : interval ? `自动巡检间隔 ${interval / 1000} 秒` : '仅手动巡检'
@@ -118,7 +154,14 @@ function renderAudit({ sites: audited, events, interval, running }) {
     head.append(element('strong', '', site.name), element('span', `status ${site.status}`, labels[site.status]))
     let detail = site.checked_at ? `已查 v${site.checked_revision} · ${localTime(site.checked_at)}` : '等待浏览器检查'
     if (site.checked_revision !== site.revision) detail += ` · 当前 v${site.revision}`
-    row.append(head, element('small', '', site.reason ?? detail))
+    row.append(head, element('small', '', detail))
+    if (site.reason) row.append(element('small', 'reason', site.reason))
+    if (site.status === 'ready' && !demos[site.id]) {
+      const restore = element('button', 'action', '恢复推荐')
+      restore.disabled = actionPending
+      restore.onclick = () => restoreSite(site)
+      head.append(restore)
+    }
     return row
   }))
   const names = new Map(audited.map(({ id, name }) => [id, name]))
@@ -141,8 +184,9 @@ async function refreshAudit() {
 }
 
 async function perform(path, message) {
+  if (actionPending) return
   actionPending = true
-  for (const id of ['scan', 'break', 'fix', 'restore']) byId(id).disabled = true
+  for (const id of ['scan', 'demo-select', 'break', 'fix', 'restore']) byId(id).disabled = true
   byId('audit-status').textContent = message
   let error
   try {
@@ -163,7 +207,10 @@ async function refresh() {
 function refreshViews() {
   void refresh().catch(() => {
     if (auditOpen) byId('audit-status').textContent = '无法连接本地巡检服务。'
-    else if (!sites.length) byId('empty').textContent = '无法连接本地发现服务。'
+    else if (!sites.length) {
+      feedLoaded = false
+      byId('empty-message').textContent = '无法连接本地发现服务。'
+    }
   })
 }
 
@@ -178,16 +225,19 @@ function openTab(showAudit) {
   refreshViews()
 }
 
+function applyFilter(name) {
+  filter = name
+  sessionStorage.setItem('webshow-filter', name)
+  renderFilters()
+  byId('filters').querySelector('[aria-pressed=true]').focus({ preventScroll: true })
+  renderFeed()
+}
+
 function renderFilters() {
   byId('filters').replaceChildren(...filters.map((name) => {
     const option = element('button', name === filter ? 'filter selected' : 'filter', name)
     option.ariaPressed = String(name === filter)
-    option.onclick = () => {
-      filter = name
-      renderFilters()
-      byId('filters').querySelector('[aria-pressed=true]').focus()
-      renderFeed()
-    }
+    option.onclick = () => applyFilter(name)
     return option
   }))
 }
@@ -196,7 +246,19 @@ byId('discover-tab').onclick = () => openTab(false)
 byId('audit-tab').onclick = () => openTab(true)
 byId('prev').onclick = () => advance(-1)
 byId('next').onclick = () => advance(1)
-byId('search').oninput = renderFeed
+byId('shuffle').onclick = () => {
+  const others = results().filter(({ id }) => id !== selection)
+  if (others.length) select(others[Math.floor(Math.random() * others.length)].id)
+}
+byId('search').oninput = () => {
+  sessionStorage.setItem('webshow-search', byId('search').value)
+  renderFeed()
+}
+byId('reset').onclick = () => {
+  byId('search').value = ''
+  sessionStorage.removeItem('webshow-search')
+  applyFilter('全部')
+}
 byId('save').onclick = () => {
   if (saved.has(selection)) saved.delete(selection)
   else saved.add(selection)
@@ -204,9 +266,8 @@ byId('save').onclick = () => {
   renderFeed()
 }
 byId('scan').onclick = () => perform('/api/audit/scan', '正在使用浏览器检查原站…')
-byId('break').onclick = () => perform('/api/demo/orbit/break', '正在发布故障版本…')
-byId('fix').onclick = () => perform('/api/demo/orbit/fix', '正在发布修复版本…')
-byId('restore').onclick = () => perform('/api/audit/orbit/restore', '正在恢复推荐…')
+byId('break').onclick = () => perform(`/api/demo/${demoSelect.value}/break`, '正在发布故障版本…')
+byId('fix').onclick = () => perform(`/api/demo/${demoSelect.value}/fix`, '正在发布修复版本…')
 
 document.addEventListener('keydown', (event) => {
   if (auditOpen || event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input, button, a')) return
@@ -214,14 +275,35 @@ document.addEventListener('keydown', (event) => {
   event.preventDefault()
   advance(event.key === 'ArrowDown' ? 1 : -1)
 })
-byId('feature').addEventListener('touchstart', ({ touches }) => {
-  touchStart = touches.length === 1 ? touches[0].clientY : undefined
-}, { passive: true })
-byId('feature').addEventListener('touchend', ({ changedTouches }) => {
-  if (touchStart === undefined) return
-  const distance = changedTouches[0].clientY - touchStart
-  if (Math.abs(distance) > 72) advance(distance < 0 ? 1 : -1)
+// Only the frame toolbar and the position indicator reserve vertical swipes.
+// The browser can scroll the page and the embedded site everywhere else.
+byId('feature').addEventListener('pointerdown', (event) => {
+  touchStart = event.pointerType === 'touch' && event.isPrimary &&
+    event.target.closest('.browser-bar, .progress') && !event.target.closest('a')
+    ? event : undefined
+})
+byId('feature').addEventListener('pointercancel', () => { touchStart = undefined })
+byId('feature').addEventListener('pointerup', (event) => {
+  const start = touchStart
   touchStart = undefined
+  if (!start || start.pointerId !== event.pointerId) return
+  const dy = event.clientY - start.clientY
+  const dx = event.clientX - start.clientX
+  if (Math.abs(dy) > 60 && Math.abs(dy) > Math.abs(dx) * 1.5) advance(dy < 0 ? 1 : -1)
+})
+function rememberScroll() {
+  if (!auditOpen && feedLoaded) sessionStorage.setItem('webshow-scroll', String(window.scrollY))
+}
+window.addEventListener('pagehide', rememberScroll)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) rememberScroll()
+  else refreshViews()
+})
+window.addEventListener('storage', (event) => {
+  if (event.key === 'webshow-saved' || event.key === null) {
+    saved = readSaved()
+    renderFeed()
+  }
 })
 window.addEventListener('focus', refreshViews)
 setInterval(refreshViews, 2500)
