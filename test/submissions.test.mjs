@@ -22,6 +22,7 @@ test('投稿与人工复查', { timeout: 45000 }, async (t) => {
   const path = '/api/submissions'
   const listed = async (id) => (await get('/api/feed')).sites.find((s) => s.id === id)
   const approve = { decision: 'approve', content: true, functional: true }
+  const initialItems = (await get(path)).items
   await t.test('来源错误、正文过大、无效 UTF-8 和损坏的 JSON 均不写入记录', async () => {
     const send = async (body, status, type = 'application/json', source = origin) => {
       const response = await fetch(origin + path, {
@@ -38,7 +39,7 @@ test('投稿与人工复查', { timeout: 45000 }, async (t) => {
     const malformed = Buffer.from(valid)
     malformed[malformed.indexOf('星')] = 255
     await send(malformed, 400)
-    assert.deepEqual((await get(path)).items, [])
+    assert.deepEqual((await get(path)).items, initialItems)
   })
   await t.test('新投稿留在待审列表，重启后可以继续处理', async () => {
     const { item } = await post(path, candidate, 201)
@@ -48,7 +49,7 @@ test('投稿与人工复查', { timeout: 45000 }, async (t) => {
     assert.equal((await get('/api/feed')).sites.some((s) => s.id === item.id), false)
     await restart()
     const { items } = await get(path)
-    assert.equal(items.length, 1)
+    assert.equal(items.length, initialItems.length + 1)
     assert.equal(items[0].id, item.id)
     assert.equal(items[0].expected, candidate.expected)
   })
@@ -84,7 +85,7 @@ test('投稿与人工复查', { timeout: 45000 }, async (t) => {
     assert.equal(item.name, '双子座')
     assert.equal(item.status, 'pending')
     assert.ok(!item.claimed)
-    assert.equal((await get(path)).items.length, 2)
+    assert.equal((await get(path)).items.length, initialItems.length + 2)
   })
   await t.test('退回并注明原因，修订后仅当前版本的两项人工检查均通过才进入发现页', async () => {
     const { item } = await post(path, { ...candidate, url: 'https://sky.example/guide' }, 201)
@@ -192,5 +193,17 @@ test('投稿与人工复查', { timeout: 45000 }, async (t) => {
     await post(path + '/' + item.id + '/withdraw', { revision: 1 })
     await poll(feed, published)
     assert.equal(await listed(item.id), undefined)
+  })
+
+  await t.test('人工收录的首个外站可推荐，撤回后重启不会重新上架', async () => {
+    const id = 'curated-anagnoraxis-network'
+    const item = await listed(id)
+    assert.equal(item.url, 'https://net.anagnoraxis.com/')
+    assert.equal(item.external, true)
+    await post(path + '/' + id + '/withdraw', { revision: item.version })
+    await restart()
+    assert.equal(await listed(id), undefined)
+    assert.equal((await get(path)).items.filter((entry) => entry.id === id).length, 1)
+    assert.equal((await get(path)).items.find((entry) => entry.id === id).status, 'withdrawn')
   })
 })

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-export async function verifyTopics(page) {
+export async function verifyTopics(page, totalWorks) {
   const open = page.getByRole('button', { name: '主题合集', exact: true })
   const dialog = page.getByRole('dialog', { name: '主题合集' })
   const topic = (name) => dialog.getByRole('button', { name: new RegExp(name) })
@@ -33,7 +33,7 @@ export async function verifyTopics(page) {
   await page.getByRole('button', { name: '下一个作品' }).click()
   await title('信号与系统笔记')
   await page.getByRole('button', { name: '全部', exact: true }).click()
-  assert.equal(await page.locator('#position').textContent(), '2 / 5')
+  assert.equal(await page.locator('#position').textContent(), `2 / ${totalWorks}`)
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), page.viewportSize().width)
 }
 
@@ -81,6 +81,12 @@ export async function verifyDiscovery({ page, authorPort }) {
   const title = (name) => page.getByRole('heading', { name, exact: true }).waitFor()
   const filter = (name) => page.locator('#filters').getByRole('button', { name, exact: true })
   await title('轨道实验室')
+  await filter('实用工具').tap()
+  await filter('实用工具').and(page.locator('[aria-pressed=true]')).waitFor()
+  await title('色值工坊')
+  await filter('全部').click()
+  await page.locator('#tiles').getByRole('button', { name: /轨道实验室/ }).click()
+  await title('轨道实验室')
   await swipe(page, '.browser-bar', 90, 15)
   assert.equal(await page.locator('#work-name').textContent(), '轨道实验室')
   await swipe(page, '.progress', 5, -95)
@@ -93,16 +99,18 @@ export async function verifyDiscovery({ page, authorPort }) {
   await swipe(page, '.browser-bar', 0, 90)
   await title('轨道实验室')
 
-  await filter('实用工具').tap()
+  // A synthetic swipe may suppress the next touch click while Chrome settles.
+  await filter('实用工具').click()
+  await filter('实用工具').and(page.locator('[aria-pressed=true]')).waitFor()
   await page.locator('#search').fill('输入')
   await title('色值工坊')
-  await page.locator('#shuffle').tap()
+  await page.locator('#shuffle').click()
   await title('画幅换算器')
-  await page.locator('#save').tap()
+  await page.locator('#save').click()
   await page.evaluate(() => window.scrollTo(0, 70))
   const scrollY = await page.evaluate(() => window.scrollY)
   assert.ok(scrollY > 0)
-  const [origin] = await Promise.all([page.waitForEvent('popup'), page.locator('#open-site').tap()])
+  const [origin] = await Promise.all([page.waitForEvent('popup'), page.locator('#open-site').click()])
   await origin.getByLabel('宽度（像素）').waitFor()
   assert.equal(origin.url(), `http://127.0.0.1:${authorPort}/aspect`)
   await origin.close()
@@ -112,10 +120,10 @@ export async function verifyDiscovery({ page, authorPort }) {
   assert.equal(await filter('实用工具').getAttribute('aria-pressed'), 'true')
   assert.equal(await page.locator('#position').textContent(), '2 / 2')
   assert.equal(await page.evaluate(() => window.scrollY), scrollY)
-  await filter('收藏').tap()
+  await filter('收藏').click()
   assert.equal(await page.locator('#shuffle').isDisabled(), true)
-  await page.locator('#save').tap()
-  await page.locator('#reset').tap()
+  await page.locator('#save').click()
+  await page.locator('#reset').click()
   assert.equal(await page.locator('#search').inputValue(), '')
   assert.equal(await filter('全部').getAttribute('aria-pressed'), 'true')
   for (const [width, height] of [[320, 640], [375, 812], [768, 1024], [1440, 900]]) {

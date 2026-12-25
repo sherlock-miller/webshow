@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
+import { catalog } from '../catalog.mjs'
 import { buildHTML } from '../scripts/export-html.mjs'
 import { verifySearch, verifyTopics } from './discovery.mjs'
 import { verifyTransient } from './inspection.mjs'
@@ -95,7 +96,7 @@ test('单文件离线打开、体验五个作品、巡检暂停与恢复', { tim
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320)
   await page.keyboard.press('Escape')
   await verifySearch(page)
-  await verifyTopics(page)
+  await verifyTopics(page, catalog.length)
   assert.deepEqual(requests, [], '离线演示不应请求本机服务或网络资源')
   assert.deepEqual(errors, [])
 })

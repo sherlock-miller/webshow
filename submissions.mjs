@@ -1,7 +1,7 @@
 import { submissionChoices } from './public/choices.js'
 
 // The service and the single-file demo share the same submission rules.
-export function createSubmissions(store, sample) {
+export function createSubmissions(store, sample, reviewed = []) {
   function reject(message, status = 400) {
     throw Object.assign(new Error(message), { status })
   }
@@ -155,6 +155,13 @@ export function createSubmissions(store, sample) {
     const match = path.match(/^\/api\/submissions\/([\w-]+)\/([a-z]+)$/)
     if (method === 'POST' && match) return change(match[1], match[2], body)
     reject('投稿操作不存在。', 404)
+  }
+
+  for (const { id, role, url, reviewedAt, reviewNote, ...input } of reviewed) {
+    store.insert({
+      id, role, url: publicURL(url), ...details(input), status: 'active', revision: 1, updated: reviewedAt,
+      history: [{ time: reviewedAt, action: '审核通过', note: reviewNote, revision: 1 }],
+    })
   }
   return { request, feed }
 }

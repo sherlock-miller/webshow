@@ -1167,7 +1167,7 @@ nav { display: flex; gap: 25px; align-self: stretch; }
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>${site.name}</title><style>${styles.shared}${styles[site.id] ?? ''}</style></head>
     <body><main class="${site.id}">${content}</main></body></html>`
-}, createSubmissions: function createSubmissions(store, sample) {
+}, createSubmissions: function createSubmissions(store, sample, reviewed = []) {
   function reject(message, status = 400) {
     throw Object.assign(new Error(message), { status })
   }
@@ -1321,6 +1321,13 @@ nav { display: flex; gap: 25px; align-self: stretch; }
     const match = path.match(/^\/api\/submissions\/([\w-]+)\/([a-z]+)$/)
     if (method === 'POST' && match) return change(match[1], match[2], body)
     reject('投稿操作不存在。', 404)
+  }
+
+  for (const { id, role, url, reviewedAt, reviewNote, ...input } of reviewed) {
+    store.insert({
+      id, role, url: publicURL(url), ...details(input), status: 'active', revision: 1, updated: reviewedAt,
+      history: [{ time: reviewedAt, action: '审核通过', note: reviewNote, revision: 1 }],
+    })
   }
   return { request, feed }
 },

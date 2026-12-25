@@ -4,7 +4,7 @@ import { createServer } from 'node:http'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { chromium } from 'playwright'
-import { catalog, demoFailures, sampleSubmission } from './catalog.mjs'
+import { catalog, demoFailures, reviewedSubmissions, sampleSubmission } from './catalog.mjs'
 import { renderSite } from './sites.mjs'
 import { createSubmissions } from './submissions.mjs'
 import { sqliteSubmissions } from './submission-store.mjs'
@@ -340,7 +340,8 @@ function listen(server, port) {
   })
 }
 const authorOrigin = await listen(authors, authorPort)
-const submissions = createSubmissions(sqliteSubmissions(db), { ...sampleSubmission, preview: authorOrigin + samplePath })
+const submissions = createSubmissions(sqliteSubmissions(db),
+  { ...sampleSubmission, preview: authorOrigin + samplePath }, reviewedSubmissions)
 const appOrigin = await listen(app, appPort)
 console.log(`Webshow ${appOrigin} · demo origins ${authorOrigin}`)
 process.send?.({ appPort: app.address().port, authorPort: authors.address().port })

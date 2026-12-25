@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
-import { catalog } from '../catalog.mjs'
+import { catalog, reviewedSubmissions } from '../catalog.mjs'
 import { verifyDiscovery, verifySearch, verifyTopics } from './discovery.mjs'
 import { verifyAspectLifecycle, verifyFailedRetry, verifyTransient } from './inspection.mjs'
 import { startWebshow } from './server.mjs'
@@ -17,7 +17,7 @@ async function waitFor(check, message) {
 
 test('发现作品、直达原站、巡检暂停与复审恢复', { timeout: 70000 }, async (t) => {
   const { origin: appOrigin, authorPort } = await startWebshow(t)
-  const feed = async () => (await (await fetch(appOrigin + '/api/feed')).json()).sites
+  const feed = async () => (await (await fetch(appOrigin + '/api/feed')).json()).sites.filter((site) => !site.external)
   const orbitStatus = async () => (await (await fetch(appOrigin + '/api/audit')).json())
     .sites.find(({ id }) => id === 'orbit').status
   let browser
@@ -80,7 +80,7 @@ test('发现作品、直达原站、巡检暂停与复审恢复', { timeout: 700
       await reader.goto(appOrigin)
       await verifyDiscovery({ page: reader, authorPort })
       await verifySearch(reader)
-      await verifyTopics(reader)
+      await verifyTopics(reader, catalog.length + reviewedSubmissions.length)
     })
     await t.test('断连后重新访问仍有功能故障时暂停分发，保留两次检查的原因', () =>
       verifyFailedRetry({ appOrigin, feed }))

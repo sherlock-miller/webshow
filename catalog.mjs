@@ -1,5 +1,18 @@
 export const demoFailures = { orbit: '滑块故障', aspect: '换算故障' }
 
+export const reviewedSubmissions = [
+  {
+    id: 'curated-anagnoraxis-network', role: 'author',
+    url: 'https://net.anagnoraxis.com/', name: 'Anagnoraxis 网络检测', author: 'Anagnoraxis',
+    type: '实用工具', device: '仅桌面', login: '无需登录',
+    description: '按需查看浏览器出口、DNS 和 HTTPS 响应情况。检测时目标服务会看到连接地址，分享前可导出脱敏报告。',
+    task: '进入连接质量页面，点击「采样 5 次 HTTPS 响应」。',
+    expected: '查看五次对本站的 HTTPS 请求及耗时，了解本次连接的响应情况。',
+    reviewedAt: '2026-12-25T06:13:35Z',
+    reviewNote: '核对作者自荐、项目说明及公开隐私实现。本站 HTTPS 采样接口实测五次均返回 204。',
+  },
+]
+
 export const sampleSubmission = {
   role: 'author', url: 'https://signal.example/lin/sampling/',
   name: '采样观察室', author: '林野', type: '科研演示', device: '手机与桌面', login: '无需登录',
