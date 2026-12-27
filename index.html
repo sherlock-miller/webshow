@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#121416">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="x-dns-prefetch-control" content="off">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Webshow · 去逛逛独立网站</title>
+  <meta name="description" content="如果月球只有 1 像素，太阳系有多长？试试 12 个可以动手探索的网页。每张卡片都通往作者的原站。免费推荐，开源共建。">
+  <link rel="canonical" href="https://sherlock-miller.github.io/webshow/">
+  <meta property="og:title" content="Webshow · 去逛逛独立网站">
+  <meta property="og:description" content="用一行 CSS 渡过池塘，或滑过整个太阳系。挑一个网页，去作者的原站试一试。">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://sherlock-miller.github.io/webshow/">
+  <meta property="og:image" content="https://sherlock-miller.github.io/webshow/cover.png">
+  <meta property="og:image:alt" content="Webshow 独立网站漫游，首期十二个网页">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="picks.js"></script>
+  <script defer src="prints.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="wrap">
+    <a class="brand" href="./" aria-label="Webshow 首页"><img src="mark.svg" alt="" width="34" height="34">Webshow</a>
+    <nav aria-label="主导航">
+      <a href="#index">全部作品</a><a href="#join">一起做</a>
+      <a class="github" href="https://github.com/sherlock-miller/webshow">GitHub ↗</a>
+    </nav>
+  </header>
+  <main class="wrap">
+    <div class="mast"><h1>去逛逛独立网站<span>。</span></h1><p>每次发现一个网页，点开就是作者的原站。</p></div>
+    <noscript>请启用 JavaScript 以浏览互动卡片，或访问 <a href="https://github.com/sherlock-miller/webshow/blob/main/docs/field-notes.md">文字版选刊</a>。</noscript>
+    <section id="feature" aria-label="本期推荐" hidden>
+      <div class="picture" id="picture" aria-hidden="true"></div>
+      <div class="panel">
+        <div class="bar"><span id="kind"></span><span id="number"></span></div>
+        <div aria-live="polite" aria-atomic="true">
+          <h2 id="heading" tabindex="-1"></h2>
+          <p id="by"></p>
+        </div>
+        <p id="intro"></p>
+        <p id="task"></p>
+        <div class="options">
+          <a id="visit" target="_blank" rel="noopener noreferrer external">打开原站 ↗</a>
+          <button id="save" aria-pressed="false">收藏</button>
+          <button id="share">分享</button>
+        </div>
+        <div id="host"></div>
+      </div>
+    </section>
+    <div id="switches" hidden>
+      <div class="switch">
+        <button id="prev" aria-label="上一个作品">←</button>
+        <button id="next">下一个 →</button>
+        <button id="shuffle">随机看看</button>
+      </div>
+      <span class="review" id="review"></span>
+    </div>
+    <section id="index" aria-labelledby="collection">
+      <div class="index-head"><h2 id="collection">本期选刊</h2><div id="filters" role="group" aria-label="按主题筛选"></div></div>
+      <p id="empty" hidden></p>
+      <div id="cards"></div>
+    </section>
+    <section id="join" aria-labelledby="why">
+      <div><small>WEBSHOW &nbsp; / &nbsp; 一起做</small>
+        <h2 id="why">当人人都能做网页，<br>谁会是第一个读者？</h2>
+        <p>AI 让更多人有机会把一个想法做成网页。我们想让这些作品在发布之后，仍有机会被陌生人发现、试用和收藏。</p>
+        <a class="story" href="https://github.com/sherlock-miller/webshow/blob/main/docs/why.md">读项目故事 ↗</a>
+      </div>
+      <div class="tasks">
+        <a href="https://github.com/sherlock-miller/webshow/issues/1"><strong>推荐一个网页</strong><span>发个公开网址，讲讲你最想让人试哪一步。</span></a>
+        <a href="https://github.com/sherlock-miller/webshow/issues/3"><strong>用手机走一遍</strong><span>选一张卡片，打开原站再回来，告诉我们卡在哪里。</span></a>
+        <a href="https://github.com/sherlock-miller/webshow/contribute"><strong>接一个开发任务</strong><span>从标有 good first issue 的小改动开始。</span></a>
+        <a href="https://github.com/sherlock-miller/webshow/issues/new?template=cooperate.yml"><strong>共同策展或支持试点</strong><span>带着一个主题、一群读者或一项资源来聊。</span></a>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <p>Webshow 免费编辑推荐 · 题图由本站绘制 · 推荐不代表原作者入驻或背书。</p>
+    <p>公开静态版。本页仅在本机保存收藏，打开原站后适用对方的隐私规则。外站实测使用桌面 Chrome。</p>
+    <div><a href="https://github.com/sherlock-miller/webshow/issues/new?template=entry.yml">纠错或撤下</a>
+      <a href="https://github.com/sherlock-miller/webshow/blob/main/docs/field-notes.md">核验记录与收录说明</a><a href="#feature">回到推荐 ↑</a></div>
+  </footer>
+  <p id="toast" role="status"></p>
+  <dialog id="copy"><form method="dialog"><label for="link">复制本条推荐的链接</label>
+    <input id="link" readonly><button>关闭</button></form></dialog>
+</body>
+</html>

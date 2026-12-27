@@ -1,0 +1,163 @@
+'use strict'
+const $ = id => document.getElementById(id)
+const key = 'webshow-editorial-saves-v1'
+const base = 'https://sherlock-miller.github.io/webshow/'
+const serial = n => String(n).padStart(2, '0')
+const saved = new Set()
+try {
+  const data = JSON.parse(localStorage.getItem(key))
+  if (Array.isArray(data)) picks.filter(p => data.includes(p.id)).forEach(p => saved.add(p.id))
+} catch { /* Storage can be unavailable. Session saves still work. */ }
+
+let timer
+function notify(text) {
+  $('toast').textContent = text
+  clearTimeout(timer)
+  timer = setTimeout(() => { $('toast').textContent = '' }, 2700)
+}
+
+let items = [], current, group = '全部', seen = new Set()
+const groups = ['全部', ...new Set(picks.map(p => p.category)), '收藏']
+const requested = () => picks.find(p => '#work-' + p.id === location.hash)
+const recent = p => Date.now() < Date.parse(p.checked + 'T00:00:00+08:00') + 90 * 86400000
+const matches = p => recent(p) && (group === '全部' || group === p.category || group === '收藏' && saved.has(p.id))
+const artwork = (element, pick, prefix) => {
+  // Only internal geometric primitives from prints.js go into the SVG.
+  element.innerHTML = printFor(pick.id, prefix)
+}
+const tiles = new Map()
+for (const item of picks) {
+  const tile = document.createElement('button')
+  const picture = document.createElement('span')
+  const title = document.createElement('strong')
+  const caption = document.createElement('span')
+  artwork(picture, item, 'tile-' + item.id)
+  title.textContent = item.title
+  caption.textContent = item.category + '  /  ' + new URL(item.url).hostname.replace(/^www\./, '')
+  tile.append(picture, title, caption)
+  tile.onclick = () => show(item, { focus: true })
+  tiles.set(item, tile)
+}
+for (const label of groups) {
+  const button = document.createElement('button')
+  button.textContent = label
+  button.onclick = () => {
+    filter(label)
+    if (items.length) {
+      $('heading').focus({preventScroll:true})
+      $('feature').scrollIntoView({block:'start'})
+    }
+  }
+  $('filters').append(button)
+}
+
+function filter(next, preferred = current, update = true) {
+  group = next
+  items = picks.filter(matches)
+  seen.clear()
+  for (const b of $('filters').children) b.setAttribute('aria-pressed', b.textContent === group)
+  $('cards').replaceChildren(...items.map(p => tiles.get(p)))
+  $('empty').hidden = !!items.length
+  $('feature').hidden = $('switches').hidden = !items.length
+  for (const b of document.querySelectorAll('.switch button')) b.disabled = items.length < 2
+  if (items.length) show(items.includes(preferred) ? preferred : items[0], { update })
+  else {
+    current = null
+    $('visit').removeAttribute('href')
+    $('empty').textContent = group === '收藏' ? '这里还没有可用的收藏。点「全部」挑一件，再按「收藏」。' : '本组正在复核，暂时没有可推荐的作品。'
+    if (update) address('')
+  }
+}
+
+function address(hash) {
+  try { history.replaceState(null, '', location.pathname + location.search + hash) } catch { /* local preview */ }
+}
+function show(p, { focus = false, update = true } = {}) {
+  if (!p || !items.includes(p)) return
+  if (!recent(p)) { filter(group); return }
+  current = p
+  seen.add(p)
+  for (const [item, tile] of tiles) tile.setAttribute('aria-pressed', item === p)
+  artwork($('picture'), p, 'cover')
+  $('number').textContent = serial(items.indexOf(p) + 1) + ' / ' + serial(items.length)
+  $('kind').textContent = [p.category, p.language, p.device].join('  ·  ')
+  $('heading').textContent = p.title
+  $('by').textContent = p.name + '  /  ' + p.author
+  $('intro').textContent = p.intro
+  $('task').textContent = p.task
+  $('visit').href = p.url
+  $('host').textContent = new URL(p.url).hostname
+  $('review').textContent = '编辑推荐  ·  ' + p.checked.replaceAll('-', '.') + ' 核验'
+  $('save').textContent = saved.has(p.id) ? '已收藏' : '收藏'
+  $('save').setAttribute('aria-pressed', saved.has(p.id))
+  if (update) address('#work-' + p.id)
+  if (focus) {
+    $('heading').focus({preventScroll:true})
+    $('feature').scrollIntoView({block:'start'})
+  }
+}
+function openShared() {
+  const p = requested()
+  if (p && recent(p)) filter('全部', p, false)
+  else if (!current) filter('全部', null, false)
+  if (p && !recent(p)) notify('这件作品已暂停推荐，等待复核。')
+  else if (!p && location.hash.startsWith('#work-')) notify('找不到这条推荐，请看看其他作品。')
+  if (p) $('feature').scrollIntoView({block:'start'})
+  else if (location.hash === '#join' || location.hash === '#index') $(location.hash.slice(1)).scrollIntoView()
+}
+window.addEventListener('hashchange', openShared)
+window.addEventListener('pageshow', () => {
+  if (items.some(p => !recent(p))) filter(group)
+})
+$('visit').onclick = e => {
+  if (!current || !recent(current)) { e.preventDefault(); filter(group); notify('这件作品需要复核。') }
+}
+function step(offset) {
+  if (items.length > 1) show(items[(items.indexOf(current) + offset + items.length) % items.length])
+}
+$('prev').onclick = () => step(-1)
+$('next').onclick = () => step(1)
+$('shuffle').onclick = () => {
+  if (seen.size === items.length) seen = new Set([current])
+  const pool = items.filter(p => !seen.has(p))
+  show(pool[Math.floor(Math.random()*pool.length)])
+}
+$('save').onclick = () => {
+  if (!current) return
+  const id = current.id
+  if (saved.has(id)) saved.delete(id)
+  else saved.add(id)
+  if (group === '收藏') {
+    filter(group)
+    if (!current) $('filters').lastElementChild.focus()
+  } else show(current)
+  try {
+    localStorage.setItem(key, JSON.stringify([...saved]))
+    notify(saved.has(id) ? '已收藏在当前浏览器' : '已取消收藏')
+  } catch { notify('浏览器未允许保存，本次更改只在当前页面有效。') }
+}
+$('share').onclick = async () => {
+  const url = base + '#work-' + current.id
+  if (navigator.share) {
+    try { await navigator.share({ title: current.title + ' · Webshow', url }); return }
+    catch (error) { if (error.name === 'AbortError') return }
+  }
+  try { await navigator.clipboard.writeText(url); notify('已复制这张卡片的链接') }
+  catch { $('link').value = url; $('copy').showModal(); $('link').select() }
+}
+document.addEventListener('keydown', event => {
+  if (event.altKey || event.metaKey || event.ctrlKey || $('copy').open || !current) return
+  if (!['ArrowRight','ArrowLeft'].includes(event.key)) return
+  if ($('feature').getBoundingClientRect().bottom < 0 || event.target.closest('#cards, #filters')) return
+  event.preventDefault()
+  step(event.key === 'ArrowRight' ? 1 : -1)
+})
+let start
+$('picture').addEventListener('touchstart', e => { start = e.touches.length === 1 ? e.touches[0] : null }, {passive:true})
+$('picture').addEventListener('touchend', e => {
+  if (!start) return
+  const dx=e.changedTouches[0].clientX-start.clientX, dy=e.changedTouches[0].clientY-start.clientY
+  if (Math.abs(dx)>42 && Math.abs(dx)>1.6*Math.abs(dy)) step(dx<0?1:-1)
+  start=null
+}, {passive:true})
+openShared()
