@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' https://giscus.app; script-src 'self' https://giscus.app; frame-src https://giscus.app; connect-src https://api.github.com; img-src 'self' https://avatars.githubusercontent.com; base-uri 'none'; form-action 'none'">
+  <title>朋友 · Webshow</title>
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="community.css">
+  <script defer src="community.js"></script>
+</head>
+<body>
+  <header class="wrap">
+    <a href="./" class="brand"><img src="mark.svg" width="34" height="34" alt="">Webshow</a>
+    <nav><a href="./">选刊</a><a href="library/">网站库</a><a href="community.html" class="browse-link">朋友</a></nav>
+  </header>
+  <main class="wrap">
+    <section id="circle" hidden>
+      <div class="mast">
+        <h1>我的圈子<span>。</span></h1>
+        <div id="identity" aria-live="polite"></div>
+      </div>
+      <div class="people-box">
+        <form id="find">
+          <input aria-label="GitHub 用户名" required maxlength="40" placeholder="输入同学的 GitHub 用户名" autocapitalize="none" autocomplete="off" spellcheck="false">
+          <button>找同学</button>
+        </form>
+        <div id="match" aria-live="polite"></div>
+        <div id="network" hidden>
+          <div id="views"></div>
+          <div id="cards-social"></div>
+        </div>
+        <p id="notice" role="status"></p>
+        <p>在 GitHub 互相关注后，两人就会出现在朋友列表里。这里只读取公开关系。点同学的名字可以去 GitHub 关注或回关。</p>
+      </div>
+    </section>
+    <section id="conversation">
+      <h2 id="heading">朋友广场</h2>
+      <p id="about">介绍你的网站，或给同学留一句反馈。登录由 giscus 提供，发言会在 GitHub Discussions 公开。</p>
+      <p role="status" id="status">正在连接评论区…</p>
+      <div class="giscus"></div>
+      <div id="links"></div>
+    </section>
+  </main>
+</body>
+</html>

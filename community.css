@@ -1,0 +1,38 @@
+main.wrap { max-width:900px; padding-bottom:72px }
+.mast { display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:center }
+h1 { letter-spacing:-.03em }
+h2,h3,p { overflow-wrap:anywhere }
+main p,#links { color:var(--mute); font-size:14px; margin:10px 0 }
+main a { color:var(--green) }
+main a:hover { text-decoration:underline }
+.people-box { border:1px solid var(--line); background:var(--panel); border-radius:18px; padding:clamp(15px,3vw,26px) }
+.people-box p:last-child { margin-bottom:0 }
+#find,#identity,#views,#links,.contact { display:flex; align-items:center; gap:10px }
+#find input { width:100%; min-width:0; border:1px solid #485158; padding:10px 14px; background:var(--paper); border-radius:10px }
+button,.login,.contact a { font-size:14px; line-height:1.5 }
+button,.login { border-radius:10px; border:1px solid #45514a; padding:10px 14px; white-space:nowrap }
+#find button,.login,button[aria-pressed=true] { color:#12200e; background:var(--green); border-color:var(--green); font-weight:650 }
+button:hover { border-color:var(--green) }
+#views,#links,#identity { flex-wrap:wrap }
+#views { margin:20px 0 10px }
+#views button { padding:6px 12px; border-radius:30px }
+#views button:last-child { margin-left:auto }
+.contact { flex-wrap:wrap; padding:14px 0; border-bottom:1px solid var(--line) }
+.contact img { border-radius:50% }
+.contact a { overflow-wrap:anywhere }
+.contact .name { color:var(--light); font-weight:650; margin-right:auto }
+.contact small { font-size:12px }
+.contact button { padding:6px 10px }
+#cards-social { max-height:420px; overflow:auto }
+#conversation { margin-block:34px }
+#links { gap:18px }
+.giscus-frame { width:100%; border:0; min-height:250px }
+.embedded header,.embedded #heading,.embedded #about,.embedded #links { display:none }
+.embedded #conversation,.embedded main.wrap { width:100%; margin:0; padding:0 }
+.embedded body { background:var(--panel) }
+@media(max-width:480px) {
+  #views { gap:6px }
+  #views button { padding:7px 8px; font-size:12px }
+  .contact { gap:8px }
+  .contact button { font-size:13px }
+}

@@ -4,7 +4,7 @@
   const site = document.querySelector('#visit, #open')
   const repo = 'sherlock-miller/webshow'
   const discussions = 'https://github.com/' + repo + '/discussions'
-  const enabled = false
+  const community = new URL('community.html', document.currentScript.src)
   const button = document.createElement('button')
   button.type = 'button'
   button.className = 'gh-comments'
@@ -35,22 +35,24 @@
       node('p','使用 GitHub 账号发言，无需注册 Webshow。评论和用户名将公开显示。'),
       link('查看讨论与回复 ↗', discussions + '?' + search),
       link('发起讨论 ↗', discussions + '/new?' + create))
-    if (!enabled) dialog.append(node('p','先查看已有讨论。还没有人评论时，点击「发起讨论」，保留预填标题，写下你的体验。'))
+    const owner = new URL(url).hostname.match(/^([a-z0-9][a-z0-9-]{0,38})\.github\.io$/i)
+    if (owner) dialog.append(link('查看托管账号 @' + owner[1] + ' ↗',community.href + '?user=' + owner[1]))
+
+    if (location.protocol === 'file:') {
+      dialog.append(node('p','离线预览请通过上面的链接参与讨论。'))
+    } else {
+      const src = new URL(community)
+      if (site.id === 'visit') src.searchParams.set('pick',current.id)
+      else src.searchParams.set('site',featured.host)
+      const frame = Object.assign(document.createElement('iframe'), {
+        title:'站内评论 · ' + title, src:src.href, className:'thread-frame'
+      })
+      dialog.insertBefore(frame,dialog.querySelector('a'))
+    }
     dialog.showModal()
-    if (!enabled) return
-    const box = document.createElement('div')
-    box.className = 'giscus'
-    const widget = document.createElement('script')
-    widget.src = 'https://giscus.app/client.js'
-    widget.crossOrigin = 'anonymous'
-    for (const [key,value] of Object.entries({repo, 'repo-id':'R_kgDOWR9BUQ', category:'General',
-      'category-id':'DIC_kwDOWR9BUc4DOkF9', mapping:'specific', term, strict:'0',
-      'reactions-enabled':'1', 'input-position':'top', theme:'dark', lang:'zh-CN'}))
-      widget.setAttribute('data-'+key, value)
-    widget.onerror = () => box.append(node('p','评论加载失败，可点击上方链接在 GitHub 参与。'))
-    dialog.append(box,widget)
+    dialog.scrollTop = 0
   }
   button.onclick = open
   dialog.onclose = () => dialog.replaceChildren()
-  if (enabled && new URLSearchParams(location.search).has('giscus')) open()
+  dialog.addEventListener('keydown',event=>event.stopPropagation())
 })()

@@ -159,3 +159,11 @@ dialog input { width:100%; margin:18px 0; padding:10px }
 .gh-thread a { display:inline-block; color:var(--green); padding:9px 0; margin-right:18px; font-size:15px }
 .gh-thread .giscus-frame { width:100%; min-height:320px; border:0 }
 @media (max-width:360px) { .options:has(.gh-comments) > * { font-size:13px; padding-inline:5px } }
+
+.friends-link { color:var(--green) }
+.gh-thread .thread-frame { display:block; width:100%; height:clamp(300px,52svh,600px); border:0; border-radius:10px }
+.gh-thread h2 { margin-bottom:8px }
+.gh-thread h3 { margin-bottom:0; line-height:1.4 }
+.gh-thread p { margin:6px 0 12px }
+@media(max-width:660px){header:has(.friends-link) .github{display:none}}
+@media(max-width:400px){header:has(.friends-link) a[href="#join"]{display:none}.gh-thread{padding:14px}}
