@@ -147,3 +147,15 @@ dialog input { width:100%; margin:18px 0; padding:10px }
   #cards svg { transition:none }
   #cards button:hover svg { transform:none }
 }
+
+.options:has(.gh-comments) { flex-wrap:wrap; gap:7px }
+.options:has(.gh-comments) > * { padding-inline:clamp(6px,1vw,13px); white-space:nowrap; font-size:14px }
+.options .gh-comments { color:var(--green); border-color:#63814e }
+.gh-thread { max-width:min(760px,94vw); max-height:90svh; overflow:auto; overflow-wrap:anywhere; margin:auto; color:var(--light) }
+.gh-thread button { float:right; min-height:36px; padding:6px 12px }
+.gh-thread h2 { font-size:23px; margin:0 0 18px }
+.gh-thread h3 { font-size:18px; margin:0 0 6px }
+.gh-thread p,.gh-thread small { color:var(--mute); line-height:1.8; margin:12px 0; font-size:14px }
+.gh-thread a { display:inline-block; color:var(--green); padding:9px 0; margin-right:18px; font-size:15px }
+.gh-thread .giscus-frame { width:100%; min-height:320px; border:0 }
+@media (max-width:360px) { .options:has(.gh-comments) > * { font-size:13px; padding-inline:5px } }
