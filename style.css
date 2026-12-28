@@ -18,6 +18,14 @@ h2:focus { outline:none }
 .wrap { width:min(1160px,91%); margin-inline:auto }
 header,nav,.brand,.mast,.bar,.options,#switches,.switch,.index-head,#filters,footer div { display:flex; align-items:center }
 header,#switches,.bar,.index-head { justify-content:space-between }
+.browse-link,.library-link { color:var(--green) }
+.library-link { font-size:15px; margin-left:auto; font-weight:600 }
+.library-link:hover { text-decoration:underline }
+@media(max-width:940px) {
+  .mast:has(.library-link) { flex-wrap:wrap; gap:7px 20px }
+  .library-link { display:inline-block; margin:7px 0 0; font-size:14px }
+}
+@media(max-width:430px) { header:has(.browse-link) .github { display:none } }
 header { height:78px; border-bottom:1px solid var(--line) }
 .brand { font:bold 25px/1 Arial,sans-serif; letter-spacing:-1.45px; gap:7px }
 nav { gap:28px; font-size:14px; font-weight:550 }

@@ -1,0 +1,280 @@
+'use strict'
+// The dataset contains plain text, never markup. The only SVG shapes used here are local paths.
+const el = id => document.getElementById(id)
+const sources = {
+  W: 'W3Cay', R: 'Wander', C: '中文独立博客', H: 'Show HN',
+  D: '中国独立开发者', T: '开往',
+  A: 'Awesome 合集', L: '1MB Club', K: 'Kagi Small Web'
+}
+const themes = {
+  '互动游戏': ['#c0f789', 'M5 9h14l3 10-6-3H8l-6 3zM8 11v4m-2-2h4m5 1h1m1-3h1'],
+  '设计创作': ['#ffab94', 'M12 3a5 5 0 1 0 0 10 5 5 0 1 0 0-10M6 10a5 5 0 1 0 6 7 5 5 0 1 0 6-7'],
+  '地图旅行': ['#91d7fa', 'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15'],
+  '科学教育': ['#c8b3ff', 'M12 3a9 9 0 1 0 9 9M4 14C-5 25 23 13 22 7q0-2-4-1M17 2v6m-3-3h6'],
+  '实用工具': ['#ffdb80', 'M5 21l-2-2 9-9a6 6 0 0 1 7-7l-4 4 2 2 4-4a6 6 0 0 1-7 7z'],
+  '音乐影像': ['#ffaed9', 'M9 17V6l11-3v11M9 10l11-3M9 17a3 3 0 1 0-6 0 3 3 0 1 0 6 0M20 14a3 3 0 1 0-6 0 3 3 0 1 0 6 0'],
+  '硬件工程': ['#94ddc5', 'M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3'],
+  '编程技术': ['#9dbfff', 'M8 6l-6 6 6 6m8-12 6 6-6 6M14 3l-4 18'],
+  '人文阅读': ['#f2ce94', 'M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15'],
+  '生活随笔': ['#ffb57a', 'M3 8h15v6a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6zM18 10a3 3 0 1 1 0 6M7 2v3m4-3v3m4-3v3'],
+  '独立博客': ['#a3e6df', 'M4 4h16v16H4zM8 9h8m-8 4h8m-8 4h4'],
+  '个人主页': ['#e4bdfe', 'M3 11l9-8 9 8v10h-6v-7H9v7H3z']
+}
+
+const size = 24
+const storageKey = 'webshow-library-saves-v1'
+const base = 'https://sherlock-miller.github.io/webshow/library/'
+const format = n => n.toLocaleString('en-US')
+const normalize = s => s.normalize('NFKC').toLowerCase().trim()
+const fresh = site => site.expiry > Date.now()
+const byHost = new Map()
+let all = []
+let saved = new Set()
+let items = [], featured, topic = '', onlySaved = false, page = 1, seen = new Set()
+let timer
+function notify(text) {
+  el('toast').textContent = text
+  clearTimeout(timer)
+  timer = setTimeout(() => { el('toast').textContent = '' }, 2800)
+}
+
+function node(tag, cls, text) {
+  const element = document.createElement(tag)
+  if (cls) element.className = cls
+  if (text) element.textContent = text
+  return element
+}
+function button(cls, label, click) {
+  const b = node('button', cls, label)
+  b.type = 'button'
+  b.onclick = click
+  return b
+}
+function localArt(site, full) {
+  const [color, icon] = themes[site.topic]
+  const glyph = '<path fill="none" stroke="#181c20" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" d="'+icon+'"/>'
+  if (!full) return '<svg aria-hidden="true" viewBox="-5 -5 34 34"><rect x="-5" y="-5" width="34" height="34" fill="'+color+'"/>'+glyph+'</svg>'
+  // A family of spirograph prints. The hostname only contributes a numeric seed.
+  let seed = 7
+  for (const c of site.host) seed = (seed * 31 + c.charCodeAt(0)) >>> 0
+  const petals = 6 + seed % 8, angle = seed % 45, step = 360 / petals
+  let pattern = ''
+  for (let k=0;k<petals;k++) {
+    pattern += '<g transform="rotate('+(angle+k*step)+')">'
+    for (let j=0;j<6;j++) {
+      pattern += '<ellipse cx="'+(143-j*6)+'" cy="0" rx="'+(135-j*7)+'" ry="'+(45+seed%40-j*5)+'"/>'
+    }
+    pattern += '</g>'
+  }
+  return '<svg viewBox="-240 -155 480 310" preserveAspectRatio="xMidYMid slice">'+
+    '<rect x="-400" y="-300" width="800" height="600" fill="'+color+'"/>'+
+    '<g stroke="#172122" fill="none" stroke-width="1.5">'+pattern+'</g>'+
+    '<circle r="66" fill="'+color+'" stroke="#172122" stroke-width="4"/>'+
+    '<g transform="scale(3.25) translate(-12 -12)">'+glyph+'</g></svg>'
+}
+
+function readCatalogue() {
+  if (typeof webshowSites === 'undefined') {
+    el('size').textContent = '网站库加载失败，请刷新重试。'
+    el('browse').hidden = true
+    return false
+  }
+  for (const [url,title,category,lang,source,ref,date,tags,note] of webshowSites) {
+    const dest = new URL(url)
+    if (dest.protocol !== 'https:' || dest.username || dest.password || dest.port || dest.search || dest.hash || !Object.hasOwn(themes,category) || !Object.hasOwn(sources,source)) continue
+    const host = dest.hostname.replace(/^www\./,'')
+    const site = {url,title,topic:category,lang,source,ref,date,tags,note,host,
+      expiry: Date.parse(date+'T00:00:00+08:00') + 90*86400000,
+      terms: normalize([url,title,category,lang,sources[source],...tags,note].join(' '))}
+    if (fresh(site)) byHost.set(host,site)
+  }
+  all = [...byHost.values()]
+  try {
+    const list = JSON.parse(localStorage.getItem(storageKey))
+    if (Array.isArray(list)) saved = new Set(list.filter(h => byHost.has(h)))
+  } catch { /* Always support in-memory bookmarks. */ }
+  for (const lang of ['中文','英文','其他']) el('lang').add(new Option(lang,lang))
+  for (const [code,name] of Object.entries(sources)) el('source').add(new Option(name,code))
+  for (const label of ['',...Object.keys(themes)]) {
+    const b = button('',label || '全部',() => { topic = label; filter() })
+    b.value = label
+    el('topics').append(b)
+  }
+  return true
+}
+function updateAddress() {
+  const params = new URLSearchParams()
+  for (const [k,v] of Object.entries({q:el('q').value,lang:el('lang').value,source:el('source').value,
+      topic,fav:onlySaved?'1':'',page:page>1?page:'',site:featured?.host})) {
+    if (v) params.set(k,v)
+  }
+  try { history.replaceState(null,'',location.pathname+location.search+(params.size?'#'+params:'')) } catch { /* file preview */ }
+}
+function restore() {
+  if (['#about','#browse'].includes(location.hash) && items.length) return
+  const params = new URLSearchParams(location.hash.slice(1))
+  el('q').value = (params.get('q') || '').slice(0,120)
+  for (const k of ['lang','source']) el(k).value = params.get(k) || ''
+  topic = Object.hasOwn(themes,params.get('topic')) ? params.get('topic') : ''
+  onlySaved = params.get('fav')==='1'
+  const host = params.get('site')
+  filter(byHost.get(host), Number(params.get('page')) || 1, false)
+  if (host && host!==featured?.host) notify('这条收录已不可用，试试其他网站。')
+}
+function filter(preferred, target=1, update=true) {
+  const words = normalize(el('q').value).split(/\s+/).filter(Boolean)
+  const lang = el('lang').value, src = el('source').value
+  const now = Date.now()
+  all = all.filter(s => s.expiry > now)
+  el('size').textContent = format(all.length)+' 个网站 · 原站直达'
+  items = all.filter(s => (!onlySaved || saved.has(s.host)) && (!topic || topic===s.topic) &&
+    (!lang || lang===s.lang) && (!src || src===s.source) && words.every(w => s.terms.includes(w)))
+  for (const b of el('topics').children) b.setAttribute('aria-pressed',b.value===topic)
+  el('favorites').setAttribute('aria-pressed',onlySaved)
+  el('clear').hidden = !(words.length || lang || src || topic || onlySaved)
+  el('none').hidden = items.length>0
+  el('none').textContent = !all.length ? '网站库正在复查，暂时没有可用条目。' :
+    onlySaved && !saved.size ? '还没有收藏。点卡片右上角的书签，留到下次再读。' : '没有匹配的网站。试试减少关键词或清除筛选。'
+  seen.clear()
+  show(items.includes(preferred) ? preferred : items[0])
+  showPage(target,update)
+}
+function show(s) {
+  featured=s
+  el('spot').hidden=!s
+  el('random').disabled=items.length<2
+  if (!s) {
+    el('open').removeAttribute('href')
+    for (const k of ['title','blurb','origin','meta','art']) el(k).replaceChildren()
+    return
+  }
+  seen.add(s.host)
+  el('art').innerHTML=localArt(s,true)
+  el('meta').textContent=s.topic+'  ·  '+s.lang
+  el('title').textContent=s.title
+  el('blurb').textContent=s.note || s.tags.join('  ·  ')
+  el('blurb').hidden=!(s.note || s.tags.length)
+  const source = sources[s.source]+(s.source==='R' ? ' · '+new URL(s.ref).hostname : s.source==='A' ? ' · '+s.ref.split('/').pop() : '')
+  el('origin').textContent=s.host+'  /  '+source+'  /  '+s.date.replaceAll('-','.')+' 自动检查'
+  el('open').href=s.url
+  el('open').onclick=e=>guard(e,s)
+  el('bookmark').textContent=saved.has(s.host)?'已收藏':'收藏'
+  el('bookmark').setAttribute('aria-pressed',saved.has(s.host))
+}
+function guard(e,s) {
+  if (!fresh(s)) { e.preventDefault(); filter(); notify('收录已到期，等待复查。') }
+}
+function save(s) {
+  if (!fresh(s)) { filter(); return }
+  const host=s.host
+  if (saved.has(host)) saved.delete(host)
+  else saved.add(host)
+  if (onlySaved) filter(featured,page)
+  else {
+    if (s===featured) show(s)
+    const b=[...el('grid').querySelectorAll('.star')].find(b=>b.dataset.host===host)
+    if (b) mark(b,s)
+  }
+  try {
+    localStorage.setItem(storageKey, JSON.stringify([...saved]))
+    notify(saved.has(host)?'已收藏到本浏览器的网站库':'已取消收藏')
+  } catch { notify('浏览器未允许保存，本次更改仅在当前页面有效。') }
+}
+function mark(b,s) {
+  b.setAttribute('aria-pressed',saved.has(s.host))
+  b.setAttribute('aria-label',(saved.has(s.host)?'取消收藏 ':'收藏 ')+s.title)
+}
+function card(s) {
+  const box=node('article','entry')
+  const head=node('div','head')
+  const label=node('span','category')
+  label.innerHTML=localArt(s,false)
+  label.append(s.topic+' · '+s.lang)
+  const star=button('star','',()=>save(s))
+  star.innerHTML='<svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-5-7 5V4a1 1 0 0 1 1-1z"/></svg>'
+  star.dataset.host=s.host
+  mark(star,s)
+  head.append(label,star)
+  const link=node('a','',s.title+' ↗')
+  link.href=s.url
+  link.target='_blank'
+  link.rel='noopener noreferrer external'
+  link.dir='auto'
+  link.onclick=e=>guard(e,s)
+  const info=node('p','',s.note || s.tags.join(' · ') || sources[s.source])
+  const foot=node('div','foot')
+  const details=button('detail','详情与分享',()=>{
+    if (!fresh(s)) { filter(); return }
+    show(s)
+    updateAddress()
+    focusSpot()
+  })
+  details.setAttribute('aria-label',s.title+' 详情与分享')
+  foot.append(node('span','',s.host),details)
+  box.append(head,link,info,foot)
+  return box
+}
+function showPage(n,update=true) {
+  const total=Math.ceil(items.length/size)
+  page=Math.max(1,Math.min(total,Math.trunc(n)||1))
+  const first=(page-1)*size
+  el('grid').replaceChildren(...items.slice(first,first+size).map(card))
+  el('count').textContent=format(items.length)+' 个结果'+(total>1?'  ·  当前 '+format(first+1)+'–'+format(Math.min(first+size,items.length)):'')
+  el('pages').hidden=total<2
+  el('page').value=page
+  el('total').textContent=el('page').max=total
+  el('prevPage').disabled=page===1
+  el('nextPage').disabled=page===total
+  if (update) updateAddress()
+}
+function jump(n) {
+  if (items.some(s=>!fresh(s))) filter(featured,n)
+  else showPage(n)
+  el('browse').scrollIntoView()
+}
+function focusSpot() {
+  el('title').focus({preventScroll:true})
+  el('spot').scrollIntoView()
+}
+function init() {
+  if (!readCatalogue()) return
+  el('random').onclick=()=>{
+    if (items.some(s=>!fresh(s))) { filter(); return }
+    if (seen.size===items.length) seen=new Set([featured.host])
+    const pool=items.filter(s=>!seen.has(s.host))
+    if (pool.length) show(pool[Math.floor(Math.random()*pool.length)])
+    updateAddress()
+  }
+  el('prevPage').onclick=()=>jump(page-1)
+  el('nextPage').onclick=()=>jump(page+1)
+  el('page').onchange=()=>jump(Number(el('page').value))
+  el('page').onkeydown=e=>{ if(e.key==='Enter') el('page').blur() }
+  el('bookmark').onclick=()=>save(featured)
+  el('favorites').onclick=()=>{ onlySaved=!onlySaved; filter() }
+  el('q').oninput=e=>{ if (!e.isComposing) filter() }
+  el('q').oncompositionend=()=>filter()
+  el('q').onkeydown=e=>{ if(e.key==='Enter' && featured && !e.isComposing) focusSpot() }
+  el('lang').onchange=el('source').onchange=()=>filter()
+  el('clear').onclick=()=>{
+    topic=el('q').value=el('lang').value=el('source').value=''
+    onlySaved=false
+    filter()
+    el('q').focus({preventScroll:true})
+  }
+  el('share').onclick=async()=>{
+    if (!fresh(featured)) { filter(); return }
+    const url=base+'#site='+featured.host
+    if (navigator.share) {
+      try { await navigator.share({url,title:featured.title+' · Webshow'}); return }
+      catch(error) { if(error.name==='AbortError') return }
+    }
+    try { await navigator.clipboard.writeText(url); notify('已复制这条收录的链接') }
+    catch { el('link').value=url; el('copy').showModal(); el('link').select() }
+  }
+  window.addEventListener('hashchange',restore)
+  const refresh=()=>{ if(all.some(s=>!fresh(s))) filter(featured,page) }
+  window.addEventListener('pageshow',refresh)
+  document.addEventListener('visibilitychange',refresh)
+  restore()
+}
+init()

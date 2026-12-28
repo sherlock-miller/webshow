@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#121416">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="x-dns-prefetch-control" content="off">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>网站库 · Webshow</title>
+  <meta name="description" content="按主题、语言或来源浏览 Webshow 网站库。找一个能动手玩的实验、一个好用的工具，或一位值得常读的作者。">
+  <link rel="canonical" href="https://sherlock-miller.github.io/webshow/library/">
+  <link rel="icon" href="../mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="library.css">
+  <script defer src="sites.js"></script>
+  <script defer src="library.js"></script>
+</head>
+<body>
+  <header class="wrap">
+    <a class="brand" href="../index.html" aria-label="Webshow 首页"><img src="../mark.svg" alt="" width="34" height="34">Webshow</a>
+    <nav aria-label="主导航">
+      <a href="../index.html">编辑选刊</a>
+      <a href="#about">收录说明</a>
+      <a class="github" href="https://github.com/sherlock-miller/webshow/issues/1">推荐网站 ↗</a>
+    </nav>
+  </header>
+  <main class="wrap">
+    <div class="mast">
+      <h1>网站库<span>。</span></h1>
+      <p id="size" aria-live="polite">正在加载网站库…</p>
+    </div>
+    <noscript>请启用 JavaScript，或前往 <a href="https://github.com/sherlock-miller/webshow/blob/main/docs/field-notes.md">文字版选刊</a>。</noscript>
+    <section id="spot" aria-labelledby="title" hidden>
+      <div id="art" aria-hidden="true"></div>
+      <div class="copy">
+        <div class="eyebrow"><span id="meta"></span><button type="button" id="random">随机换一个 ↻</button></div>
+        <h2 id="title" tabindex="-1" dir="auto"></h2>
+        <p id="blurb"></p>
+        <p id="origin"></p>
+        <div class="options">
+          <a id="open" target="_blank" rel="noopener noreferrer external">打开原站 ↗</a>
+          <button type="button" id="bookmark">收藏</button>
+          <button type="button" id="share">分享</button>
+        </div>
+      </div>
+    </section>
+    <section id="browse" aria-label="浏览网站">
+      <div class="tools">
+        <label class="search"><svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+          <input id="q" type="search" autocomplete="off" maxlength="120" placeholder="搜站名、域名或主题" aria-label="搜站名、域名或主题">
+        </label>
+        <select id="lang" aria-label="按语言筛选"><option value="">全部语言</option></select>
+        <select id="source" aria-label="按来源筛选"><option value="">全部来源</option></select>
+        <button type="button" id="favorites" aria-pressed="false">我的收藏</button>
+      </div>
+      <div id="topics" role="group" aria-label="按主题筛选"></div>
+      <div class="summary">
+        <span id="count" role="status"></span>
+        <button id="clear" hidden>清除筛选</button>
+      </div>
+      <p id="none" hidden></p>
+      <div id="grid"></div>
+      <div id="pages" hidden>
+        <button id="prevPage">← 上页</button>
+        <label>第 <input id="page" type="number" inputmode="numeric" min="1" aria-label="跳转页码"> / <span id="total"></span> 页</label>
+        <button id="nextPage">下页 →</button>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap" id="about">
+    <h2>关于收录</h2>
+    <p>网站库按站点去重。自动检查公开页面的 HTTPS 响应和内容，主题与语言由程序归类，可能有误。未逐站实测功能，外站内容会变化，部分服务需注册或付费。想看逐条实测的作品，请去<a href="../index.html">编辑选刊</a>。</p>
+    <p>收录免费，不代表作者入驻或背书。题图由 Webshow 绘制。收藏只存在本浏览器，和选刊分开保存。仅在你主动打开链接时访问外站。</p>
+    <div>
+      <a href="https://github.com/sherlock-miller/webshow/issues/new?template=entry.yml">纠错或撤下 ↗</a>
+      <a href="https://github.com/sherlock-miller/webshow/blob/main/docs/library.md">数据来源与检查方法 ↗</a>
+      <a href="credits.txt">来源许可</a><a href="#browse">回到搜索 ↑</a>
+    </div>
+  </footer>
+  <p id="toast" role="status"></p>
+  <dialog id="copy"><form method="dialog"><label for="link">复制这条收录的链接</label>
+    <input id="link" readonly><button>关闭</button></form></dialog>
+</body>
+</html>
