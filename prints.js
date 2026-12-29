@@ -10,6 +10,19 @@ function printFor(id, prefix) {
   const flash = (x,y,k) => group('translate('+x+' '+y+') scale('+k+')','<path fill="#fff5d8" d="M0 -23Q1 -2 16 0Q1 2 0 23Q-1 2 -16 0Q-1 -2 0 -23"/>')
   const ring = (x,y,r,c,w=1)=>dot(x,y,r,'none','stroke="'+c+'" stroke-width="'+w+'"')
   const art = {
+    'moou-light'() {
+      const bottle = (shade, light, label) =>
+        rect(-29,97,58,48,shade,9) + rect(-34,85,68,38,'#464663',7) +
+        rect(-70,137,140,191,shade,32) + rect(-57,151,14,159,light,7) +
+        dot(0,228,38,label) + ring(0,228,26,shade,3)
+      return rect(0,0,360,440,'#bcd8f9') + rect(360,0,360,440,ink) +
+        rect(0,277,360,163,cream) + rect(360,277,360,163,blue) +
+        '<ellipse cx="222" cy="328" rx="115" ry="20" fill="#aab7d2"/>' +
+        '<path fill="#13132c" d="M475 310h124L426 390h-59z"/>' +
+        group('translate(172 0)',bottle(pink,'#ffc9a3',cream)) +
+        group('translate(548 0) scale(-1 1)',bottle('#cc4250',cream,cream)) +
+        flash(66,84,1.35) + flash(654,84,1.35)
+    },
     moon() {
       const disc = prefix+'disc'
       const sun = '<defs><linearGradient id="'+disc+'" x2="0" y2="1"><stop stop-color="#fff39d"/><stop offset=".4" stop-color="#ffad56"/><stop offset="1" stop-color="#fa5158"/></linearGradient></defs>'

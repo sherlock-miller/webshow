@@ -97,4 +97,12 @@ const picks = [
     task: '读第 2.2 至 2.4 节，数一数三列格子由几条竖线分开。',
     language: '中文', device: '图文阅读', checked: '2026-12-28',
   },
+  {
+    id: 'moou-light', category: '阅读', title: '给同一只瓶子打两次光',
+    name: '魔偶 AI 创作博客', author: '魔偶AI编辑部',
+    url: 'https://blog.spkx.cn/blog/tutorials/ecommerce-white-bg-scene-change-studio-prompt-templates',
+    intro: '白底图换了背景，瓶子怎么悬空了？魔偶 AI 产品团队自荐的这篇教程，教你用一句提示词补上瓶底的阴影。',
+    task: '对照第三节的模板 A 和 B，找出主光分别从哪边来，再猜猜瓶子的影子会落在哪边。',
+    language: '中文', device: '免登录阅读', checked: '2026-12-29',
+  },
 ]
