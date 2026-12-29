@@ -31,11 +31,10 @@ const guideStyle = `
   #guide-open { background: none; border: 0; padding: 9px 0; color: var(--accent); display: flex; }
   #guide-open svg { width: 15px; }
   #guide-open .guide-caption { width: auto; height: auto; background: none; }
-  #guide { width: min(470px, 92vw); max-height: 90vh; padding: clamp(20px, 4vw, 32px); background: var(--surface); color: var(--text); border-radius: 16px; border: 1px solid var(--line); }
-  #guide::backdrop { background: rgba(6,7,11,.76); }
+  #guide { width: min(470px, 92vw); max-height: 90vh; padding: clamp(20px, 4vw, 32px); }
   #guide small { color: var(--accent); font-size: 12px; letter-spacing: .1em; }
-  #guide h2 { margin: 10px 0; font-size: 24px; letter-spacing: -.04em; }
-  #guide p, #guide li { color: #c3c5ce; line-height: 1.7; font-size: 14px; }
+  #guide h2 { margin: 10px 0; font-size: 24px; }
+  #guide p, #guide li { line-height: 1.7; font-size: 14px; }
   #guide ol { padding-left: 21px; }
   #guide li { margin: 11px 0; padding-left: 4px; }
   #guide li::marker { color: var(--accent); }
@@ -83,7 +82,6 @@ export async function buildHTML() {
     [actions, `<button class="local" id="guide-open" aria-label="演示指南" aria-haspopup="dialog">
         <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.3"/></svg><span class="guide-caption">演示指南</span>
       </button>`],
-    ['每次遇见一个网站，打开就是作者的原站。', '离线体验五个互动网站，在预览里就能直接操作。'],
     ['在新标签页打开作者原站', '在新标签页打开示例作品'],
     ['打开作者原站', '单独打开作品'],
     ['检查原站的核心功能、复核新版本和恢复推荐。', '离线检查文件内的五个示例。刷新页面可重置巡检演示。'],

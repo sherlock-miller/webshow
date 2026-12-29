@@ -83,7 +83,9 @@ async function refresh(quiet = false) {
         await finishGithub(params)
       }
       root.replaceChildren(
-        heading('登录后再继续', tab === 'circle' ? '登录后可以找同学、互相关注，查看朋友的作品。' : '登录后可以投稿、评论和查看处理结果。'),
+        tab === 'circle'
+          ? heading('朋友', '登录后可以找同学、互相关注，在这里看朋友的新作品。')
+          : heading(tab === 'studio' ? '投稿' : '请先登录', '登录后可以推荐网站、提交自己的作品或查看审核结果。'),
         el(
           'div',
           'row',

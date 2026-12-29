@@ -53,9 +53,8 @@ function button(cls, label, click) {
 }
 function localArt(site, full) {
   const [color, icon] = themes[site.topic]
-  const glyph = '<path fill="none" stroke="#181c20" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" d="'+icon+'"/>'
-  if (!full) return '<svg aria-hidden="true" viewBox="-5 -5 34 34"><rect x="-5" y="-5" width="34" height="34" fill="'+color+'"/>'+glyph+'</svg>'
-  return coverFor(site,color)
+  return full ? coverFor(site,color) :
+    '<svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="'+icon+'"/></svg>'
 }
 
 function readCatalogue() {
@@ -97,7 +96,11 @@ function revealTopic() {
   const rail = el('topics')
   const expanded = rail.classList.contains('expanded')
   const toggle = el('expandTopics')
-  toggle.hidden = !expanded && rail.scrollWidth<=rail.parentElement.clientWidth
+  // Keep whole labels visible at both edges, with room for four Chinese characters.
+  const topicWidth = 74
+  toggle.hidden = !expanded && rail.parentElement.clientWidth >= rail.childElementCount * topicWidth
+  const columns = Math.max(1, Math.floor(rail.clientWidth / topicWidth))
+  rail.style.setProperty('--topic-columns', Math.min(rail.childElementCount, columns))
   toggle.setAttribute('aria-expanded',expanded)
   toggle.setAttribute('aria-label',expanded?'收起主题':'展开全部主题')
   const selected=rail.querySelector('[aria-pressed=true]')
@@ -135,10 +138,14 @@ function filter(preferred, target=1, update=true) {
   revealTopic()
   el('favorites').setAttribute('aria-pressed',onlySaved)
   el('guided').setAttribute('aria-pressed',guided)
-  el('clear').hidden = !(words.length || lang || src || topic || onlySaved || guided)
+  const criteria = [el('q').value.trim(), topic, lang, sources[src], guided && '有玩法提示', onlySaved && '我的收藏']
+    .filter(Boolean).join(' · ')
+  el('criteria').textContent = criteria
+  el('criteria').title = criteria
+  el('clear').hidden = !criteria
   el('none').hidden = items.length>0
   el('none').textContent = !all.length ? '网站库正在复查，暂时没有可用条目。' :
-    onlySaved && !saved.size ? '还没有收藏。点卡片右上角的书签，留到下次再读。' : '没有匹配的网站。试试减少关键词或清除筛选。'
+    onlySaved && !saved.size ? '还没有收藏。点站名旁的书签，就能把网站留在这里。' : '没有匹配的网站。试试减少关键词或清除筛选。'
   seen.clear()
   show(items.includes(preferred) ? preferred : items[(clampPage(target)-1)*size])
   showPage(target,update)
@@ -197,9 +204,10 @@ function mark(b,s) {
   b.title=saved.has(s.host)?'取消收藏':'收藏'
   b.setAttribute('aria-label',b.title+' '+s.title)
 }
-function card(s) {
+function card(s, index) {
   const box=node('article','entry')
-  const head=node('div','head')
+  const number=node('span','ordinal',String((page-1)*size+index+1).padStart(2,'0'))
+  number.setAttribute('aria-hidden','true')
   const label=node('span','category')
   label.innerHTML=localArt(s,false)
   label.append(s.topic+' · '+s.lang)
@@ -207,7 +215,6 @@ function card(s) {
   star.append(actionIcon('bookmark'))
   star.dataset.host=s.host
   mark(star,s)
-  head.append(label,star)
   const link=node('a')
   const name=node('span','',s.title)
   name.dir='auto'
@@ -217,7 +224,6 @@ function card(s) {
   link.rel='noopener noreferrer external'
   link.onclick=e=>guard(e,s)
   const info=node('p','',s.note || s.tags.join(' · ') || sources[s.source])
-  const foot=node('div','foot')
   const details=button('detail','详情与分享',()=>{
     if (!fresh(s)) { filter(); return }
     // Keep the list anchor with this history entry, never in the URL being shared.
@@ -233,8 +239,7 @@ function card(s) {
   })
   details.dataset.host=s.host
   details.setAttribute('aria-label',s.title+' 详情与分享')
-  foot.append(node('span','',s.host),details)
-  box.append(head,link,info,foot)
+  box.append(number,link,node('span','domain',s.host),info,label,details,star)
   return box
 }
 function detailAt(point) {

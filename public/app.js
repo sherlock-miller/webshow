@@ -49,8 +49,7 @@ const topics = [
   { key: 'design', name: '设计工具箱', themes: ['palette', 'aspect'], summary: '从挑一款颜色到定下画幅尺寸。' },
   { key: 'night', name: '夜空漫游', themes: ['orbit', 'lights'], summary: '看行星绕行，给夜里的城市点盏灯。' },
 ]
-const defaultTitle = byId('discover-title').firstChild.textContent
-const defaultSubtitle = byId('discover-subtitle').textContent
+const defaultTitle = byId('discover-title').textContent
 const narrowScreen = window.matchMedia('(max-width: 680px)')
 let includeOtherDevices = false
 let sites = []
@@ -214,6 +213,7 @@ function renderFeed() {
     wrapper.dataset.site = previewKey
   }
   const url = new URL(site.url)
+  byId('preview-kind').textContent = site.external ? '外站封面' : '互动预览'
   byId('address').textContent = site.address ?? url.host + url.pathname
   byId('address').title = site.address ?? site.url
   byId('category').textContent = site.type
@@ -454,8 +454,8 @@ narrowScreen.addEventListener('change', () => setDeviceMode(false))
 function renderFilters() {
   const topic = topics.find(({ name }) => name === filter)
   byId('topics-open').ariaPressed = String(Boolean(topic))
-  byId('discover-title').firstChild.textContent = topic?.name ?? defaultTitle
-  byId('discover-subtitle').textContent = topic?.summary ?? defaultSubtitle
+  byId('discover-title').textContent = topic?.name ?? defaultTitle
+  byId('discover-subtitle').textContent = topic?.summary ?? ''
   updateTopics()
   byId('filters').replaceChildren(...filters.map((name) => {
     const option = element('button', name === filter ? 'filter selected' : 'filter', name)

@@ -127,6 +127,44 @@ test('选刊 · 从标题、作者和玩法搜索，回看后保留筛选，分�
   assert.ok(await cards.last().evaluate(el=>el===document.activeElement))
 })
 
+test('选刊 · 玩法列表显示操作与设备，刷新或返回后保留选择，空结果可以一键重置', async t => {
+  const p = await setup(t)
+  await p.goto(index)
+  const toggle = p.getByRole('button', { name:'玩法列表' })
+  const saveFilter = p.locator('#filters [data-group="收藏"]')
+  for (const width of [320,390,768,1440]) {
+    await p.setViewportSize({width,height:840})
+    const heading = await p.locator('#collection').boundingBox()
+    const button = await toggle.boundingBox()
+    const save = await saveFilter.boundingBox()
+    assert.ok(heading.x + heading.width <= button.x)
+    assert.ok(button.y + button.height <= save.y || button.x + button.width <= save.x)
+    await toggle.click()
+    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width)
+    await toggle.click()
+  }
+  await p.click('nav [href="#index"]')
+  await toggle.click()
+  await p.getByRole('button',{name:'图解',exact:true}).click()
+  await p.fill('#pickSearch','傅里叶')
+  const wave = p.locator('#cards button')
+  assert.match(await wave.innerText(),/滑块/)
+  assert.match(await wave.innerText(),/建议横屏/)
+  await wave.click()
+  await p.reload()
+  await p.getByRole('button',{name:'返回选刊'}).click()
+  assert.equal(await toggle.getAttribute('aria-pressed'),'true')
+  assert.equal(await p.inputValue('#pickSearch'),'傅里叶')
+  assert.ok(await wave.evaluate(el=>el===document.activeElement))
+  await p.fill('#pickSearch','不存在的关键词')
+  await p.getByRole('button',{name:'查看全部作品'}).click()
+  assert.equal(await p.inputValue('#pickSearch'),'')
+  assert.equal(await p.locator('#filters [aria-pressed=true]').innerText(),'全部')
+  assert.ok(await p.locator('#pickSearch').evaluate(el=>el===document.activeElement))
+  await toggle.click()
+  assert.doesNotMatch(await wave.first().innerText(),/建议电脑/)
+})
+
 test('选刊 · 浏览器后退回到原来的卡片或搜索框，前进仍是选中的作品',async t=>{
   const p=await setup(t)
   await p.setViewportSize({width:390,height:844})
@@ -230,10 +268,15 @@ test('各宽度可切换作品，触摸滑动有效，过期后停止分发', as
   await p.goto(index)
   for (const width of [320,390,768,1024,1440]) {
     await p.setViewportSize({width,height:840})
-    assert.deepEqual(await p.evaluate(() => items.filter(item => {
-      show(item)
-      return document.documentElement.scrollWidth > innerWidth || !$('picture').querySelector('svg')
-    }).map(p => p.id)), [])
+    assert.deepEqual(await p.evaluate(() => {
+      const top = () => $('next').getBoundingClientRect().top + scrollY
+      const initial = top()
+      return items.filter(item => {
+        show(item)
+        return document.documentElement.scrollWidth > innerWidth || !$('picture').querySelector('svg') ||
+          Math.abs(top()-initial) > 1
+      }).map(p => p.id)
+    }), [], '切换长短标题时不溢出，翻页按钮不移动 @ ' + width)
   }
   const before = await p.locator('#heading').textContent()
   await p.evaluate(() => {

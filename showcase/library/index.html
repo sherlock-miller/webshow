@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#121416">
+  <meta name="theme-color" content="#faf9f5">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="x-dns-prefetch-control" content="off">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; frame-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
@@ -34,7 +34,7 @@
   </header>
   <main class="wrap">
     <div class="mast">
-      <h1>网站库<span>。</span></h1>
+      <h1>网站库</h1>
       <p id="size" aria-live="polite">正在加载网站库…</p>
       <button id="records" type="button" data-icon="history" aria-haspopup="dialog" aria-label="回看记录" disabled>回看记录</button>
       <button id="enterFlow" class="stream-link" data-icon="play" disabled>连续逛</button>
@@ -69,9 +69,9 @@
     <section id="spot" aria-labelledby="title" hidden>
       <div id="art" aria-hidden="true"></div>
       <div class="copy">
-        <p class="flow-only" id="reason"></p>
         <div class="eyebrow">
           <span id="meta"></span>
+          <span class="flow-only" id="reason"></span>
           <button type="button" id="backToResults" data-icon="list" hidden>返回列表</button>
           <button type="button" id="random" data-icon="shuffle">随机换一个</button>
         </div>
@@ -98,6 +98,7 @@
     <section id="results" aria-label="网站列表">
       <div class="summary">
         <span id="count" role="status" tabindex="-1"></span>
+        <span id="criteria"></span>
         <button id="clear" hidden>清除筛选</button>
         <button id="editFilters" data-icon="settings" aria-controls="browse">调整筛选</button>
       </div>
@@ -139,10 +140,11 @@
     <form method="dialog">
       <button class="close">关闭</button>
       <h2 id="prefTitle">推荐偏好</h2>
-      <p>喜欢、收藏和打开原站会增加同主题的推荐，也会穿插其他主题。选择「不感兴趣」会跳过这个站，并减少同类推荐。列表搜索不受影响。</p>
-      <p id="stats"></p>
-      <p>喜欢和不感兴趣只记在本浏览器。最近浏览与打开记录只留在当前标签页。清除后仍保留收藏。</p>
       <label><input type="checkbox" id="personalize"> 按兴趣推荐</label>
+      <p>开启后，喜欢、收藏或打开一个网站，你会看到更多同主题的网站。点「不感兴趣」会减少同类推荐。</p>
+      <p>即使关闭，跳过的网站也不会出现在连续逛里。搜索结果不受影响。</p>
+      <p id="stats"></p>
+      <p>喜欢和跳过名单保存在本浏览器，浏览与打开记录只留在当前标签页。清除记录会保留收藏。</p>
       <button type="button" id="resetPrefs" aria-controls="resetConfirm">清除偏好与浏览记录</button>
       <div id="resetConfirm" role="group" aria-labelledby="resetHelp" hidden>
         <p id="resetHelp">清除本浏览器的喜欢、跳过名单和当前标签页的浏览记录？收藏会保留。</p>

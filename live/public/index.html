@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#111314">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#faf9f5">
   <meta name="description" content="在 Webshow 发现独立网站。试试个人创作的工具、科学实验与互动网页，直接访问作者原站。">
   <title>Webshow · 发现独立网站</title>
   <link rel="icon" href="/mark.svg">
@@ -14,7 +14,7 @@
 <body>
 <header>
   <div class="wrap top">
-    <a href="/" class="brand" aria-label="Webshow 首页"><img src="/mark.svg" alt="" width="36" height="36">Webshow</a>
+    <a href="/" class="brand" aria-label="Webshow 首页"><img src="/mark.svg" alt="" width="31" height="31">Webshow</a>
     <nav aria-label="浏览">
       <a href="#discover" aria-current="page">发现</a>
       <a href="#circle">朋友</a>
@@ -26,7 +26,7 @@
     </nav>
     <div class="account">
       <button id="notices" class="bare" aria-label="通知" hidden></button>
-      <button id="account" class="outline" disabled>登录</button>
+      <button id="account" class="bare" disabled>登录</button>
     </div>
   </div>
 </header>
@@ -47,16 +47,21 @@
     </div>
     <div class="row filters" id="filters" aria-label="分类"></div>
     <div class="spotlight" hidden id="feature">
-      <article class="browser">
-        <div class="bar">
-          <i aria-hidden="true"></i>
-          <span id="address"></span>
-          <a id="expand" target="_blank" rel="noopener noreferrer" aria-label="新标签页打开作品"></a>
-        </div>
+      <article class="browser" aria-label="作品预览">
         <div id="frame"></div>
+        <div class="bar">
+          <div class="steps" role="group" aria-label="切换作品">
+            <button id="prev" class="bare" aria-label="上一个作品" aria-keyshortcuts="ArrowLeft ArrowUp"><span>上一个</span></button>
+            <span id="position" aria-live="polite"></span>
+            <button id="next" class="bare" aria-label="下一个作品" aria-keyshortcuts="ArrowRight ArrowDown"><span>下一个</span></button>
+          </div>
+          <span class="swipe-hint">在此上下滑动切换</span>
+          <span id="address"></span>
+          <a id="expand" target="_blank" rel="noopener noreferrer" aria-label="新标签页打开作品" title="新标签页打开作品"></a>
+        </div>
       </article>
       <aside aria-labelledby="name">
-        <div class="row tags"><span id="category" class="tag"></span><span id="source" class="muted"></span>
+        <div class="row tags"><span id="category"></span><span id="source" class="muted"></span>
           <button id="discuss" class="bare"></button>
           <button class="bare" id="more" aria-label="更多操作"></button></div>
         <h2 id="name" tabindex="-1"></h2>
@@ -65,15 +70,8 @@
         <div class="try"><span>试一试</span><p id="task"></p></div>
         <div class="row opens">
           <a id="open" class="primary" target="_blank" rel="noopener noreferrer">打开作者原站</a>
-          <button id="save" class="outline" aria-pressed="false">收藏</button>
-        </div>
-        <div class="row interact">
+          <button id="save" class="bare" aria-pressed="false">收藏</button>
           <button id="like" class="bare" aria-pressed="false"></button>
-          <div class="row steps">
-            <button id="prev" class="outline" aria-label="上一个作品"></button>
-            <span id="position" aria-live="polite"></span>
-            <button id="next" class="outline" aria-label="下一个作品"></button>
-          </div>
         </div>
       </aside>
     </div>

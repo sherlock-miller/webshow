@@ -35,16 +35,19 @@ const categories = ['全部', ...submissionChoices.type]
 const collections = [
   {
     title: '科学实验室',
+    cover: 'orbit',
     copy: '尝试一个实验，再读懂背后的原理。',
     match: (s) => ['科研演示', '课程笔记'].includes(s.type),
   },
   {
     title: '设计工作台',
+    cover: 'palette',
     copy: '从颜色、画幅到图形创作。',
     match: (s) => /图形|画幅|颜色|色值|设计|配色|图像/.test(s.name + s.description),
   },
   {
     title: '夜空漫游',
+    cover: 'lights',
     copy: '探索星球与亮着灯的城市。',
     match: (s) => /夜空|行星|星系|轨道|深夜/.test(s.name + s.description),
   },
@@ -92,7 +95,6 @@ function frame(site) {
       el(
         'div',
         'poster-copy',
-        el('small', '', 'WEBSHOW  /  ' + site.type),
         el('strong', '', url.hostname),
         el('span', '', site.device + '   ·   ' + site.login)
       )
@@ -297,11 +299,11 @@ function paint() {
   $('shuffle').title = remaining ? '还有 ' + remaining + ' 件没看过的作品' : '这一组已经看完'
   const index = list.indexOf(site)
   const addr = new URL(site.url)
-  $('address').textContent = site.external ? addr.host + addr.pathname : 'Webshow  /  ' + site.name
+  $('address').textContent = site.external ? addr.host + addr.pathname : '可在预览中直接操作'
   $('address').title = site.url
   $('name').textContent = site.name
   $('category').textContent = site.type
-  $('source').textContent = site.external ? (site.verified ? '作者已认领' : site.creator ? '作者自荐' : '人工收录') : '本站作品'
+  $('source').textContent = site.external ? (site.verified ? '作者已认领' : site.creator ? '作者自荐' : '人工收录') : '互动预览'
   const person = site.creator
   $('author').replaceChildren(site.author)
   if (person) {
@@ -426,7 +428,8 @@ export function setupDiscovery(refreshData) {
     modal(
       '主题合集',
       ...collections.map((c) => {
-        const count = state.sites.filter((site) => c.match(site) && (showAll || supports(site))).length
+        const sites = state.sites.filter((site) => c.match(site) && (showAll || supports(site)))
+        const cover = sites.find((site) => site.id === c.cover) || sites[0]
         const node = button(
           '',
           () => {
@@ -437,8 +440,10 @@ export function setupDiscovery(refreshData) {
           },
           'topic'
         )
-        node.append(group(el('strong', '', c.title + ' · ' + count), hint(c.copy)), icon('right'))
-        node.disabled = !count
+        if (cover) node.append(artwork(cover))
+        node.append(group(el('strong', '', c.title + ' · ' + sites.length), hint(c.copy)), icon('right'))
+        if (category === c.title) node.setAttribute('aria-current', 'true')
+        node.disabled = !sites.length
         return node
       })
     )
@@ -505,7 +510,8 @@ export function setupDiscovery(refreshData) {
       search.scrollIntoView({ block: 'center' })
       return
     }
-    if (event.target.closest('button,a')) return
+    if (event.shiftKey || window.getSelection()?.isCollapsed === false) return
+    if (event.target.closest('button,a') && !event.target.closest('.steps')) return
     if (['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown'].includes(event.key)) {
       event.preventDefault()
       advance(['ArrowLeft', 'ArrowUp'].includes(event.key) ? -1 : 1)

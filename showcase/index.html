@@ -3,19 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#121416">
+  <meta name="theme-color" content="#faf9f5">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="x-dns-prefetch-control" content="off">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; frame-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
-  <title>Webshow · 去逛逛独立网站</title>
+  <title>独立网站选刊 · Webshow</title>
   <meta name="description" content="探索互动网页和精选阅读。每张卡片都通往作者的原站。免费推荐，开源共建。">
   <link rel="canonical" href="https://sherlock-miller.github.io/webshow/">
-  <meta property="og:title" content="Webshow · 去逛逛独立网站">
+  <meta property="og:title" content="独立网站选刊 · Webshow">
   <meta property="og:description" content="用一行 CSS 渡过池塘，或滑过整个太阳系。挑一个网页，去作者的原站试一试。">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://sherlock-miller.github.io/webshow/">
   <meta property="og:image" content="https://sherlock-miller.github.io/webshow/cover.png">
-  <meta property="og:image:alt" content="Webshow 独立网站漫游，首期十二个网页">
+  <meta property="og:image:alt" content="Webshow 独立网站选刊">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
@@ -34,45 +34,40 @@
       <a class="friends-link" href="community.html">朋友</a>
       <a class="more-link" href="#join">一起做</a>
       <a class="github" data-icon="open" href="https://github.com/sherlock-miller/webshow">GitHub</a>
+      <a class="stream-link" data-icon="play" href="library/index.html#flow=1" title="去网站库连续逛">连续逛</a>
     </nav>
   </header>
   <main class="wrap">
-    <div class="mast">
-      <h1>去逛逛独立网站<span>。</span></h1>
-      <p>每次发现一个网页，点开直达作者原站。</p>
-      <a class="stream-link" data-icon="play" href="library/index.html#flow=1">连续逛</a>
-    </div>
     <noscript>请启用 JavaScript 以浏览互动卡片，或访问 <a href="https://github.com/sherlock-miller/webshow/blob/main/docs/field-notes.md">文字版选刊</a>。</noscript>
     <section id="feature" aria-label="本期推荐" hidden>
-      <div class="picture" id="picture" aria-hidden="true"></div>
+      <div class="plate">
+        <div class="picture" id="picture" aria-hidden="true"></div>
+        <div class="switch" id="switches" role="group" aria-label="切换作品">
+          <button id="prev" data-icon="previous" aria-label="上一个作品" aria-keyshortcuts="ArrowLeft">上一个</button>
+          <span id="number"></span>
+          <button id="next" data-icon="next" aria-keyshortcuts="ArrowRight">下一个</button>
+          <button id="shuffle" data-icon="shuffle">随机看看</button>
+        </div>
+      </div>
       <div class="panel">
         <div class="bar">
           <span id="kind"></span>
-          <span class="position"><progress id="progress" aria-hidden="true"></progress><span id="number"></span></span>
+          <button id="backToIndex" data-icon="list" hidden>返回选刊</button>
         </div>
         <div aria-live="polite" aria-atomic="true">
-          <h2 id="heading" tabindex="-1"></h2>
+          <h1 id="heading" tabindex="-1"></h1>
           <p id="by"></p>
         </div>
         <p id="intro"></p>
-        <p id="task"></p>
+        <p class="tip"><b>试一试</b><span id="task"></span></p>
         <div class="options">
           <a id="visit" data-icon="open" target="_blank" rel="noopener noreferrer external">打开原站</a>
           <button id="save" aria-pressed="false">收藏</button>
           <button id="share" data-icon="share">分享</button>
         </div>
-        <div id="host"></div>
+        <div class="credits"><span id="host"></span><span id="review"></span></div>
       </div>
     </section>
-    <div id="switches" hidden>
-      <div class="switch">
-        <button id="prev" data-icon="previous" aria-label="上一个作品">上一个</button>
-        <button id="next" data-icon="next">下一个</button>
-        <button id="shuffle" data-icon="shuffle">随机看看</button>
-        <button id="backToIndex" data-icon="list" hidden>返回选刊</button>
-      </div>
-      <span class="review" id="review"></span>
-    </div>
     <section id="index" aria-labelledby="collection">
       <div class="index-head">
         <h2 id="collection">本期选刊 <span id="pickCount" role="status"></span></h2>
@@ -81,15 +76,19 @@
           <input id="pickSearch" type="search" autocomplete="off" maxlength="120" placeholder="搜标题、作者或玩法" aria-label="搜索选刊" aria-keyshortcuts="/">
           <kbd>/</kbd>
         </label>
+        <button id="showTips" data-icon="list" aria-controls="cards" aria-pressed="false">玩法列表</button>
       </div>
       <div id="filters" role="group" aria-label="按主题筛选"></div>
-      <p id="empty" role="status" hidden></p>
+      <div id="empty" hidden>
+        <p id="emptyMessage" role="status"></p>
+        <button id="clearSearch">查看全部作品</button>
+      </div>
       <div id="cards"></div>
     </section>
     <section id="join" aria-labelledby="why">
-      <div><small>WEBSHOW &nbsp; / &nbsp; 一起做</small>
-        <h2 id="why">当人人都能做网页，<br>谁会是第一个读者？</h2>
-        <p>AI 让更多人有机会把一个想法做成网页。我们想让这些作品在发布之后，仍有机会被陌生人发现、试用和收藏。</p>
+      <div>
+        <h2 id="why">一起做下一期</h2>
+        <p>你上次逛到哪个网站，忍不住想发给朋友？把网址和你试过的第一步告诉我们。编辑会照着试一遍，再决定是否收录。</p>
         <a class="story" href="https://github.com/sherlock-miller/webshow/blob/main/docs/why.md">读项目故事 ↗</a>
       </div>
       <div class="tasks">

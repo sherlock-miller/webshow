@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#14151a">
+  <meta name="theme-color" content="#faf9f5">
   <title>Webshow · 发现独立网站</title>
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/studio.css">
@@ -14,9 +14,7 @@
     <div class="header-inner">
       <a class="brand" href="/" aria-label="Webshow 首页">
         <svg class="brand-mark" aria-hidden="true" viewBox="0 0 36 36">
-          <path fill="currentColor" d="M3 7h30v19a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z"/>
-          <path fill="#111415" d="M6.5 12h23v14.5h-23z"/>
-          <path stroke="currentColor" stroke-width="2.5" d="m11 16 3.5 7 3.5-6 3.5 6 3.5-7"/>
+          <path fill="currentColor" d="M1 5l11 3v24L1 29zm13 3 9-5v24l-9 5zm11-5 10 3v24l-10-3z"/>
         </svg>Webshow
       </a>
       <nav aria-label="主导航">
@@ -40,13 +38,13 @@
       <div class="intro">
         <div class="discovery-heading">
           <div class="title-row">
-            <h1 id="discover-title">发现独立网站<span>。</span></h1>
+            <h1 id="discover-title">发现独立网站</h1>
             <button type="button" class="topics-open" id="topics-open" aria-pressed="false" aria-haspopup="dialog" aria-controls="topic-dialog">
               <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5ZM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>
               主题合集
             </button>
           </div>
-          <p id="discover-subtitle">每次遇见一个网站，打开就是作者的原站。</p>
+          <p id="discover-subtitle"></p>
         </div>
         <div class="discover-actions">
           <label class="search">
@@ -64,9 +62,9 @@
       <div class="feature" id="feature" hidden>
         <div class="browser">
           <div class="browser-bar">
-            <span class="traffic" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span id="preview-kind"></span>
             <span class="address" id="address"></span>
-            <a class="toolbar-link" id="preview-link" target="_blank" rel="noopener noreferrer" aria-label="在新标签页打开作者原站">↗</a>
+            <a class="toolbar-link" id="preview-link" target="_blank" rel="noopener noreferrer" aria-label="在新标签页打开作者原站" title="在新标签页打开">↗</a>
           </div>
           <div class="frame-wrap" id="frame-wrap"></div>
         </div>
@@ -75,23 +73,23 @@
           <h2 id="work-name" tabindex="-1"></h2>
           <p class="author" id="author"></p>
           <p class="work-description" id="description"></p>
-          <div class="task"><span class="task-arrow" aria-hidden="true">↳</span><p id="task"></p></div>
-          <a class="primary" id="open-site" target="_blank" rel="noopener noreferrer"><span id="open-label">打开作者原站</span>
-            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg>
-          </a>
-          <div class="controls">
-            <div class="steps">
-              <button id="prev" class="arrow" aria-label="上一个作品"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
-              <button id="next" class="arrow" aria-label="下一个作品"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
-            </div>
-            <div class="progress">
-              <span id="position" aria-live="polite"></span>
-              <span class="swipe-hint">上下滑动切换</span>
-            </div>
+          <p class="task" id="task"></p>
+          <div class="work-actions">
+            <a class="primary" id="open-site" target="_blank" rel="noopener noreferrer"><span id="open-label">打开作者原站</span>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg>
+            </a>
             <button class="save" id="save" aria-pressed="false">
               <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4Z"/></svg>
               <span id="save-label">收藏</span>
             </button>
+          </div>
+          <div class="controls">
+            <button id="prev" class="arrow" aria-label="上一个作品" aria-keyshortcuts="ArrowUp"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg>上一个</button>
+            <div class="progress">
+              <span id="position" aria-live="polite"></span>
+              <span class="swipe-hint">上下滑动切换</span>
+            </div>
+            <button id="next" class="arrow" aria-label="下一个作品" aria-keyshortcuts="ArrowDown">下一个<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16m-7-7 7 7 7-7"/></svg></button>
           </div>
         </aside>
       </div>
@@ -114,7 +112,7 @@
     </section>
     <section id="submit" hidden aria-labelledby="submit-title">
       <div class="intro">
-        <div><h1 id="submit-title">推荐一个网站<span>。</span></h1><p id="submission-scope">投稿只保存在这台电脑，人工审核通过后才会出现在本地发现页。</p></div>
+        <div><h1 id="submit-title">推荐一个网站</h1><p id="submission-scope">投稿只保存在这台电脑，人工审核通过后才会出现在本地发现页。</p></div>
         <button class="primary" id="new-entry" hidden><span aria-hidden="true">＋</span>新建投稿</button>
       </div>
       <p id="studio-status" role="status" hidden></p>
@@ -187,7 +185,7 @@
     </section>
     <section id="audit" hidden aria-labelledby="audit-title">
       <div class="intro">
-        <div><h1 id="audit-title">网站巡检台<span>。</span></h1><p>检查原站的核心功能、复核新版本和恢复推荐。</p></div>
+        <div><h1 id="audit-title">网站巡检台</h1><p>检查原站的核心功能、复核新版本和恢复推荐。</p></div>
         <button class="primary audit-run" id="scan">立即巡检 <span aria-hidden="true">↻</span></button>
       </div>
       <p class="audit-status" id="audit-status" role="status"></p>

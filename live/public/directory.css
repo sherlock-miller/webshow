@@ -1,2 +1,2 @@
 /* The public directory owns the responsive layout and touch target sizes. */
-.options #comments { color:var(--green); border-color:#567845 }
+.options #comments:hover { color:var(--accent) }

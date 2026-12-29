@@ -115,7 +115,7 @@
     }),button('刷新',loadNetwork))
     const people = [...lists[tab].values()]
     $('cards-social').replaceChildren(...people.slice(0,50).map(p=>contact(p)))
-    if (!people.length) $('cards-social').append(node('p',tab === '朋友' ? '还没有查到公开互关的朋友。试试搜索同学的账号。' : '暂无可见记录。'))
+    if (!people.length) $('cards-social').append(node('p',tab === '朋友' ? '还没有互相关注的朋友。试试搜索对方的 GitHub 用户名。' : '暂无可见记录。'))
     let shown = 50
     if (people.length > shown) {
       const more = button('显示更多', () => {
@@ -217,7 +217,7 @@
     script.crossOrigin = 'anonymous'
     for (const [k,v] of Object.entries({
       repo,'repo-id':'R_kgDOWR9BUQ',category:'General','category-id':'DIC_kwDOWR9BUc4DOkF9',
-      'reactions-enabled':'1','input-position':'top',theme:'dark',lang:'zh-CN',...config
+      'reactions-enabled':'1','input-position':'top',theme:'light',lang:'zh-CN',...config
     })) script.setAttribute('data-'+k,v)
     const fail = () => { $('status').textContent = '暂时无法载入评论，请刷新或在 GitHub 上查看。' }
     const wait = setTimeout(fail,20000)

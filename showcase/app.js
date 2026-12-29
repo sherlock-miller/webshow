@@ -17,6 +17,20 @@ let items = [], current, group = '全部', returnPoint
 const seen = new Set()
 const groups = ['全部', ...new Set(picks.map(p => p.category)), '收藏']
 const search = $('pickSearch')
+function showTips(enabled) {
+  $('showTips').setAttribute('aria-pressed', enabled)
+  $('cards').classList.toggle('with-tips',enabled)
+}
+$('showTips').onclick = () => {
+  showTips(!$('cards').classList.contains('with-tips'))
+  // Retain the selected work when switching layouts on the #index history entry.
+  try { history.replaceState({...history.state, ...viewState()}, '') } catch { /* local preview */ }
+}
+$('clearSearch').onclick = () => {
+  search.value = ''
+  refine('全部')
+  search.focus({ preventScroll: true })
+}
 const normalize = text => text.normalize('NFKC').trim().toLowerCase()
 const searchable = new Map(picks.map(p => [p, normalize([p.title,p.name,p.author,p.url,p.category,
   p.intro,p.task,p.language,p.device].join(' '))]))
@@ -33,11 +47,18 @@ for (const item of picks) {
   const picture = document.createElement('span')
   const title = document.createElement('strong')
   const caption = document.createElement('span')
+  const guide = document.createElement('span')
+  guide.className = 'guide'
+  guide.textContent = item.task
+  const device = document.createElement('span')
+  device.className = 'device'
+  device.textContent = item.device
+  caption.className = 'caption'
   artwork(picture, item, 'tile-' + item.id)
   picture.append(actionIcon('bookmark'))
   title.textContent = item.title
   caption.textContent = item.category + '  /  ' + new URL(item.url).hostname.replace(/^www\./, '')
-  tile.append(picture, title, caption)
+  tile.append(picture, title, caption, guide, device)
   tile.onclick = () => selectFromIndex(item, tile)
   tiles.set(item, tile)
 }
@@ -62,7 +83,7 @@ function selectFromIndex(item, control) {
   // Give the list its own history entry, even when Enter opens the work
   // already on display. Keep the search and scroll position out of shared links.
   try {
-    history.replaceState({group, query:search.value, indexPoint:returnPoint,
+    history.replaceState({...viewState(), indexPoint:returnPoint,
       selectionHash:'#work-'+current.id}, '', '#index')
     history.pushState(null,'')
   } catch { /* The on-page return button also works without browser history. */ }
@@ -96,20 +117,24 @@ function filter(next, preferred = current, update = true) {
   $('pickCount').textContent = items.length+' 件'
   $('cards').replaceChildren(...items.map(p => tiles.get(p)))
   $('empty').hidden = !!items.length
-  $('feature').hidden = $('switches').hidden = !items.length
+  $('feature').hidden = !items.length
   for (const id of ['prev','next','shuffle']) $(id).disabled = items.length < 2
   if (items.length) show(items.includes(preferred) ? preferred : items[0], { update })
   else {
     current = null
     $('visit').removeAttribute('href')
-    $('empty').textContent = words.length ? '没有符合条件的作品。试试换个词，或切换到「全部」。' :
-      group === '收藏' ? '这里还没有可用的收藏。点「全部」挑一件，再按「收藏」。' : '本组正在复核，暂时没有可推荐的作品。'
+    $('emptyMessage').textContent = words.length ? '没有符合条件的作品。试试换个词。' :
+      group === '收藏' ? '还没有收藏。打开一件喜欢的作品，点「收藏」就能在这里找到它。' : '本组正在复核，暂时没有可推荐的作品。'
+    $('clearSearch').hidden = !picks.some(recent)
     if (update) address('')
   }
 }
 
+function viewState() {
+  return {group, query:search.value, tips:$('cards').classList.contains('with-tips')}
+}
 function address(hash) {
-  try { history.replaceState({group, query:search.value, returnPoint}, '', location.pathname + location.search + hash) } catch { /* local preview */ }
+  try { history.replaceState({...viewState(), returnPoint}, '', location.pathname + location.search + hash) } catch { /* local preview */ }
 }
 function show(p, { focus = false, update = true } = {}) {
   if (!p || !items.includes(p)) return
@@ -120,16 +145,16 @@ function show(p, { focus = false, update = true } = {}) {
   for (const [item, tile] of tiles) tile.setAttribute('aria-pressed', item === p)
   artwork($('picture'), p, 'cover')
   $('number').textContent = serial(items.indexOf(p) + 1) + ' / ' + serial(items.length)
-  $('progress').max = items.length
-  $('progress').value = items.indexOf(p) + 1
-  $('kind').textContent = [p.category, p.language, p.device].join('  ·  ')
+  const category = document.createElement('b')
+  category.textContent = p.category
+  $('kind').replaceChildren(category, p.language + '  ·  ' + p.device)
   $('heading').textContent = p.title
   $('by').textContent = p.name + '  /  ' + p.author
   $('intro').textContent = p.intro
   $('task').textContent = p.task
   $('visit').href = p.url
   $('host').textContent = new URL(p.url).hostname
-  $('review').textContent = '编辑推荐  ·  ' + p.checked.replaceAll('-', '.') + ' 核验'
+  $('review').textContent = p.checked.replaceAll('-', '.') + ' 核验'
   paintSaves()
   if (update) address('#work-' + p.id)
   if (focus) {
@@ -150,6 +175,7 @@ function refreshSaves() {
 function openShared() {
   const p = requested()
   const state = history.state
+  showTips(!!state?.tips)
   if (groups.includes(state?.group)) {
     search.value = state.query || ''
     returnPoint = state.returnPoint
@@ -208,7 +234,7 @@ document.addEventListener('keydown', event => {
     return
   }
   if (!current || !['ArrowRight','ArrowLeft'].includes(event.key)) return
-  if (event.target.closest('#cards')) return
+  if (event.shiftKey || window.getSelection()?.isCollapsed === false || event.target.closest('#cards')) return
   if (event.target.closest('#filters')) $('feature').scrollIntoView()
   else if ($('feature').getBoundingClientRect().bottom < 0) return
   event.preventDefault()
