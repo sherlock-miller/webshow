@@ -7,8 +7,8 @@ from pathlib import Path
 
 from candidates import distinct, wander
 from check import Skip, clean, extract, key
-from export_sites import load_public, order, write
-from select_sites import evaluate, select
+from export_sites import OUT, load_public, order, write
+from select_sites import blocked, evaluate, select
 
 
 class Directory(unittest.TestCase):
@@ -107,6 +107,26 @@ class Directory(unittest.TestCase):
 
     def test_roundtrip(self):
         self.assertEqual(list(order(load_public())), load_public())
+
+    def test_campus_domains(self):
+        # The curated list survives bulk rebuilds. Apply the same public-suffix
+        # and removal checks across both sources before publishing a new batch.
+        domains = {key(row[0]) for row in load_public()}
+        text = (OUT / "campuses.js").read_text(encoding="utf8")
+        for campus in json.loads(text.removeprefix("const webshowCampuses = ")):
+            for resource in campus.get("resources", []):
+                url = resource["url"]
+                self.assertEqual(clean(url), url)
+                self.assertFalse(blocked(key(url)))
+            for site in campus["sites"]:
+                url = site["url"]
+                self.assertEqual(clean(url), url)
+                if "evidence" in site:
+                    self.assertEqual(clean(site["evidence"]), site["evidence"])
+                domain = key(url)
+                self.assertNotIn(domain, domains)
+                self.assertFalse(blocked(domain))
+                domains.add(domain)
 
 
 if __name__ == "__main__":

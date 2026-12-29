@@ -1,6 +1,6 @@
 # Webshow · 刷到一个网站，亲手试一试
 
-**[连续逛网站 ↑](https://sherlock-miller.github.io/webshow/library/#flow=1)**　·　[搜索 13,471 个网站](https://sherlock-miller.github.io/webshow/library/)　·　[26 张选刊卡片](https://sherlock-miller.github.io/webshow/)　·　[朋友](https://sherlock-miller.github.io/webshow/community.html)　·　[English](docs/english.md)
+**[连续逛网站 ↑](https://sherlock-miller.github.io/webshow/library/#flow=1)**　·　[搜索网站库](https://sherlock-miller.github.io/webshow/library/)　·　[大学圈](https://sherlock-miller.github.io/webshow/library/#circles)　·　[26 张选刊卡片](https://sherlock-miller.github.io/webshow/)　·　[朋友](https://sherlock-miller.github.io/webshow/community.html)　·　[English](docs/english.md)
 
 **让个人网站找到愿意动手的访客，让逛网站像刷短视频一样顺手。** 如果月球只有一个像素，太阳系有多长？[向右滑一段路](https://sherlock-miller.github.io/webshow/#work-moon)。想用一行 CSS 帮青蛙过河？[去池塘边试试](https://sherlock-miller.github.io/webshow/#work-pond)。
 
@@ -14,7 +14,9 @@
 
 Webshow 免费介绍公开作品，读者和编辑都可以推荐。首期 12 张卡片之外，本次补充 12 篇阅读和两份社区自荐。试试[对照两种打光方法](https://sherlock-miller.github.io/webshow/#work-moou-light)，或[查一份手机调色样片目录](https://sherlock-miller.github.io/webshow/#work-resources)。收录不表示作者入驻。[查看逐条核验记录](docs/field-notes.md) · [纠错或申请撤下](https://github.com/sherlock-miller/webshow/issues/new?template=entry.yml)
 
-[网站库](https://sherlock-miller.github.io/webshow/library/)可按主题、语言和来源搜索，也能随机探索和收藏。首批收录 13,471 个站点，含 1,532 个中文站。网站库采用自动检查，和逐条实测的选刊分开。[收录来源与复查方法](docs/library.md)
+[网站库](https://sherlock-miller.github.io/webshow/library/)可按主题、语言和来源搜索，也能随机探索和收藏。首批自动检查收录 13,471 个站点，含 1,532 个中文站。[收录来源与复查方法](docs/library.md)
+
+**[大学圈](https://sherlock-miller.github.io/webshow/library/#circles)** 从[浙江大学](https://sherlock-miller.github.io/webshow/library/#circle=zju) Muchili 的友链出发，首批整理 9 所大学的 44 个个人站。可以按学校连续逛，也能选站创建自己的圈子并分享链接。[收录说明与共建方法](docs/circles.md)
 
 ## 和我们一起做
 

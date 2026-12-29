@@ -264,6 +264,25 @@ test('正式页面 · 网站库和选刊可进入各自的站点评论区', { ti
   assert.notEqual(await p.locator('.thread a').getAttribute('href'), url)
 })
 
+test('正式页面 · 大学圈跟网站库共享账号版评论和站点地址', async t=>{
+  const {origin}=await fixture(t)
+  const p=await (await browser(t))(390)
+  await opened(p,origin)
+  await p.getByRole('link',{name:'大学圈',exact:true}).click()
+  await p.locator('a[href="#circle=zju"]').click()
+  const url='https://muchili-code.github.io/'
+  await visible(p.locator('#open[href="'+url+'"]'))
+  assert.equal(await p.locator('a[href="/#circle"]').count(),1)
+  assert.equal(await p.locator('.gh-comments').count(),0)
+  await get(p,'评论').click()
+  await visible(p.locator('.thread'))
+  assert.equal(await p.locator('.thread a').first().getAttribute('href'),url)
+  assert.equal(await p.locator('.thread h1').innerText(),"Muchili's Blog")
+  await p.goBack()
+  await visible(p.locator('#circleBar'))
+  assert.equal(await p.locator('#open').getAttribute('href'),url)
+})
+
 test('正式页面 · 从评论区交朋友，回关、查找同学、查看动态与取关', { timeout: 90000 }, async (t) => {
   const { origin, account } = await fixture(t)
   const author = await account('许同学')

@@ -100,7 +100,7 @@ function createStream() {
     el('nextSite').disabled = !pending
     el('less').disabled = total < 2
     el('undoLess').hidden = !undo
-    el('scope').textContent = (onlySaved ? '我的收藏' : topic || '连续逛') + ' · ' + format(total)
+    el('scope').textContent = (onlySaved ? '我的收藏' : circles.current?.name || topic || '连续逛') + ' · ' + format(total)
     layout()
   }
   function layout() {

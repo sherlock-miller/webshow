@@ -97,9 +97,9 @@ test('公网圈子 · 只接受对应 giscus 窗口的授权身份，互关显�
   assert.equal(await p.locator('.gh-thread').count(),0)
 })
 
-test('公网评论 · 两个入口按原站网址严格区分，弹窗关闭后回到当前卡片',async t=>{
+test('公网评论 · 选刊、网站库和大学圈按原站网址严格区分，弹窗关闭后回到当前卡片',async t=>{
   const {p}=await setup(t)
-  for(const path of ['','library/']){
+  for(const path of ['','library/','library/#circle=zju']){
     await p.goto(base+path)
     const terms = new Set()
     for(let i=0;i<2;i++){

@@ -240,15 +240,19 @@
     source.src = pick ? 'picks.js' : 'library/sites.js'
     source.onerror = () => { $('status').textContent = '目录加载失败，请刷新。' }
     source.onload = () => {
+      const matches = url => new URL(url).hostname.replace(/^www\./,'') === host
+      const row = !pick && webshowSites.find(site=>matches(site[0]))
+      const campus = !pick && typeof webshowCampuses !== 'undefined' &&
+        webshowCampuses.flatMap(c=>c.sites).find(site=>matches(site.url))
       const entry = pick ? picks.find(p=>p.id === pick) :
-        webshowSites.find(row=>new URL(row[0]).hostname.replace(/^www\./,'') === host)
-      const date = entry && (pick ? entry.checked : entry[6])
+        campus || (row && {url:row[0], title:row[1], checked:row[6]})
+      const date = entry?.checked
       if (!date || !(Date.now() < Date.parse(date+'T00:00:00+08:00') + 90*86400000)) {
         $('conversation').replaceChildren(node('p','这条收录已过期或不在目录中。'))
         return
       }
-      const url = new URL(pick ? entry.url : entry[0])
-      const title = pick ? entry.title : entry[1]
+      const url = new URL(entry.url)
+      const title = entry.title
       document.title = title + ' · Webshow 评论'
       $('heading').textContent = title
       $('about').textContent = '用 GitHub 账号公开评论。'

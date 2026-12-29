@@ -169,3 +169,5 @@ dialog input { width:100%; margin:18px 0; padding:10px }
 .gh-thread p { margin:6px 0 12px }
 @media(max-width:660px){header:has(.friends-link) .github{display:none}}
 @media(max-width:400px){header:has(.friends-link) a[href="#join"]{display:none}.gh-thread{padding:14px}}
+@media(max-width:530px) { nav:has(a[href$="#circles"]) a[href="#join"] { display:none } }
+@media(max-width:370px) { nav:has(a[href$="#circles"]) a[href="#index"] { display:none } }

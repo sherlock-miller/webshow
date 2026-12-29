@@ -4,7 +4,7 @@ const el = id => document.getElementById(id)
 const sources = {
   W: 'W3Cay', R: 'Wander', C: '中文独立博客', H: 'Show HN',
   D: '中国独立开发者', T: '开往',
-  A: 'Awesome 合集', L: '1MB Club', K: 'Kagi Small Web'
+  A: 'Awesome 合集', L: '1MB Club', K: 'Kagi Small Web', U: '大学圈'
 }
 const themes = {
   '互动游戏': ['#c0f789', 'M5 9h14l3 10-6-3H8l-6 3zM8 11v4m-2-2h4m5 1h1m1-3h1'],
@@ -26,12 +26,13 @@ const storageKey = 'webshow-library-saves-v1'
 const base = 'https://sherlock-miller.github.io/webshow/library/'
 const format = n => n.toLocaleString('en-US')
 const normalize = s => s.normalize('NFKC').toLowerCase().trim()
+const expiryFor = date => Date.parse(date+'T00:00:00+08:00') + 90*86400000
 const fresh = site => site.expiry > Date.now()
 const byHost = new Map()
 let all = []
 let saved = new Set()
 let items = [], featured, topic = '', onlySaved = false, page = 1, seen = new Set()
-let timer, stream
+let timer, stream, circles
 function notify(text) {
   el('toast').textContent = text
   clearTimeout(timer)
@@ -88,14 +89,21 @@ function readCatalogue() {
     el('browse').hidden = true
     return false
   }
-  for (const [url,title,category,lang,source,ref,date,tags,note] of webshowSites) {
+  function add([url,title,category,lang,source,ref,date,tags,note], campus) {
     const dest = new URL(url)
-    if (dest.protocol !== 'https:' || dest.username || dest.password || dest.port || dest.search || dest.hash || !Object.hasOwn(themes,category) || !Object.hasOwn(sources,source)) continue
+    if (dest.protocol !== 'https:' || dest.username || dest.password || dest.port || dest.search || dest.hash || !Object.hasOwn(themes,category) || !Object.hasOwn(sources,source)) return
     const host = dest.hostname.replace(/^www\./,'')
-    const site = {url,title,topic:category,lang,source,ref,date,tags,note,host,
-      expiry: Date.parse(date+'T00:00:00+08:00') + 90*86400000,
+    const site = {url,title,topic:category,lang,source,ref,date,tags,note,host,campus,
+      expiry: expiryFor(date),
       terms: normalize([url,title,category,lang,sources[source],...tags,note].join(' '))}
     if (fresh(site)) byHost.set(host,site)
+  }
+  for (const row of webshowSites) add(row)
+  for (const c of campuses) {
+    for (const s of c.sites) {
+      add([s.url,s.title,s.topic,s.lang,'U',s.evidence || s.url,s.checked,
+        [c.id,c.name,c.aliases,c.city,s.keywords || ''],s.note],c)
+    }
   }
   all = [...byHost.values()]
   try {
@@ -112,7 +120,7 @@ function readCatalogue() {
   return true
 }
 function updateAddress() {
-  const params = new URLSearchParams()
+  const params = circles.params()
   for (const [k,v] of Object.entries({q:el('q').value,lang:el('lang').value,source:el('source').value,
       topic,fav:onlySaved?'1':'',page:page>1?page:'',site:featured?.host,flow:stream?.active?'1':''})) {
     if (v) params.set(k,v)
@@ -120,11 +128,18 @@ function updateAddress() {
   try { history.replaceState(null,'',location.pathname+location.search+(params.size?'#'+params:'')) } catch { /* file preview */ }
 }
 function restore() {
-  if (['#about','#browse'].includes(location.hash) && items.length) return
+  if (['#about','#browse'].includes(location.hash) && (items.length || circles.inHub)) return
   const params = new URLSearchParams(location.hash.slice(1))
   stream.leave(false)
+  circles.restore(params)
+  if (circles.inHub) {
+    items=[]
+    show(null)
+    return
+  }
   el('q').value = (params.get('q') || '').slice(0,120)
   for (const k of ['lang','source']) el(k).value = params.get(k) || ''
+  if (circles.current?.id) el('source').value=''
   topic = Object.hasOwn(themes,params.get('topic')) ? params.get('topic') : ''
   onlySaved = params.get('fav')==='1'
   const host = params.get('site')
@@ -137,14 +152,20 @@ function filter(preferred, target=1, update=true) {
   const lang = el('lang').value, src = el('source').value
   const now = Date.now()
   all = all.filter(s => s.expiry > now)
-  el('size').textContent = format(all.length)+' 个网站 · 原站直达'
-  items = all.filter(s => (!onlySaved || saved.has(s.host)) && (!topic || topic===s.topic) &&
+  const pool = circles.pool()
+  circles.showResources()
+  el('size').textContent = format(pool.length)+' 个网站 · 原站直达'
+  items = pool.filter(s => (!onlySaved || saved.has(s.host)) && (!topic || topic===s.topic) &&
     (!lang || lang===s.lang) && (!src || src===s.source) && words.every(w => s.terms.includes(w)))
-  for (const b of el('topics').children) b.setAttribute('aria-pressed',b.value===topic)
+  const topics=circles.current && new Set(pool.map(s=>s.topic))
+  for (const b of el('topics').children) {
+    b.hidden=!!topics && !!b.value && b.value!==topic && !topics.has(b.value)
+    b.setAttribute('aria-pressed',b.value===topic)
+  }
   el('favorites').setAttribute('aria-pressed',onlySaved)
   el('clear').hidden = !(words.length || lang || src || topic || onlySaved)
   el('none').hidden = items.length>0
-  el('none').textContent = !all.length ? '网站库正在复查，暂时没有可用条目。' :
+  el('none').textContent = !pool.length ? (circles.current ? '圈内站点待复查，暂无可用条目。' : '网站库正在复查，暂时没有可用条目。') :
     onlySaved && !saved.size ? '还没有收藏。点卡片右上角的书签，留到下次再读。' : '没有匹配的网站。试试减少关键词或清除筛选。'
   seen.clear()
   show(items.includes(preferred) ? preferred : items[0])
@@ -167,8 +188,19 @@ function show(s, artwork) {
   el('title').textContent=s.title
   el('blurb').textContent=s.note || s.tags.join('  ·  ')
   el('blurb').hidden=!(s.note || s.tags.length)
-  const source = sources[s.source]+(s.source==='R' ? ' · '+new URL(s.ref).hostname : s.source==='A' ? ' · '+s.ref.split('/').pop() : '')
-  el('origin').textContent=s.host+'  /  '+source+'  /  '+s.date.replaceAll('-','.')+' 自动检查'
+  if (s.campus) {
+    const link=node('a','campus-link',s.campus.name)
+    link.href='#circle='+s.campus.id
+    const proof=node('a','campus-link','收录依据 ↗')
+    proof.href=s.ref
+    proof.target='_blank'
+    proof.rel='noopener noreferrer external'
+    proof.onclick=e=>guard(e,s)
+    el('origin').replaceChildren(s.host+' · ',link,' · '+s.date.replaceAll('-','.')+' 复核 · ',proof)
+  } else {
+    const source = sources[s.source]+(s.source==='R' ? ' · '+new URL(s.ref).hostname : s.source==='A' ? ' · '+s.ref.split('/').pop() : '')
+    el('origin').textContent=s.host+'  /  '+source+'  /  '+s.date.replaceAll('-','.')+' 自动检查'
+  }
   el('open').href=s.url
   el('open').onclick=e=>guard(e,s)
   el('bookmark').textContent=saved.has(s.host)?'已收藏':'收藏'
@@ -253,6 +285,7 @@ function focusSpot() {
 }
 function init() {
   if (!readCatalogue()) return
+  circles=createCircles()
   stream=createStream()
   el('random').onclick=()=>{
     if (items.some(s=>!fresh(s))) { filter(); return }
@@ -277,20 +310,33 @@ function init() {
     filter()
     el('q').focus({preventScroll:true})
   }
-  el('share').onclick=async()=>{
+  el('share').onclick=()=>{
     if (!fresh(featured)) { filter(); return }
-    const url=base+'#site='+featured.host
-    if (navigator.share) {
-      try { await navigator.share({url,title:featured.title+' · Webshow'}); return }
-      catch(error) { if(error.name==='AbortError') return }
-    }
-    try { await navigator.clipboard.writeText(url); notify('已复制这条收录的链接') }
-    catch { el('link').value=url; el('copy').showModal(); el('link').select() }
+    shareLink('#site='+featured.host,featured.title,'这条收录')
   }
   window.addEventListener('hashchange',restore)
-  const refresh=()=>{ if(all.some(s=>!fresh(s))) filter(featured,page) }
+  const refresh=()=>{
+    if (circles.inHub) circles.renderHub()
+    else if(all.some(s=>!fresh(s))) filter(featured,page)
+  }
   window.addEventListener('pageshow',refresh)
   document.addEventListener('visibilitychange',refresh)
   restore()
+}
+async function shareLink(hash,title,label) {
+  const local=['localhost','127.0.0.1','[::1]'].includes(location.hostname)
+  const here=local || document.querySelector('script[src="/directory.js"]')
+  const url=(here ? location.origin+location.pathname : base)+hash
+  if (navigator.share) {
+    try { await navigator.share({url,title:title+' · Webshow'}); return }
+    catch(error) { if(error.name==='AbortError') return }
+  }
+  try { await navigator.clipboard.writeText(url); notify('已复制'+label+'的链接') }
+  catch {
+    el('copyLabel').textContent='复制'+label+'的链接'
+    el('link').value=url
+    el('copy').showModal()
+    el('link').select()
+  }
 }
 init()

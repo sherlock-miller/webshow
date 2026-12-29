@@ -331,4 +331,12 @@ input[type="checkbox"] { flex:none; height:17px; width:17px; margin:3px 0 0; acc
   .search-group { gap:6px }
   .poster-copy strong { font-size:17px }
 }
+@media (max-width:900px) {
+  nav { overflow-x:auto; scrollbar-width:thin }
+  nav a { flex-shrink:0; white-space:nowrap }
+}
+@media (max-width:400px) {
+  nav:has(#manage-link:not([hidden])) { gap:10px }
+  nav:has(#manage-link:not([hidden])) a { font-size:12px }
+}
 @media (prefers-reduced-motion:reduce) { * { transition:none!important } }

@@ -9,6 +9,7 @@ export const directoryFiles = [
   'index.html', 'style.css', 'app.js', 'picks.js', 'prints.js', 'mark.svg',
   'library/index.html', 'library/library.css', 'library/library.js', 'library/sites.js', 'library/credits.txt',
   'library/stream.css', 'library/stream.js',
+  'library/campuses.js', 'library/circles.js', 'library/circles.css',
 ]
 let entries
 
@@ -27,6 +28,9 @@ function catalogue() {
   // first-party editorial module is JavaScript, also shipped to the browser.
   const library = JSON.parse(read('library/sites.js').replace(/^const webshowSites = /, ''))
   for (const [url, title, , , , , date] of library) add(url, title, date)
+  const campuses = JSON.parse(read('library/campuses.js').replace(/^const webshowCampuses = /, ''))
+  for (const campus of campuses)
+    for (const site of campus.sites) add(site.url, site.title, site.checked)
   const picks = runInNewContext(read('picks.js') + '\npicks', {}, { timeout: 1000 })
   for (const item of picks) add(item.url, item.title, item.checked)
   entries = sites
