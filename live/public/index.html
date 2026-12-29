@@ -14,7 +14,7 @@
 <body>
 <header>
   <div class="wrap top">
-    <a href="/" class="brand" aria-label="Webshow 首页"><img src="/mark.svg" alt="" width="31" height="31">webshow<span>.</span></a>
+    <a href="/" class="brand" aria-label="Webshow 首页"><img src="/mark.svg" alt="" width="36" height="36">Webshow</a>
     <nav aria-label="浏览">
       <a href="#discover" aria-current="page">发现</a>
       <a href="#circle">朋友</a>
@@ -38,13 +38,14 @@
         <button id="topics" class="link">主题合集</button>
       </div>
       <div class="search-group">
-        <label class="search"><input type="search" id="search" aria-label="搜索网站" maxlength="160" placeholder="搜索作品、作者、域名"></label>
-        <button class="outline" id="shuffle" disabled>随机看看</button>
+        <label class="search">
+          <input type="search" id="search" aria-label="搜索网站" aria-keyshortcuts="/" maxlength="160" placeholder="搜索作品、作者、域名">
+          <kbd aria-hidden="true">/</kbd>
+        </label>
+        <button class="outline" id="shuffle" aria-describedby="count" disabled>随机看看</button>
       </div>
     </div>
     <div class="row filters" id="filters" aria-label="分类"></div>
-    <div id="restriction" hidden class="row"><span></span><button class="link"></button></div>
-    <div id="loading" class="empty" role="status">正在载入作品…</div>
     <div class="spotlight" hidden id="feature">
       <article class="browser">
         <div class="bar">
@@ -76,8 +77,10 @@
         </div>
       </aside>
     </div>
+    <div id="restriction" hidden class="row"><span role="status"></span><button class="link"></button></div>
+    <div id="loading" class="empty" role="status">正在载入作品…</div>
     <section id="browse" hidden>
-      <div class="row"><h2>继续探索</h2><span class="muted" id="count"></span></div>
+      <div class="row"><h2>继续探索</h2><span class="muted" id="count" role="status"></span></div>
       <div class="tiles" id="tiles"></div>
       <button id="load-more" class="outline" hidden>加载更多</button>
     </section>

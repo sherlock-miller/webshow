@@ -8,7 +8,7 @@
   const button = document.createElement('button')
   button.type = 'button'
   button.className = 'gh-comments'
-  button.textContent = '评论'
+  setAction(button,'comment','评论')
   site.closest('.options').append(button)
   const dialog = document.createElement('dialog')
   dialog.className = 'gh-thread'

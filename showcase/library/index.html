@@ -14,7 +14,9 @@
   <link rel="stylesheet" href="../style.css">
   <link rel="stylesheet" href="library.css">
   <link rel="stylesheet" href="stream.css">
+  <script defer src="../controls.js"></script>
   <script defer src="sites.js"></script>
+  <script defer src="covers.js"></script>
   <script defer src="stream.js"></script>
   <script defer src="library.js"></script>
   <script defer src="../comments.js"></script>
@@ -23,62 +25,81 @@
   <header class="wrap">
     <a class="brand" href="../index.html" aria-label="Webshow 首页"><img src="../mark.svg" alt="" width="34" height="34">Webshow</a>
     <nav aria-label="主导航">
-      <a href="../index.html">编辑选刊</a>
-      <a href="#about">收录说明</a>
+      <a href="../index.html">选刊</a>
+      <a href="#browse" aria-current="page">网站库</a>
       <a class="friends-link" href="../community.html">朋友</a>
-      <a class="github" href="https://github.com/sherlock-miller/webshow/issues/1">推荐网站 ↗</a>
+      <a class="more-link" href="#about">收录说明</a>
+      <a class="github" data-icon="open" href="https://github.com/sherlock-miller/webshow/issues/1">推荐网站</a>
     </nav>
   </header>
   <main class="wrap">
     <div class="mast">
       <h1>网站库<span>。</span></h1>
       <p id="size" aria-live="polite">正在加载网站库…</p>
-      <button id="enterFlow" disabled>连续逛 ↑</button>
+      <button id="records" type="button" data-icon="history" aria-haspopup="dialog" aria-label="回看记录" disabled>回看记录</button>
+      <button id="enterFlow" class="stream-link" data-icon="play" disabled>连续逛</button>
     </div>
     <noscript>请启用 JavaScript，或前往 <a href="https://github.com/sherlock-miller/webshow/blob/main/docs/field-notes.md">文字版选刊</a>。</noscript>
+    <section id="browse" aria-label="搜索与筛选">
+      <div class="tools">
+        <label class="search"><svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+          <input id="q" type="search" autocomplete="off" maxlength="120" placeholder="搜站名、域名或主题" aria-label="搜站名、域名或主题" aria-keyshortcuts="/">
+          <kbd>/</kbd>
+        </label>
+        <select id="lang" aria-label="按语言筛选"><option value="">全部语言</option></select>
+        <select id="source" aria-label="按来源筛选"><option value="">全部来源</option></select>
+        <button type="button" data-icon="hint" id="guided" aria-pressed="false">有玩法提示</button>
+        <button type="button" data-icon="bookmark" id="favorites" aria-pressed="false">我的收藏</button>
+      </div>
+      <div class="topic-rail">
+        <div id="topics" role="group" aria-label="按主题筛选"></div>
+        <button id="expandTopics" aria-label="展开全部主题" aria-expanded="false" aria-controls="topics">
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+    </section>
     <div id="flowBar" class="flow-only">
-      <button id="exitFlow">← 网站库</button>
+      <button id="exitFlow" data-icon="previous">网站库</button>
       <span id="scope"></span>
-      <button id="tune" aria-haspopup="dialog">偏好设置</button>
+      <div class="flow-tools">
+        <button id="flowRecords" data-icon="history" aria-haspopup="dialog" aria-label="回看记录">回看</button>
+        <button id="tune" data-icon="settings" aria-haspopup="dialog" aria-label="偏好设置">偏好</button>
+      </div>
     </div>
     <section id="spot" aria-labelledby="title" hidden>
       <div id="art" aria-hidden="true"></div>
       <div class="copy">
         <p class="flow-only" id="reason"></p>
-        <div class="eyebrow"><span id="meta"></span><button type="button" id="random">随机换一个 ↻</button></div>
+        <div class="eyebrow">
+          <span id="meta"></span>
+          <button type="button" id="backToResults" data-icon="list" hidden>返回列表</button>
+          <button type="button" id="random" data-icon="shuffle">随机换一个</button>
+        </div>
         <h2 id="title" tabindex="-1" dir="auto" aria-live="polite"></h2>
         <p id="blurb"></p>
         <p id="origin"></p>
         <div class="options">
-          <a id="open" target="_blank" rel="noopener noreferrer external">打开原站 ↗</a>
+          <a id="open" data-icon="open" target="_blank" rel="noopener noreferrer external">打开原站</a>
           <button type="button" id="bookmark">收藏</button>
-          <button type="button" id="share">分享</button>
+          <button type="button" id="share" data-icon="share">分享</button>
         </div>
         <div class="flow-only" id="signals">
           <button id="like" aria-pressed="false">♡ 喜欢</button>
-          <button id="less">不感兴趣</button>
+          <button id="less" data-icon="less">不感兴趣</button>
           <button id="undoLess" hidden>撤销</button>
         </div>
       </div>
     </section>
     <div id="flowNav" class="flow-only">
-      <button id="backSite">↓ 上一个</button>
+      <button id="backSite" data-icon="previous" aria-keyshortcuts="ArrowUp">上一个</button>
       <span id="hint"></span>
-      <button id="nextSite">下一个 ↑</button>
+      <button id="nextSite" data-icon="next" aria-keyshortcuts="ArrowDown">下一个</button>
     </div>
-    <section id="browse" aria-label="浏览网站">
-      <div class="tools">
-        <label class="search"><svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-          <input id="q" type="search" autocomplete="off" maxlength="120" placeholder="搜站名、域名或主题" aria-label="搜站名、域名或主题">
-        </label>
-        <select id="lang" aria-label="按语言筛选"><option value="">全部语言</option></select>
-        <select id="source" aria-label="按来源筛选"><option value="">全部来源</option></select>
-        <button type="button" id="favorites" aria-pressed="false">我的收藏</button>
-      </div>
-      <div id="topics" role="group" aria-label="按主题筛选"></div>
+    <section id="results" aria-label="网站列表">
       <div class="summary">
-        <span id="count" role="status"></span>
+        <span id="count" role="status" tabindex="-1"></span>
         <button id="clear" hidden>清除筛选</button>
+        <button id="editFilters" data-icon="settings" aria-controls="browse">调整筛选</button>
       </div>
       <p id="none" hidden></p>
       <div id="grid"></div>
@@ -100,6 +121,20 @@
     </div>
   </footer>
   <p id="toast" role="status"></p>
+  <dialog id="recents" aria-labelledby="recentsTitle">
+    <form method="dialog" class="dialog-head">
+      <h2 id="recentsTitle">回看记录</h2>
+      <button class="close">关闭</button>
+    </form>
+    <label class="search" id="recordFilter" hidden>
+      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+      <input id="recordSearch" type="search" autocomplete="off" maxlength="120" aria-label="搜索回看记录" placeholder="搜记录中的站名或域名">
+    </label>
+    <div id="recordViews" role="group" aria-label="记录类型"></div>
+    <p id="recordDescription" role="status"></p>
+    <div id="recordList"></div>
+    <button id="recordPrefs" type="button">管理偏好与记录</button>
+  </dialog>
   <dialog id="settings" aria-labelledby="prefTitle">
     <form method="dialog">
       <button class="close">关闭</button>
@@ -108,7 +143,12 @@
       <p id="stats"></p>
       <p>喜欢和不感兴趣只记在本浏览器。最近浏览与打开记录只留在当前标签页。清除后仍保留收藏。</p>
       <label><input type="checkbox" id="personalize"> 按兴趣推荐</label>
-      <button type="button" id="resetPrefs">清除偏好与浏览记录</button>
+      <button type="button" id="resetPrefs" aria-controls="resetConfirm">清除偏好与浏览记录</button>
+      <div id="resetConfirm" role="group" aria-labelledby="resetHelp" hidden>
+        <p id="resetHelp">清除本浏览器的喜欢、跳过名单和当前标签页的浏览记录？收藏会保留。</p>
+        <button type="button" id="cancelReset">取消清除</button>
+        <button type="button" id="confirmReset">确认清除</button>
+      </div>
     </form>
   </dialog>
   <dialog id="copy"><form method="dialog"><label for="link">复制这条收录的链接</label>

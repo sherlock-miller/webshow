@@ -20,7 +20,7 @@ export const samplingPage = `<!doctype html>
     #alias { stroke: #ffca78; stroke-dasharray: 6 5 }
     circle { fill: #ffcb77; stroke: #153830; stroke-width: 1.4 }
     .rates { gap: 6px }
-    button { font: 600 14px ui-monospace,monospace; padding: 11px 15px; color: #c8e9df; border: 1px solid #44746a; background: #153a35; border-radius: 7px; cursor: pointer }
+    button { font: 600 14px ui-monospace,monospace; min-width: 44px; min-height: 44px; padding: 11px 15px; color: #c8e9df; border: 1px solid #44746a; background: #153a35; border-radius: 7px; cursor: pointer }
     button[aria-pressed="true"] { background: #85f3c4; border-color: #85f3c4; color: #0b2d2b }
     button:focus-visible { outline: 2px solid white; outline-offset: 2px }
     p { font-size: 14px; margin: 0; color: #b5d6cd; line-height: 1.6 }
@@ -42,6 +42,10 @@ export const samplingPage = `<!doctype html>
     @media(max-width:390px) and (max-height:420px) {
       .dots { display: none }
       button { padding: 9px 6px }
+    }
+    @media(max-height:260px) {
+      main { padding: 10px 12px; gap: 7px }
+      svg { height: clamp(76px,40vh,104px) }
     }
   </style>
 </head>
@@ -98,11 +102,6 @@ export const samplingPage = `<!doctype html>
     }
     window.addEventListener('resize', draw)
     draw()
-    // Let the chart and the embedded frame paint before accepting input.
-    buttons.forEach(button => { button.disabled = true })
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      buttons.forEach(button => { button.disabled = false })
-    }))
   </script>
 </body>
 </html>`

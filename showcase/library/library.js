@@ -29,9 +29,10 @@ const normalize = s => s.normalize('NFKC').toLowerCase().trim()
 const fresh = site => site.expiry > Date.now()
 const byHost = new Map()
 let all = []
-let saved = new Set()
-let items = [], featured, topic = '', onlySaved = false, page = 1, seen = new Set()
-let timer, stream
+let bookmarks, saved
+let items = [], featured, topic = '', onlySaved = false, guided = false, page = 1
+const seen = new Set()
+let timer, stream, returnPoint
 function notify(text) {
   el('toast').textContent = text
   clearTimeout(timer)
@@ -54,32 +55,7 @@ function localArt(site, full) {
   const [color, icon] = themes[site.topic]
   const glyph = '<path fill="none" stroke="#181c20" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" d="'+icon+'"/>'
   if (!full) return '<svg aria-hidden="true" viewBox="-5 -5 34 34"><rect x="-5" y="-5" width="34" height="34" fill="'+color+'"/>'+glyph+'</svg>'
-  // The hostname only contributes a numeric seed, never markup.
-  let seed = 7
-  for (const c of site.host) seed = (seed * 31 + c.charCodeAt(0)) >>> 0
-  const petals = 6 + seed % 8, angle = seed % 45, step = 360 / petals
-  const repeat = (n,paint) => Array.from({length:n},(_,i)=>paint(i)).join('')
-  const ink = '#172122'
-  const spin = (a,body) => '<g transform="rotate('+a+')">'+body+'</g>'
-  const patterns = [
-    () => repeat(petals,k=>spin(angle+k*step,repeat(6,j=>
-      '<ellipse cx="'+(143-j*6)+'" cy="0" rx="'+(135-j*7)+'" ry="'+(45+seed%40-j*5)+'"/>'))),
-    () => spin(angle,repeat(36,i=>
-      '<path transform="translate(0 '+(i*16-280)+')" stroke-width="'+(2+i%5)+'" d="M-400 0q100 -110 200 0t200 0t200 0t200 0"/>')),
-    () => repeat(3*petals,i=>spin(angle+i*step/3,
-      '<path fill="'+ink+'" d="M0 0Q170 -60 320 130Q180 -22 0 0Z"/>')),
-    () => spin(angle,repeat(120,i=>
-      '<circle cx="'+(i%12*50-275)+'" cy="'+(Math.floor(i/12)*50-225)+'" r="'+(5+(i*13+seed)%20)+'" stroke-width="4"/>')),
-    () => repeat(29,i=>spin(i*4+angle,
-      '<rect x="'+(-55-i*7)+'" y="'+(-55-i*7)+'" width="'+(110+i*14)+'" height="'+(110+i*14)+'" rx="18" stroke-width="3"/>')),
-    () => repeat(13,i=>'<circle r="'+(80+i*17)+'" stroke-width="'+(2+i)+'" stroke-dasharray="'+(12+angle)+' '+(6+i)+'"/>')
-  ]
-  const pattern = patterns[seed % patterns.length]()
-  return '<svg viewBox="-240 -155 480 310" preserveAspectRatio="xMidYMid slice">'+
-    '<rect x="-400" y="-300" width="800" height="600" fill="'+color+'"/>'+
-    '<g stroke="#172122" fill="none" stroke-width="1.5">'+pattern+'</g>'+
-    '<circle r="66" fill="'+color+'" stroke="#172122" stroke-width="4"/>'+
-    '<g transform="scale(3.25) translate(-12 -12)">'+glyph+'</g></svg>'
+  return coverFor(site,color)
 }
 
 function readCatalogue() {
@@ -98,10 +74,8 @@ function readCatalogue() {
     if (fresh(site)) byHost.set(host,site)
   }
   all = [...byHost.values()]
-  try {
-    const list = JSON.parse(localStorage.getItem(storageKey))
-    if (Array.isArray(list)) saved = new Set(list.filter(h => byHost.has(h)))
-  } catch { /* Always support in-memory bookmarks. */ }
+  bookmarks = localBookmarks(storageKey,host=>byHost.has(host),refreshSaves)
+  saved = bookmarks.values
   for (const lang of ['中文','英文','其他']) el('lang').add(new Option(lang,lang))
   for (const [code,name] of Object.entries(sources)) el('source').add(new Option(name,code))
   for (const label of ['',...Object.keys(themes)]) {
@@ -114,46 +88,67 @@ function readCatalogue() {
 function updateAddress() {
   const params = new URLSearchParams()
   for (const [k,v] of Object.entries({q:el('q').value,lang:el('lang').value,source:el('source').value,
-      topic,fav:onlySaved?'1':'',page:page>1?page:'',site:featured?.host,flow:stream?.active?'1':''})) {
+      topic,guided:guided?'1':'',fav:onlySaved?'1':'',page:page>1?page:'',site:featured?.host,flow:stream?.active?'1':''})) {
     if (v) params.set(k,v)
   }
-  try { history.replaceState(null,'',location.pathname+location.search+(params.size?'#'+params:'')) } catch { /* file preview */ }
+  try { history.replaceState({returnPoint},'',location.pathname+location.search+(params.size?'#'+params:'')) } catch { /* file preview */ }
+}
+function revealTopic() {
+  const rail = el('topics')
+  const expanded = rail.classList.contains('expanded')
+  const toggle = el('expandTopics')
+  toggle.hidden = !expanded && rail.scrollWidth<=rail.parentElement.clientWidth
+  toggle.setAttribute('aria-expanded',expanded)
+  toggle.setAttribute('aria-label',expanded?'收起主题':'展开全部主题')
+  const selected=rail.querySelector('[aria-pressed=true]')
+  if (selected && !expanded) {
+    const left = selected.offsetLeft
+    if (left<rail.scrollLeft || left+selected.offsetWidth>rail.scrollLeft+rail.clientWidth)
+      rail.scrollLeft=left-(rail.clientWidth-selected.offsetWidth)/2
+  }
 }
 function restore() {
-  if (['#about','#browse'].includes(location.hash) && items.length) return
-  const params = new URLSearchParams(location.hash.slice(1))
+  const params = new URLSearchParams(selectionHash().slice(1))
   stream.leave(false)
   el('q').value = (params.get('q') || '').slice(0,120)
   for (const k of ['lang','source']) el(k).value = params.get(k) || ''
   topic = Object.hasOwn(themes,params.get('topic')) ? params.get('topic') : ''
   onlySaved = params.get('fav')==='1'
+  guided = params.get('guided')==='1'
   const host = params.get('site')
+  returnPoint = history.state?.returnPoint
   filter(byHost.get(host), Number(params.get('page')) || 1, false)
-  if (params.get('flow')==='1') stream.enter(host ? featured : null)
+  if (params.get('flow')==='1') stream.enter(host ? featured : null, {resume:true})
+  if (['#about','#browse'].includes(location.hash)) el(location.hash.slice(1)).scrollIntoView()
   if (host && host!==featured?.host) notify('这条收录已不可用，试试其他网站。')
 }
 function filter(preferred, target=1, update=true) {
+  if (update) returnPoint = null
   const words = normalize(el('q').value).split(/\s+/).filter(Boolean)
   const lang = el('lang').value, src = el('source').value
   const now = Date.now()
   all = all.filter(s => s.expiry > now)
-  el('size').textContent = format(all.length)+' 个网站 · 原站直达'
+  el('size').textContent = format(all.length)+' 个网站'
   items = all.filter(s => (!onlySaved || saved.has(s.host)) && (!topic || topic===s.topic) &&
-    (!lang || lang===s.lang) && (!src || src===s.source) && words.every(w => s.terms.includes(w)))
+    (!guided || s.note) && (!lang || lang===s.lang) && (!src || src===s.source) && words.every(w => s.terms.includes(w)))
   for (const b of el('topics').children) b.setAttribute('aria-pressed',b.value===topic)
+  revealTopic()
   el('favorites').setAttribute('aria-pressed',onlySaved)
-  el('clear').hidden = !(words.length || lang || src || topic || onlySaved)
+  el('guided').setAttribute('aria-pressed',guided)
+  el('clear').hidden = !(words.length || lang || src || topic || onlySaved || guided)
   el('none').hidden = items.length>0
   el('none').textContent = !all.length ? '网站库正在复查，暂时没有可用条目。' :
     onlySaved && !saved.size ? '还没有收藏。点卡片右上角的书签，留到下次再读。' : '没有匹配的网站。试试减少关键词或清除筛选。'
   seen.clear()
-  show(items.includes(preferred) ? preferred : items[0])
+  show(items.includes(preferred) ? preferred : items[(clampPage(target)-1)*size])
   showPage(target,update)
   el('enterFlow').disabled=!items.length
   if (stream.active) stream.enter(featured)
+  stream.refreshRecords()
 }
 function show(s, artwork) {
   featured=s
+  if (!stream.active) highlight()
   el('spot').hidden=!s
   el('random').disabled=items.length<2
   if (!s) {
@@ -161,7 +156,7 @@ function show(s, artwork) {
     for (const k of ['title','blurb','origin','meta','art']) el(k).replaceChildren()
     return
   }
-  seen.add(s.host)
+  seen.add(s)
   el('art').innerHTML=artwork || localArt(s,true)
   el('meta').textContent=s.topic+'  ·  '+s.lang
   el('title').textContent=s.title
@@ -171,8 +166,12 @@ function show(s, artwork) {
   el('origin').textContent=s.host+'  /  '+source+'  /  '+s.date.replaceAll('-','.')+' 自动检查'
   el('open').href=s.url
   el('open').onclick=e=>guard(e,s)
-  el('bookmark').textContent=saved.has(s.host)?'已收藏':'收藏'
-  el('bookmark').setAttribute('aria-pressed',saved.has(s.host))
+  paintBookmark()
+}
+function paintBookmark() {
+  const on=saved.has(featured.host)
+  setAction(el('bookmark'),'bookmark',on?'已收藏':'收藏')
+  el('bookmark').setAttribute('aria-pressed',on)
 }
 function guard(e,s) {
   if (!fresh(s)) { e.preventDefault(); filter(); notify('收录已到期，等待复查。') }
@@ -180,24 +179,23 @@ function guard(e,s) {
 }
 function save(s) {
   if (!fresh(s)) { filter(); return }
-  const host=s.host
-  if (saved.has(host)) saved.delete(host)
-  else saved.add(host)
+  const persisted=bookmarks.toggle(s.host)
+  refreshSaves()
+  notify(!persisted?'浏览器未允许保存，本次更改仅在当前页面有效。':
+    saved.has(s.host)?'已收藏到本浏览器的网站库':'已取消收藏')
+}
+function refreshSaves() {
   if (onlySaved) filter(featured,page)
   else {
-    if (s===featured) show(s)
-    const b=[...el('grid').querySelectorAll('.star')].find(b=>b.dataset.host===host)
-    if (b) mark(b,s)
+    if (featured) paintBookmark()
+    for (const b of el('grid').querySelectorAll('.star')) mark(b,byHost.get(b.dataset.host))
+    if (stream.active) stream.prepare()
   }
-  try {
-    localStorage.setItem(storageKey, JSON.stringify([...saved]))
-    notify(saved.has(host)?'已收藏到本浏览器的网站库':'已取消收藏')
-  } catch { notify('浏览器未允许保存，本次更改仅在当前页面有效。') }
-  if (stream.active) stream.prepare()
 }
 function mark(b,s) {
   b.setAttribute('aria-pressed',saved.has(s.host))
-  b.setAttribute('aria-label',(saved.has(s.host)?'取消收藏 ':'收藏 ')+s.title)
+  b.title=saved.has(s.host)?'取消收藏':'收藏'
+  b.setAttribute('aria-label',b.title+' '+s.title)
 }
 function card(s) {
   const box=node('article','entry')
@@ -206,35 +204,65 @@ function card(s) {
   label.innerHTML=localArt(s,false)
   label.append(s.topic+' · '+s.lang)
   const star=button('star','',()=>save(s))
-  star.innerHTML='<svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-5-7 5V4a1 1 0 0 1 1-1z"/></svg>'
+  star.append(actionIcon('bookmark'))
   star.dataset.host=s.host
   mark(star,s)
   head.append(label,star)
-  const link=node('a','',s.title+' ↗')
+  const link=node('a')
+  const name=node('span','',s.title)
+  name.dir='auto'
+  link.append(name,actionIcon('open'))
   link.href=s.url
   link.target='_blank'
   link.rel='noopener noreferrer external'
-  link.dir='auto'
   link.onclick=e=>guard(e,s)
   const info=node('p','',s.note || s.tags.join(' · ') || sources[s.source])
   const foot=node('div','foot')
   const details=button('detail','详情与分享',()=>{
     if (!fresh(s)) { filter(); return }
+    // Keep the list anchor with this history entry, never in the URL being shared.
+    returnPoint={host:s.host,top:details.getBoundingClientRect().top}
+    try {
+      history.replaceState({listPoint:returnPoint},'')
+      history.pushState({returnPoint},'')
+    } catch { /* Local files may only allow in-page navigation. */ }
+    el('backToResults').hidden=false
     show(s)
     updateAddress()
     focusSpot()
   })
+  details.dataset.host=s.host
   details.setAttribute('aria-label',s.title+' 详情与分享')
   foot.append(node('span','',s.host),details)
   box.append(head,link,info,foot)
   return box
 }
+function detailAt(point) {
+  if (point) return [...el('grid').querySelectorAll('.detail')].find(b=>b.dataset.host===point.host)
+}
+function highlight() {
+  el('grid').querySelector('[aria-current]')?.removeAttribute('aria-current')
+  detailAt(featured)?.setAttribute('aria-current','true')
+}
+function returnToList(point) {
+  const target=detailAt(point)
+  if (!target) return
+  target.focus({preventScroll:true})
+  const top=Math.max(el('count').parentElement.offsetHeight+8,Math.min(point.top,innerHeight-target.offsetHeight-8))
+  window.scrollBy(0,target.getBoundingClientRect().top-top)
+}
+function clampPage(n) {
+  return Math.max(1,Math.min(Math.ceil(items.length/size),Math.trunc(n)||1))
+}
 function showPage(n,update=true) {
   const total=Math.ceil(items.length/size)
-  page=Math.max(1,Math.min(total,Math.trunc(n)||1))
+  page=clampPage(n)
   const first=(page-1)*size
   el('grid').replaceChildren(...items.slice(first,first+size).map(card))
-  el('count').textContent=format(items.length)+' 个结果'+(total>1?'  ·  当前 '+format(first+1)+'–'+format(Math.min(first+size,items.length)):'')
+  highlight()
+  el('backToResults').hidden=!detailAt(returnPoint)
+  el('count').textContent=format(items.length)+' 个结果'
+  if (total>1) el('count').append(node('span','range','当前 '+format(first+1)+'–'+format(Math.min(first+size,items.length))))
   el('pages').hidden=total<2
   el('page').value=page
   el('total').textContent=el('page').max=total
@@ -243,8 +271,17 @@ function showPage(n,update=true) {
   if (update) updateAddress()
 }
 function jump(n) {
-  if (items.some(s=>!fresh(s))) filter(featured,n)
-  else showPage(n)
+  returnPoint=null
+  if (items.some(s=>!fresh(s))) filter(undefined,n)
+  else {
+    show(items[(clampPage(n)-1)*size])
+    showPage(n)
+  }
+  el('count').focus({preventScroll:true})
+  el('results').scrollIntoView()
+}
+function focusFilters() {
+  el('q').focus({preventScroll:true})
   el('browse').scrollIntoView()
 }
 function focusSpot() {
@@ -254,11 +291,26 @@ function focusSpot() {
 function init() {
   if (!readCatalogue()) return
   stream=createStream()
+  el('expandTopics').onclick=()=>{
+    el('topics').classList.toggle('expanded')
+    revealTopic()
+  }
+  window.addEventListener('resize',revealTopic)
+  document.addEventListener('keydown',e=>{
+    if (e.key!=='/' || e.altKey || e.ctrlKey || e.metaKey || e.isComposing || stream.active ||
+      document.querySelector('dialog[open]') || e.target.closest('input,select,textarea,[contenteditable]')) return
+    e.preventDefault()
+    focusFilters()
+  })
+  el('backToResults').onclick=()=>returnToList(returnPoint)
+  window.addEventListener('popstate',e=>{
+    returnPoint=e.state?.returnPoint
+    el('backToResults').hidden=!detailAt(returnPoint)
+    if (e.state?.listPoint) requestAnimationFrame(()=>returnToList(e.state.listPoint))
+  })
   el('random').onclick=()=>{
     if (items.some(s=>!fresh(s))) { filter(); return }
-    if (seen.size===items.length) seen=new Set([featured.host])
-    const pool=items.filter(s=>!seen.has(s.host))
-    if (pool.length) show(pool[Math.floor(Math.random()*pool.length)])
+    show(randomUnseen(items,seen,featured))
     updateAddress()
   }
   el('prevPage').onclick=()=>jump(page-1)
@@ -267,15 +319,17 @@ function init() {
   el('page').onkeydown=e=>{ if(e.key==='Enter') el('page').blur() }
   el('bookmark').onclick=()=>save(featured)
   el('favorites').onclick=()=>{ onlySaved=!onlySaved; filter() }
+  el('guided').onclick=()=>{ guided=!guided; filter() }
   el('q').oninput=e=>{ if (!e.isComposing) filter() }
   el('q').oncompositionend=()=>filter()
   el('q').onkeydown=e=>{ if(e.key==='Enter' && featured && !e.isComposing) focusSpot() }
   el('lang').onchange=el('source').onchange=()=>filter()
+  el('editFilters').onclick=focusFilters
   el('clear').onclick=()=>{
     topic=el('q').value=el('lang').value=el('source').value=''
-    onlySaved=false
+    onlySaved=guided=false
     filter()
-    el('q').focus({preventScroll:true})
+    focusFilters()
   }
   el('share').onclick=async()=>{
     if (!fresh(featured)) { filter(); return }

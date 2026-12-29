@@ -12,7 +12,11 @@
 
 直接打开 [showcase/index.html](showcase/index.html) 即可预览静态选刊。条目在 [picks.js](showcase/picks.js)，题图在 [prints.js](showcase/prints.js)，交互在 [app.js](showcase/app.js)。请保留稳定的作品 ID，新增或复审一条时同步更新[核验表](docs/field-notes.md)，记录实际完成的操作。仅接受公开 HTTPS 原站和自制、获准使用的材料。避免加入追踪、嵌入或自动请求原站的代码。
 
-用 Node.js 24、`npm ci` 和下文的浏览器配置运行 `node --test test/showcase.test.mjs`。确认分享地址、空收藏、筛选、失效时间和小屏布局。维护人发布前核对变更，选择已审查的主分支提交，使用 `git subtree split --prefix=showcase <提交号>`，检查输出树只含测试列出的公开文件，再将生成的提交快进到 `gh-pages`。GitHub Pages 使用该分支根目录。遇到非快进先核对差异，勿强推。发布后检查线上卡片和反馈入口。不要将项目根目录、私网服务或运行库交给 Pages。
+网站库的[搜索和分页](showcase/library/library.js)、[连续逛和回看](showcase/library/stream.js)、[本地题图](showcase/library/covers.js)分别维护。选刊和网站库共用 [controls.js](showcase/controls.js) 中的图标、收藏和随机切换逻辑。账号版同时提供这两页，新静态资源需列入 [directoryFiles](live/directory.mjs)。
+
+用 Node.js 24、`npm ci` 和下文的浏览器配置运行 `node --test --test-concurrency=2 test/showcase.test.mjs test/library.test.mjs test/public-circle.test.mjs`。确认分享地址、跨标签页收藏、筛选后返回原卡片、多轮随机、失效时间和小屏布局。
+
+维护人发布前核对变更，选择已审查的主分支提交，使用 `git subtree split --prefix=showcase <提交号>`，检查输出树只含测试列出的公开文件，再将生成的提交快进到 `gh-pages`。GitHub Pages 使用该分支根目录。遇到非快进先核对差异，勿强推。发布后检查线上卡片和反馈入口。不要将项目根目录、私网服务或运行库交给 Pages。
 
 [开发进展](docs/progress.md)列出当前版本、已验证范围和可以接手的任务。功能合入或完成设备验收后，请同步更新进展页及相关议题，写明复现方式、实测条件和仍待核对的部分。
 

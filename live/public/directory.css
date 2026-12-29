@@ -1,12 +1,2 @@
-.options { container-type:inline-size; gap:8px }
+/* The public directory owns the responsive layout and touch target sizes. */
 .options #comments { color:var(--green); border-color:#567845 }
-@container (max-width: 370px) {
-  .options > button, .options #visit, .options #open {
-    white-space:nowrap;
-    padding-inline:clamp(5px, 2.4cqw, 9px);
-    font-size:14px;
-  }
-}
-@container (max-width: 270px) {
-  .options > button, .options #visit, .options #open { padding-inline:5px; font-size:13px }
-}

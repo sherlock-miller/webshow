@@ -209,10 +209,10 @@ function filters() {
   $('filters').replaceChildren(...buttons)
 }
 
-function renderTiles(list) {
+function renderTiles(list, remaining) {
   const others = list.filter((s) => s.id !== selection)
   $('browse').hidden = !others.length
-  $('count').textContent = '另有 ' + others.length + ' 件作品'
+  $('count').textContent = '本轮已看 ' + (list.length - remaining) + ' / ' + list.length
   $('tiles').replaceChildren(
     ...others.slice(0, limit).map((site) => {
       const tile = button(
@@ -225,12 +225,14 @@ function renderTiles(list) {
         },
         'tile'
       )
+      const type = el('small', '', site.type)
+      if (seen.has(site.id)) type.append(el('span', 'viewed', '已看'))
       tile.append(
         artwork(site),
         el(
           'div',
           'tile-body',
-          el('small', '', site.type),
+          type,
           el('strong', '', site.name),
           el('span', '', site.author)
         ),
@@ -266,6 +268,8 @@ function paint() {
   $('shuffle').disabled = list.length < 2
   if (!list.length) {
     $('browse').hidden = true
+    $('count').textContent = ''
+    $('shuffle').removeAttribute('title')
     $('frame').replaceChildren()
     delete $('frame').dataset.key
     for (const id of ['expand', 'open']) $(id).removeAttribute('href')
@@ -317,7 +321,7 @@ function paint() {
   $('position').textContent = index + 1 + ' / ' + list.length
   $('prev').disabled = $('next').disabled = list.length < 2
   frame(site)
-  renderTiles(list)
+  renderTiles(list, remaining)
   remember()
 }
 
@@ -339,7 +343,6 @@ function shuffle() {
         () => {
           close()
           for (const site of list) seen.delete(site.id)
-          seen.add(selection)
           choose(list.filter((site) => site.id !== selection))
         },
         'primary'
@@ -485,9 +488,24 @@ export function setupDiscovery(refreshData) {
       event.altKey ||
       event.ctrlKey ||
       event.metaKey ||
-      event.target.closest('input,textarea,button,a,select')
+      event.isComposing
     )
       return
+    const search = $('search')
+    if (event.key === 'Escape' && event.target === search && search.value) {
+      event.preventDefault()
+      search.value = ''
+      search.oninput()
+      return
+    }
+    if (event.target.closest('input,textarea,select,[contenteditable]')) return
+    if (event.key === '/') {
+      event.preventDefault()
+      search.focus({ preventScroll: true })
+      search.scrollIntoView({ block: 'center' })
+      return
+    }
+    if (event.target.closest('button,a')) return
     if (['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown'].includes(event.key)) {
       event.preventDefault()
       advance(['ArrowLeft', 'ArrowUp'].includes(event.key) ? -1 : 1)

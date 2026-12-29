@@ -64,8 +64,9 @@ async function authorJourney(page) {
   await page.getByRole('searchbox').fill('signal.example')
   await page.getByRole('heading', { name: '采样观察室', exact: true }).waitFor()
   assert.equal(await page.locator('#position').textContent(), '1 / 1')
-  const sample = page.frameLocator('#frame-wrap iframe')
+  const sample = page.frameLocator('#frame-wrap:not([aria-busy]) iframe')
   await sample.getByRole('button', { name: '4 Hz' }).click()
+  await sample.getByRole('button', { name: '4 Hz', pressed: true }).waitFor()
   assert.equal(await sample.getByRole('status').textContent(), '1 Hz')
   await button('主题合集').click()
   await dialog.getByRole('button', { name: /动手学科学/ }).getByText('3 个作品').waitFor()
@@ -86,13 +87,14 @@ async function authorJourney(page) {
 }
 
 test('投稿与复查体验', { timeout: 90000 }, async (t) => {
-  const { origin } = await startWebshow(t)
+  // node:test runs after hooks in registration order. Close the browser's
+  // open connections before the test server waits for them to drain.
   const browser = await chromium.launch({ channel: process.env.WEBSHOW_BROWSER_CHANNEL || undefined })
   t.after(() => browser.close())
+  const { origin } = await startWebshow(t)
   const errors = []
   async function open(offline = false, width = 1200) {
-    const page = await browser.newPage({ offline, viewport: { width, height: 844 } })
-    t.after(() => page.close())
+    const page = await browser.newPage({ offline, viewport: { width, height: 844 }, hasTouch: width <= 680 })
     page.setDefaultTimeout(4000)
     page.context().on('weberror', (event) => errors.push(event.error().message))
     page.context().on('request', (request) => {
@@ -198,8 +200,37 @@ test('投稿与复查体验', { timeout: 90000 }, async (t) => {
       await page.getByText('没有符合条件的作品。').waitFor()
     })
   })
-  await t.test('手机端从示例投稿到退回修订、认领、复核上架', async () => {
+  await t.test('手机端从示例投稿到退回修订、认领、复核上架', async (author) => {
     await authorJourney(await open(false, 375))
+    await author.test('设备提示发生变化时，手指按住的采样按钮仍在原位且能完成点击', async () => {
+      const page = await open(false, 375)
+      const query = page.getByRole('searchbox')
+      const preview = page.frameLocator('#frame-wrap:not([aria-busy]) iframe')
+      const rate = preview.getByRole('button', { name: '4 Hz', exact: true })
+      await query.fill('signal.example')
+      const first = preview.getByRole('button', { name: '16 Hz', exact: true })
+      await first.waitFor()
+      const target = await first.boundingBox()
+      assert.ok(target.y >= 0 && target.y + target.height <= page.viewportSize().height)
+      assert.ok(await first.isEnabled(), '预览刚显示时，采样按钮即可使用')
+      await page.touchscreen.tap(target.x + target.width / 2, target.y + target.height / 2)
+      await preview.getByRole('button', { name: '16 Hz', pressed: true }).waitFor()
+      await query.fill('')
+      await page.locator('#device-note').waitFor()
+      const rect = await rate.boundingBox()
+      assert.ok(rect.width >= 44 && rect.height >= 44, '窄屏预览中的频率按钮可用手指点按')
+      await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2)
+      await page.mouse.down()
+      try {
+        await query.fill('signal.example')
+        await page.locator('#device-note').waitFor({ state: 'hidden' })
+      } finally {
+        await page.mouse.up()
+      }
+      assert.equal((await rate.boundingBox()).y, rect.y)
+      await preview.getByRole('button', { name: '4 Hz', pressed: true }).waitFor()
+      assert.equal(await preview.getByRole('status').textContent(), '1 Hz')
+    })
   })
   await t.test('单文件断网也能走完投稿体验，刷新后清空演示投稿', async () => {
     const page = await open(true, 390)

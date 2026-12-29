@@ -42,8 +42,7 @@ const guideStyle = `
   #guide strong { display: block; color: var(--text); }
   #guide p:last-of-type { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 14px; }
   #guide button { width: 100%; justify-content: center; margin-top: 5px; }
-  @media (max-width: 380px) { .header-inner { gap: 10px; } #guide-open { gap: 4px; } }
-  @media (max-width: 350px) { #guide-open span { display: none; } #guide-open { padding-inline: 4px; } }
+  @media (max-width: 380px) { #guide-open span { display: none; } #guide-open { padding-inline: 4px; } }
 `
 
 export async function buildHTML() {

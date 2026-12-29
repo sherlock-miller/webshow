@@ -55,7 +55,7 @@ export async function verifyAspectLifecycle({ page, appOrigin, authorPort, feed 
   await page.locator('#search').fill(name)
   await heading.waitFor()
   await page.locator('#save').click()
-  const preview = page.frameLocator('iframe')
+  const preview = page.frameLocator('#frame-wrap:not([aria-busy]) iframe')
   await preview.getByLabel('宽度（像素）').fill('800')
   await preview.getByText('800 × 450 px', { exact: true }).waitFor()
   await page.locator('#audit-tab').click()

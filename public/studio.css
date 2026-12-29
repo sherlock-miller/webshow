@@ -45,9 +45,6 @@
 .submission + .submission { margin-top: 12px; }
 .status.pending { color: #ffe0a0; background: #423920; }
 .status.changes { color: #ffbcba; background: #432a33; }
-.address { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.browser-bar { grid-template-columns: 58px minmax(0,1fr) 38px; }
-.details, .tile-copy { overflow-wrap: anywhere; }
 .tile-art.external { background: repeating-radial-gradient(ellipse at 80% 92%, #2e5145 0 6px, #8ccea0 6px 7px); }
 .tile-art.sampling { background: radial-gradient(ellipse,#ffca78 1px,transparent 1.8px) center / 12px 14px, linear-gradient(30deg,#0c3534,#226c55); }
 .external-card {
@@ -96,9 +93,6 @@
   .entry-art svg { height: 135px; }
 }
 @media (max-width: 680px) {
-  .header-inner { gap: 14px; }
-  nav { gap: 9px; }
-  .local { font-size: 11px; }
   .submit-form { padding: 16px; }
   .form-head { gap: 9px; margin-bottom: 18px; }
   .form-head h2 { font-size: 17px; }
@@ -110,9 +104,5 @@
   #new-entry { align-self: start; }
 }
 @media (max-width: 390px) {
-  .header-inner { gap: 9px; }
-  nav { gap: 6px; }
-  .brand { font-size: 19px; }
-  .brand-mark { width: 16px; height: 14px; }
   .submit-form .primary { min-width: auto; }
 }

@@ -37,9 +37,61 @@ export async function verifyTopics(page, totalWorks) {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), page.viewportSize().width)
 }
 
+export async function verifyShuffle(page) {
+  // A deterministic first choice would bounce between the first two entries
+  // if only the current work were excluded.
+  await page.evaluate(() => { Math.random = () => 0 })
+  const name = () => page.locator('#work-name').innerText()
+  const shuffle = page.getByRole('button', { name: '随机看看' })
+  const filter = (label) => page.locator('#filters').getByRole('button', { name: label, exact: true }).click()
+  await filter('实用工具')
+  await filter('全部')
+  const total = 1 + await page.locator('#tiles button').count()
+  assert.ok(total > 2)
+  for (let round = 0; round < 2; round++) {
+    const order = [await name()]
+    for (let i = 1; i < total; i++) {
+      assert.equal(await page.locator('#tiles').getByText('已看', { exact: true }).count(), i - 1)
+      if (i === 1 && !round) await page.getByRole('button', { name: '下一个作品' }).click()
+      else await shuffle.click()
+      order.push(await name())
+    }
+    assert.equal(new Set(order).size, total, order.join(' → '))
+    assert.match(await page.locator('#round-status').innerText(), /本轮已看完/)
+    await shuffle.click()
+    assert.notEqual(await name(), order.at(-1))
+  }
+  // The desktop service includes a third, external utility. The design
+  // collection always contains the same two built-in tools in both editions.
+  await page.getByRole('button', { name: '主题合集', exact: true }).click()
+  await page.getByRole('button', { name: /设计工具箱/ }).click()
+  const first = await name()
+  await shuffle.click()
+  assert.notEqual(await name(), first)
+  await shuffle.click()
+  assert.equal(await name(), first)
+  await page.getByRole('searchbox').fill('4:3')
+  assert.ok(await shuffle.isDisabled())
+}
+
 export async function verifySearch(page) {
   const search = page.getByRole('searchbox', { name: '搜索网站' })
   const title = (name) => page.getByRole('heading', { name, exact: true }).waitFor()
+  await page.locator('#topics-open').click()
+  await page.keyboard.press('/')
+  assert.ok(await page.getByRole('dialog').evaluate(dialog => dialog.contains(document.activeElement)))
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('/')
+  assert.ok(await search.evaluate(input => input === document.activeElement))
+  for (const selector of ['#topics-open', '#shuffle', '#filters button', '#preview-link', '#save']) {
+    const box = await page.locator(selector).first().boundingBox()
+    assert.ok(box.height >= 44 && box.width >= 44, selector)
+  }
+  await search.fill('站点')
+  await search.press('/')
+  assert.equal(await search.inputValue(), '站点/')
+  await search.press('Escape')
+  assert.equal(await search.inputValue(), '')
   await search.fill('  ｐＡＬＥＴＴＥ　色值   ｒｇｂ  ')
   await title('色值工坊')
   assert.equal(await page.locator('#position').textContent(), '1 / 1')
@@ -91,7 +143,7 @@ export async function verifyDiscovery({ page, authorPort }) {
   assert.equal(await page.locator('#work-name').textContent(), '轨道实验室')
   await swipe(page, '.progress', 5, -95)
   await title('信号与系统笔记')
-  const notes = page.frameLocator('iframe')
+  const notes = page.frameLocator('#frame-wrap:not([aria-busy]) iframe')
   await notes.getByRole('button', { name: '采样' }).tap()
   await notes.getByText('采样定理', { exact: true }).waitFor()
   await swipe(page, 'iframe', 0, -75)

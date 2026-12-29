@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
 import { catalog } from '../catalog.mjs'
 import { buildHTML } from '../scripts/export-html.mjs'
-import { verifySearch, verifyTopics } from './discovery.mjs'
+import { verifySearch, verifyShuffle, verifyTopics } from './discovery.mjs'
 import { verifyTransient } from './inspection.mjs'
 
 test('单文件离线打开、体验五个作品、巡检暂停与恢复', { timeout: 45000 }, async (t) => {
@@ -32,7 +32,7 @@ test('单文件离线打开、体验五个作品、巡检暂停与恢复', { tim
   const page = await context.newPage()
   await page.goto(pathToFileURL(file).href)
   assert.equal(await page.getByRole('link', { name: '下载离线版' }).count(), 0)
-  const preview = page.frameLocator('#frame-wrap iframe')
+  const preview = page.frameLocator('#frame-wrap:not([aria-busy]) iframe')
   const click = (id) => page.locator('#' + id).click()
   const filter = (name) => page.locator('#filters').getByRole('button', { name, exact: true }).click()
   const checkSize = async (target) => {
@@ -97,6 +97,7 @@ test('单文件离线打开、体验五个作品、巡检暂停与恢复', { tim
   await page.keyboard.press('Escape')
   await verifySearch(page)
   await verifyTopics(page, catalog.length)
+  await t.test('离线版手动浏览和随机切换共用本轮记录', () => verifyShuffle(page))
   assert.deepEqual(requests, [], '离线演示不应请求本机服务或网络资源')
   assert.deepEqual(errors, [])
 })

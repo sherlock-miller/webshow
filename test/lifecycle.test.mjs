@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
 import { catalog, reviewedSubmissions } from '../catalog.mjs'
-import { verifyDiscovery, verifySearch, verifyTopics } from './discovery.mjs'
+import { verifyDiscovery, verifySearch, verifyShuffle, verifyTopics } from './discovery.mjs'
 import { verifyAspectLifecycle, verifyFailedRetry, verifyTransient } from './inspection.mjs'
 import { startWebshow } from './server.mjs'
 
@@ -81,6 +81,7 @@ test('发现作品、直达原站、巡检暂停与复审恢复', { timeout: 700
       await verifyDiscovery({ page: reader, authorPort })
       await verifySearch(reader)
       await verifyTopics(reader, catalog.length + reviewedSubmissions.length)
+      await verifyShuffle(reader)
     })
     await t.test('断连后重新访问仍有功能故障时暂停分发，保留两次检查的原因', () =>
       verifyFailedRetry({ appOrigin, feed }))

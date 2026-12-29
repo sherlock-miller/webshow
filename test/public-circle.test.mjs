@@ -24,14 +24,15 @@ const widget = `<script>
 
 async function setup(t) {
   const b = await chromium.launch({channel:process.env.WEBSHOW_BROWSER_CHANNEL || undefined})
-  const p = await b.newPage({viewport:{width:360,height:800}})
+  const context = await b.newContext({viewport:{width:360,height:800}})
+  const p = await context.newPage()
   p.setDefaultTimeout(12000)
   const errors = [], reads = []
   t.after(async()=>{await b.close();assert.deepEqual(errors,[])})
   p.on('pageerror', e=>errors.push(e.message))
   let mutual = false
   const a = {id:123,login:'Li'}, z = {id:345,login:'Xu'}
-  await p.route('**/*', async r=>{
+  await context.route('**/*', async r=>{
     const request = r.request()
     const u = new URL(request.url())
     if (request.method() !== 'GET') {
@@ -64,6 +65,65 @@ async function setup(t) {
   })
   return {p,reads,back:()=>{mutual=true}}
 }
+
+test('公开浏览 · 同时打开两页时收藏不会相互覆盖，取消收藏会更新另一页的列表',async t=>{
+  const {p}=await setup(t)
+  const other=await p.context().newPage()
+  for (const [path,second,button,list,rows] of [
+    ['','#work-wave','#save','#filters [data-group="收藏"]','#cards button'],
+    ['library/','#site=nipponcolors.com','#bookmark','#favorites','#grid article']
+  ]) {
+    await p.goto(base+path)
+    await other.goto(base+path+second)
+    await p.click(button)
+    await other.click(button)
+    await p.click(list)
+    await p.locator(rows).nth(1).waitFor({timeout:2500})
+    assert.equal(await p.locator(rows).count(),2)
+    await other.click(button)
+    await p.locator(rows).nth(1).waitFor({state:'detached',timeout:2500})
+    assert.equal(await p.locator(rows).count(),1)
+    await other.goto(base+path)
+    assert.equal(await other.getAttribute(button,'aria-pressed'),'true')
+    await other.click(button)
+    await p.locator(rows).first().waitFor({state:'detached',timeout:2500})
+    assert.equal(await p.getAttribute('#visit,#open','href'),null)
+  }
+})
+
+test('连续逛 · 两个标签页同步喜欢和跳过，回看各自的记录并尊重收藏范围',async t=>{
+  const {p}=await setup(t)
+  const other=await p.context().newPage()
+  const library=base+'library/'
+  await p.goto(library+'#site=optical.toys')
+  await other.goto(library+'#site=nipponcolors.com')
+  await p.click('#bookmark')
+  await other.click('#bookmark')
+  await p.click('#enterFlow')
+  await other.click('#enterFlow')
+  await p.click('#like')
+  await other.click('#like')
+  await p.click('#flowRecords')
+  const views=p.locator('#recordViews')
+  await views.getByRole('button',{name:'喜欢 2'}).waitFor({timeout:1800})
+  assert.equal(await p.locator('#recordList .record').count(),1)
+  await views.getByRole('button',{name:'喜欢 2'}).click()
+  assert.equal(await p.locator('#recordList .record').count(),2)
+  await other.click('#less')
+  await views.getByRole('button',{name:'已跳过 1'}).waitFor({timeout:1800})
+  assert.equal(await p.locator('#recordList .record').count(),1)
+  await p.keyboard.press('Escape')
+  await p.click('#exitFlow')
+  await p.click('#favorites')
+  await p.click('#records')
+  assert.equal(await p.locator('#recordList .record').count(),1)
+  await other.goto(library+'#site=optical.toys')
+  await other.click('#bookmark')
+  await p.locator('#grid article').nth(1).waitFor({state:'detached',timeout:1800})
+  assert.equal(await p.locator('#recordList .record').count(),0)
+  await p.keyboard.press('Escape')
+  assert.equal(await p.getAttribute('#open','href'),'https://nipponcolors.com/')
+})
 
 test('公网圈子 · 只接受对应 giscus 窗口的授权身份，互关显示、回关刷新与个人网站',async t=>{
   const {p,reads,back}=await setup(t)

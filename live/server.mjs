@@ -69,9 +69,13 @@ function staticFiles() {
   for (const file of directoryFiles) {
     const type = file.split('.').pop()
     let body = readFileSync(here('../showcase/' + file), 'utf8')
-    if (type === 'html') body = body.replace(/<a class="friends-link"[^>]*>朋友<\/a>/, '').replace(/<script defer src="(?:\.\.\/)?comments\.js"><\/script>/, '').replace('</head>',
-      '<link rel="stylesheet" href="/directory.css"><script defer src="/directory.js"></script></head>')
-      .replace('公开静态版。', '账号版选刊。')
+    if (type === 'html') {
+      body = body
+        .replace(/href="(?:\.\.\/)?community\.html"/, 'href="/#circle"')
+        .replace(/<script defer src="(?:\.\.\/)?comments\.js"><\/script>/, '')
+        .replace('</head>', '<link rel="stylesheet" href="/directory.css"><script defer src="/directory.js"></script></head>')
+        .replace('公开静态版。', '账号版选刊。')
+    }
     add('/showcase/' + file, type, body)
   }
   add('/choices.js', 'js', readFileSync(here('../public/choices.js')))

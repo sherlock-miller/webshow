@@ -3,6 +3,7 @@ import { submissionChoices } from './choices.js'
 
 const byId = (id) => document.getElementById(id)
 const offline = globalThis.webshowOffline
+let previewFrame
 
 // Some browsers disable storage for local files. The open tab still works in memory.
 function storage(name) {
@@ -55,6 +56,8 @@ let includeOtherDevices = false
 let sites = []
 let searchIndex = new Map()
 let selection = session.getItem('webshow-current') || ''
+const seen = new Set()
+let roundScope
 function readSaved() {
   try {
     const ids = JSON.parse(local.getItem('webshow-saved') || '[]')
@@ -132,8 +135,43 @@ function externalCard(site) {
   return card
 }
 
+function queuePreview(wrapper, site) {
+  const loading = element('div', 'preview-loading', '正在打开作品…')
+  wrapper.setAttribute('aria-busy', 'true')
+  wrapper.replaceChildren(loading)
+  // Commit the latest selection after layout. Rapid search and swipe changes
+  // should not start a new browsing context for each intermediate result.
+  previewFrame = requestAnimationFrame(() => {
+    const iframe = element('iframe')
+    iframe.title = `${site.name} · 原站预览`
+    iframe.setAttribute('sandbox', 'allow-scripts')
+    iframe.addEventListener('load', () => {
+      if (!loading.isConnected) return
+      // Give the new frame time to paint and receive input before uncovering
+      // it. Only the current preview may finish the transition.
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+      const reveal = loading.animate({ opacity: [1, 0] }, { duration: 150, easing: still ? 'step-end' : 'ease-out' })
+      reveal.onfinish = reveal.oncancel = () => {
+        if (!loading.isConnected) return
+        loading.remove()
+        wrapper.removeAttribute('aria-busy')
+      }
+    }, { once: true })
+    iframe.src = site.url
+    wrapper.prepend(iframe)
+  })
+}
+
 function renderFeed() {
   const { visible, restricted } = results()
+  const scope = JSON.stringify([filter, normalize(byId('search').value).trim(), includeOtherDevices, narrowScreen.matches])
+  if (roundScope !== scope) {
+    seen.clear()
+    roundScope = scope
+  }
+  // A background inspection can suspend or restore a work mid-round.
+  const eligible = new Set(visible.map(({ id }) => id))
+  for (const id of seen) if (!eligible.has(id)) seen.delete(id)
   byId('device-note').hidden = !restricted && !includeOtherDevices
   const other = narrowScreen.matches ? '桌面' : '手机'
   byId('device-message').textContent = includeOtherDevices ? '正在显示所有设备的作品。'
@@ -147,6 +185,7 @@ function renderFeed() {
   byId('feature').classList.toggle('can-swipe', visible.length > 1)
   const wrapper = byId('frame-wrap')
   if (!site) {
+    cancelAnimationFrame(previewFrame)
     wrapper.replaceChildren()
     wrapper.removeAttribute('aria-busy')
     byId('tiles').replaceChildren()
@@ -158,22 +197,19 @@ function renderFeed() {
     return
   }
   selection = site.id
+  seen.add(selection)
+  byId('round-status').textContent = seen.size === visible.length
+    ? '本轮已看完，再点随机开始新一轮'
+    : `本轮已看 ${seen.size} / ${visible.length}`
   session.setItem('webshow-current', site.id)
   const previewKey = `${site.id}:${site.previewVersion}`
   if (wrapper.dataset.site !== previewKey) {
+    cancelAnimationFrame(previewFrame)
     if (site.external) {
       wrapper.removeAttribute('aria-busy')
       wrapper.replaceChildren(externalCard(site))
     } else {
-      const iframe = element('iframe')
-      iframe.title = `${site.name} · 原站预览`
-      iframe.setAttribute('sandbox', 'allow-scripts')
-      wrapper.setAttribute('aria-busy', 'true')
-      iframe.addEventListener('load', () => {
-        if (iframe.isConnected) wrapper.removeAttribute('aria-busy')
-      }, { once: true })
-      iframe.src = site.url
-      wrapper.replaceChildren(iframe)
+      queuePreview(wrapper, site)
     }
     wrapper.dataset.site = previewKey
   }
@@ -197,8 +233,12 @@ function renderFeed() {
     const art = element('span', `tile-art ${item.theme}`)
     art.setAttribute('aria-hidden', 'true')
     const copy = element('span', 'tile-copy')
-    copy.append(element('small', '', item.type), element('strong', '', item.name))
-    tile.append(art, copy, element('span', 'tile-arrow', '↗'))
+    const category = element('small', '', item.type)
+    if (seen.has(item.id)) category.append(element('span', 'viewed', '已看'))
+    copy.append(category, element('strong', '', item.name))
+    const arrow = element('span', 'tile-arrow', '→')
+    arrow.setAttribute('aria-hidden', 'true')
+    tile.append(art, copy, arrow)
     tile.onclick = () => {
       select(item.id)
       byId('work-name').focus({ preventScroll: true })
@@ -440,8 +480,14 @@ for (const id of views) byId(id + '-tab').onclick = () => openTab(id)
 byId('prev').onclick = () => advance(-1)
 byId('next').onclick = () => advance(1)
 byId('shuffle').onclick = () => {
-  const others = results().visible.filter(({ id }) => id !== selection)
-  if (others.length) select(others[Math.floor(Math.random() * others.length)].id)
+  const { visible } = results()
+  if (visible.length < 2) return
+  let pool = visible.filter(({ id }) => !seen.has(id))
+  if (!pool.length) {
+    seen.clear()
+    pool = visible.filter(({ id }) => id !== selection)
+  }
+  select(pool[Math.floor(Math.random() * pool.length)].id)
 }
 byId('search').oninput = () => {
   session.setItem('webshow-search', byId('search').value)
@@ -463,7 +509,22 @@ byId('fix').onclick = () => perform(`/api/demo/${demoSelect.value}/fix`, '正在
 byId('transient').onclick = () => perform(`/api/demo/${demoSelect.value}/transient`, '正在模拟断连并重新检查…')
 
 document.addEventListener('keydown', (event) => {
-  if (view !== 'discover' || event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input, button, a')) return
+  if (view !== 'discover' || event.altKey || event.ctrlKey || event.metaKey || event.isComposing ||
+      document.querySelector('dialog[open]')) return
+  if (event.key === 'Escape' && event.target === byId('search') && event.target.value) {
+    event.preventDefault()
+    clearSearch()
+    renderFeed()
+    return
+  }
+  if (event.target.closest('input, select, textarea, [contenteditable]')) return
+  if (event.key === '/') {
+    event.preventDefault()
+    byId('search').focus({ preventScroll: true })
+    byId('search').scrollIntoView({ block: 'center' })
+    return
+  }
+  if (event.target.closest('button, a')) return
   if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return
   event.preventDefault()
   advance(event.key === 'ArrowDown' ? 1 : -1)

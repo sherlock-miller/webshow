@@ -5,7 +5,7 @@
   const comments = document.createElement('button')
   comments.id = 'comments'
   comments.type = 'button'
-  comments.textContent = '评论'
+  setAction(comments,'comment','评论')
   comments.onclick = () => {
     if (original.hasAttribute('href'))
       location.assign('/#comments/' + encodeURIComponent(original.href))
@@ -13,8 +13,5 @@
   options.append(comments)
   const home = document.querySelector('.brand')
   home.href = '/'
-  const community = document.createElement('a')
-  community.textContent = '朋友'
-  community.href = '/#circle'
-  document.querySelector('nav .github').replaceWith(community)
+  document.querySelector('nav .github').remove()
 })()

@@ -15,7 +15,7 @@ const opened = async (page, origin) => {
   await page.goto(origin)
   await visible(page.locator('#name'))
 }
-async function browser(t) {
+async function browserFixture(t) {
   const b = await chromium.launch({ channel: process.env.WEBSHOW_BROWSER_CHANNEL || undefined })
   const errors = [],
     requests = []
@@ -33,12 +33,13 @@ async function browser(t) {
     assert.deepEqual(errors, [])
     assert.deepEqual(requests, [])
   })
-  return page
+  // Register browser teardown before the server's shutdown hook. An idle
+  // connection can otherwise keep the test waiting for a socket timeout.
+  return { ...await fixture(t), create: page }
 }
 
 test('正式页面 · 桌面与触屏发现、真实互动预览、设备筛选和游客收藏', { timeout: 60000 }, async (t) => {
-  const { origin } = await fixture(t)
-  const create = await browser(t)
+  const { origin, create } = await browserFixture(t)
   const p = await create()
   await opened(p, origin)
   assert.match(await p.locator('#name').innerText(), /网络检测/)
@@ -57,6 +58,8 @@ test('正式页面 · 桌面与触屏发现、真实互动预览、设备筛选�
   assert.equal(saved.suggestedFilename(), 'webshow-saved.json')
   await nav(p, '发现')
   await visible(p.getByRole('heading', { name: '发现独立网站' }))
+  await p.keyboard.press('/')
+  assert.ok(await p.locator('#search').evaluate(input => input === document.activeElement))
   await p.locator('#search').fill('画幅 1200')
   await visible(p.getByRole('heading', { name: '画幅换算器' }))
   const frame = p.frameLocator('#frame iframe')
@@ -76,6 +79,18 @@ test('正式页面 · 桌面与触屏发现、真实互动预览、设备筛选�
   const m = await create(390)
   await opened(m, origin)
   await visible(m.getByRole('heading', { name: '轨道实验室' }))
+  const frameTop = (await m.locator('#frame').boundingBox()).y
+  await m.locator('#search').fill('轨道实验室')
+  assert.equal(await m.isVisible('#restriction'), false)
+  assert.equal((await m.locator('#frame').boundingBox()).y, frameTop)
+  await m.locator('#search').press('Escape')
+  assert.equal(await m.inputValue('#search'), '')
+  const open = await m.locator('#open').boundingBox()
+  assert.ok(open.y + open.height <= m.viewportSize().height, '手机首屏能完整看到打开作品的按钮')
+  for (const id of ['topics', 'shuffle', 'expand', 'more', 'prev', 'next']) {
+    const box = await m.locator('#' + id).boundingBox()
+    assert.ok(box.width >= 44 && box.height >= 44, id)
+  }
   const session = await m.context().newCDPSession(m)
   const rect = await m.locator('.bar').boundingBox()
   await session.send('Input.dispatchTouchEvent', {
@@ -108,8 +123,7 @@ test(
   '正式页面 · 随机探索同一轮不重复，保留进度，换分类时继续遵守筛选和下架状态',
   { timeout: 60000 },
   async (t) => {
-    const { origin, db } = await fixture(t)
-    const create = await browser(t)
+    const { origin, db, create } = await browserFixture(t)
     const p = await create()
     await opened(p, origin)
     const title = () => p.locator('#name').innerText()
@@ -130,6 +144,14 @@ test(
     const last = await title()
     await get(p, '再看一轮').click()
     assert.notEqual(await title(), last)
+    const again = new Set([await title()])
+    for (let n = 1; n < visited.size; n++) {
+      await shuffle.click()
+      assert.equal(await p.locator('dialog').isVisible(), false, '每轮都能看全当前范围的作品')
+      again.add(await title())
+    }
+    assert.deepEqual(again, visited)
+    assert.match(await p.innerText('#count'), /本轮已看 6 \/ 6/)
     await get(p, '实用工具').click()
     await visible(p.locator('#category').filter({ hasText: '实用工具' }))
     db.prepare("UPDATE works SET status='paused' WHERE kind!='lab'").run()
@@ -148,8 +170,7 @@ test(
 )
 
 test('正式页面 · 两个独立会话完成注册、投稿、审核、互动与撤回', { timeout: 90000 }, async (t) => {
-  const { origin, db } = await fixture(t)
-  const create = await browser(t)
+  const { origin, db, create } = await browserFixture(t)
   const manager = await create()
   const author = await create(390)
   const register = async (page, code, name) => {
@@ -231,8 +252,7 @@ test('正式页面 · 两个独立会话完成注册、投稿、审核、互动�
 })
 
 test('正式页面 · 网站库和选刊可进入各自的站点评论区', { timeout: 60000 }, async (t) => {
-  const { origin, account } = await fixture(t)
-  const create = await browser(t)
+  const { origin, account, create } = await browserFixture(t)
   const p = await create(360)
   const reader = await account('读者一')
   const [name, value] = reader.state.cookie.split('=')
@@ -250,7 +270,7 @@ test('正式页面 · 网站库和选刊可进入各自的站点评论区', { ti
   await p.goto(origin + '/showcase/index.html')
   await p.locator('.stream-link').click()
   await visible(p.locator('#flowBar'))
-  await get(p, '下一个 ↑').click()
+  await get(p, '下一个').click()
   const next = await p.locator('#open').getAttribute('href')
   await get(p, '评论').click()
   await visible(p.locator('.thread textarea'))
@@ -265,7 +285,7 @@ test('正式页面 · 网站库和选刊可进入各自的站点评论区', { ti
 })
 
 test('正式页面 · 从评论区交朋友，回关、查找同学、查看动态与取关', { timeout: 90000 }, async (t) => {
-  const { origin, account } = await fixture(t)
+  const { origin, account, create } = await browserFixture(t)
   const author = await account('许同学')
   const reader = await account('林同学')
   const staff = await account('值班编辑', 'admin')
@@ -273,7 +293,6 @@ test('正式页面 · 从评论区交朋友，回关、查找同学、查看动�
   await staff('works/' + id + '/review', { ...(await author('studio')).items[0], ...approve })
   const comment = await author('works/orbit/comment', { text: '调小速度看看轨道会怎么变。' })
   await staff('review/comment', { ...comment, approve: true })
-  const create = await browser(t)
   async function visit(user, width) {
     const p = await create(width)
     const [name, value] = user.state.cookie.split('=')

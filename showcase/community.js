@@ -12,7 +12,9 @@
   const profile = login => 'https://github.com/' + login
   const inFrame = window !== window.top
   const isCircle = !pick && !host
-  const canonical = new URL(location.pathname, location.origin)
+  const localPreview = location.protocol === 'file:'
+  const canonical = localPreview ? new URL('https://sherlock-miller.github.io/webshow/community.html')
+    : new URL(location.pathname, location.origin)
   if (pick) canonical.searchParams.set('pick',pick)
   else if (host) canonical.searchParams.set('site',host)
   else if (valid(params.get('user'))) canonical.searchParams.set('user',params.get('user'))
@@ -25,6 +27,12 @@
   const link = (text, href, className = '') => node('a', text, {
     href, className, rel:'noopener noreferrer', target:'_blank'
   })
+  if (localPreview) {
+    $('conversation').classList.add('people-box')
+    $('status').textContent = '本地预览不会连接 GitHub。想找朋友或参与讨论，可以在线打开此页。'
+    $('links').append(link('在线打开朋友页 ↗',canonical.href,'login'))
+    return
+  }
   const button = (label, onclick) => node('button', label, { type:'button', onclick })
   const loginUrl = origin + '/api/oauth/authorize?redirect_uri=' + encodeURIComponent(canonical.href)
   const login = () => node('a', '使用 GitHub 登录', { href:loginUrl, className:'login', target:'_top' })

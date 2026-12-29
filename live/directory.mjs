@@ -6,9 +6,9 @@ import { DAY, fail } from './db.mjs'
 const read = (file) => readFileSync(new URL('../showcase/' + file, import.meta.url), 'utf8')
 const directoryId = (url) => 'dir-' + digest(url)
 export const directoryFiles = [
-  'index.html', 'style.css', 'app.js', 'picks.js', 'prints.js', 'mark.svg',
+  'index.html', 'style.css', 'controls.js', 'app.js', 'picks.js', 'prints.js', 'mark.svg',
   'library/index.html', 'library/library.css', 'library/library.js', 'library/sites.js', 'library/credits.txt',
-  'library/stream.css', 'library/stream.js',
+  'library/stream.css', 'library/stream.js', 'library/covers.js',
 ]
 let entries
 
