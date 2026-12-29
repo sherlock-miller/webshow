@@ -1,0 +1,89 @@
+#circlesNav.active,.campus-link,.circle-note a,#circleBar a,#circleBar button:hover,#pinCircle[aria-pressed=true] { color:var(--green) }
+nav:has(#circlesNav.active) a:first-child:not(:hover) { color:inherit }
+#circleTools,#circleBar,#circleSelection { display:flex; gap:12px; align-items:center; flex-wrap:wrap }
+#circleTools { flex-wrap:nowrap }
+#circleTools button { flex:none }
+#circleBar:not([hidden]) ~ #browse .tools:has(#source[hidden]) { grid-template-columns:1fr 1fr }
+#circleTools .search,#circleTools button,#circleEditor input {
+  border:1px solid var(--edge); border-radius:11px; padding:0 15px; min-height:46px;
+  background:var(--panel); color:var(--light); min-width:0
+}
+#circleTools .search:focus-within { border-color:var(--green) }
+#circleTools button { font-size:14px }
+#circleTools button:is(:hover,[aria-pressed=true]) { color:var(--green); border-color:var(--green) }
+#circleQuery { background:none; width:100%; height:44px; border:0; outline:none; padding:0; min-width:0 }
+#circleQuery::placeholder { color:var(--mute); font-size:14px }
+#circleCount { margin:20px 0 12px }
+#circleGrid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:17px }
+.circle-tile { background:#1b1e21; border-radius:16px; overflow:hidden; border:1px solid var(--line) }
+.campus-art { position:relative; color:#192829; line-height:1; container-type:inline-size }
+.campus-art svg { display:block; width:100% }
+.campus-art b { position:absolute; top:19%; left:5%; font:900 10cqw/1 Arial,sans-serif; letter-spacing:-.05em }
+.campus-art span { position:absolute; top:56%; left:5%; font-size:3.5cqw; letter-spacing:.12em; font-weight:650 }
+.circle-tile .head { padding:16px 18px 0 }
+.circle-tile h2 { font-size:22px; overflow-wrap:anywhere }
+.circle-tile .head span { color:var(--green); font-size:14px; white-space:nowrap }
+.circle-tile p { margin:5px 18px 18px; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--mute) }
+.circle-tile:is(:hover,:focus-visible) { border-color:var(--green) }
+.circle-tile:hover h2 { color:var(--green) }
+.circle-note { margin:24px 0 30px; color:var(--mute); font-size:14px }
+.circle-note a:hover,.campus-link:hover,#circleBar a:hover { text-decoration:underline }
+#circleBar { padding-top:18px; font-size:14px; gap:4px 20px }
+#circleBar span { color:var(--mute); margin-right:auto }
+#circleBar button,#circleBar a { padding:7px 0 }
+#circleBar:not([hidden]) + .mast { align-items:center; margin:10px 0 8px; flex-wrap:wrap }
+#circleNotice { margin:0 0 20px; font-size:13px }
+#libraryTitle { overflow-wrap:anywhere; min-width:0 }
+#origin { overflow-wrap:anywhere }
+.campus-link { white-space:nowrap }
+#campusResources { display:flex; flex-wrap:wrap; gap:10px 20px; border-top:1px solid var(--line); padding-top:18px }
+.flow #circleBar,.flow #circleNotice { display:none }
+.flow #scope { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0 }
+#exitFlow,#tune { flex-shrink:0 }
+#circleEditor { max-width:min(570px,94vw); max-height:94dvh; margin:auto }
+#circleEditor h2 { font-size:23px }
+#circleEditor label { display:block; margin:12px 0 0; color:var(--soft); font-size:14px }
+#circleEditor input { min-height:42px; background:var(--paper); font-size:16px; margin:5px 0; display:block }
+#siteChoices { max-height:min(230px,29vh); overflow:auto; padding:5px 0; font-size:14px }
+#siteChoices button { width:100%; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px; border:none; border-radius:6px; font-size:14px; text-align:left; min-height:38px }
+#siteChoices button:focus-visible { outline-offset:-3px }
+#siteChoices button::before { content:'＋'; font-size:16px }
+#siteChoices button[aria-pressed=true]::before { content:'✓' }
+#siteChoices button span { color:var(--mute); margin-left:auto; font-weight:400; font-family:monospace; max-width:44% }
+#siteChoices button > * { text-overflow:ellipsis; white-space:nowrap; overflow:hidden }
+#siteChoices button:is([aria-pressed=true],:hover),#circleSelection button { background:#2a382c; color:var(--green) }
+#circleEditor .circle-note { margin:15px 0; font-size:13px }
+#circleSelection { gap:5px; max-height:116px; overflow:auto; margin-top:10px }
+#circleSelection button { padding:4px 10px; font-size:13px; min-height:32px; overflow-wrap:anywhere }
+#saveCircle,#createCircle { padding:11px 19px; border-radius:26px; font-size:15px; font-weight:650; background:var(--green); color:#16220d; margin-left:auto; white-space:nowrap }
+#saveCircle:hover,#createCircle:hover { background:#d4ffaa }
+#closeEditor { padding:6px 12px; min-height:36px }
+#selectionCount { color:var(--soft); font-size:14px }
+@media(max-width:1000px) {
+  #circleGrid { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
+@media(max-width:760px) {
+  #circleGrid { gap:12px }
+  #circleBar { font-size:13px; gap:3px 14px; padding-top:10px }
+  #circleBar span { flex-basis:calc(100% - 100px); text-align:right; margin:0 0 0 auto }
+  .circle-tile .head { padding:13px 13px 0 }
+  .circle-tile h2 { font-size:18px }
+  .circle-tile p { margin:5px 13px 13px; font-size:13px }
+  #circleTools { gap:7px }
+  #circleTools button,#circleTools .search { padding:0 10px; font-size:13px }
+  #createCircle,#saveCircle { padding:10px 15px; font-size:14px }
+  #circlesHub .mast { align-items:center }
+  #circlesHub .mast p { order:3; flex-basis:100% }
+  #circleEditor { padding:15px }
+}
+@media(max-width:560px) {
+  #circleGrid { grid-template-columns:1fr }
+  .circle-tile h2 { font-size:21px }
+  #circleQuery::placeholder { font-size:12px }
+  #circleTools .search { gap:5px; padding:0 7px }
+  #circleBar:not([hidden]) + .mast p { order:3; flex-basis:100% }
+  #circleBar:not([hidden]) + .mast h1 { font-size:24px }
+  #circleNotice { margin-bottom:12px }
+  #aboutNav { display:none }
+  nav .editorial-prefix { display:none }
+}

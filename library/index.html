@@ -14,7 +14,10 @@
   <link rel="stylesheet" href="../style.css">
   <link rel="stylesheet" href="library.css">
   <link rel="stylesheet" href="stream.css">
+  <link rel="stylesheet" href="circles.css">
+  <script defer src="campuses.js"></script>
   <script defer src="sites.js"></script>
+  <script defer src="circles.js"></script>
   <script defer src="stream.js"></script>
   <script defer src="library.js"></script>
   <script defer src="../comments.js"></script>
@@ -23,18 +26,44 @@
   <header class="wrap">
     <a class="brand" href="../index.html" aria-label="Webshow 首页"><img src="../mark.svg" alt="" width="34" height="34">Webshow</a>
     <nav aria-label="主导航">
-      <a href="../index.html">编辑选刊</a>
-      <a href="#about">收录说明</a>
+      <a href="../index.html"><span class="editorial-prefix">编辑</span>选刊</a>
+      <a href="#library" id="libraryNav" hidden>网站库</a>
+      <a href="#circles" id="circlesNav">大学圈</a>
+      <a href="#about" id="aboutNav">收录说明</a>
       <a class="friends-link" href="../community.html">朋友</a>
       <a class="github" href="https://github.com/sherlock-miller/webshow/issues/1">推荐网站 ↗</a>
     </nav>
   </header>
   <main class="wrap">
-    <div class="mast">
-      <h1>网站库<span>。</span></h1>
+    <section id="circlesHub" hidden aria-labelledby="circlesTitle">
+      <div class="mast">
+        <h1 id="circlesTitle">大学圈<span>。</span></h1>
+        <p id="campusTotal"></p>
+        <button id="createCircle" aria-haspopup="dialog">＋ 创建圈子</button>
+      </div>
+      <div id="circleTools">
+        <label class="search"><svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+          <input id="circleQuery" type="search" autocomplete="off" maxlength="100" placeholder="搜学校、简称、城市或站名" aria-label="搜索圈子">
+        </label>
+        <button id="mine" aria-pressed="false">我的圈子</button>
+      </div>
+      <p class="circle-note" id="circleCount" role="status"></p>
+      <div id="circleGrid"></div>
+      <p class="circle-note">Webshow 根据作者公开介绍整理大学圈，收录不代表作者入驻或学校认证。<a id="suggestCampus">推荐学校或网站 ↗</a></p>
+    </section>
+    <div id="circleBar" hidden>
+      <a href="#circles">← 全部圈子</a><span id="circleType"></span>
+      <button id="pinCircle" aria-pressed="false">收藏圈子</button>
+      <button id="shareCircle">分享圈子</button>
+      <button id="editCircle" aria-haspopup="dialog">编辑圈子</button>
+      <a id="suggestSite">推荐同学的网站 ↗</a>
+    </div>
+    <div class="mast" id="libraryMast">
+      <h1 id="libraryTitle">网站库<span>。</span></h1>
       <p id="size" aria-live="polite">正在加载网站库…</p>
       <button id="enterFlow" disabled>连续逛 ↑</button>
     </div>
+    <p class="circle-note" id="circleNotice" hidden></p>
     <noscript>请启用 JavaScript，或前往 <a href="https://github.com/sherlock-miller/webshow/blob/main/docs/field-notes.md">文字版选刊</a>。</noscript>
     <div id="flowBar" class="flow-only">
       <button id="exitFlow">← 网站库</button>
@@ -87,19 +116,31 @@
         <label>第 <input id="page" type="number" inputmode="numeric" min="1" aria-label="跳转页码"> / <span id="total"></span> 页</label>
         <button id="nextPage">下页 →</button>
       </div>
+      <div id="campusResources" class="circle-note" hidden></div>
     </section>
   </main>
   <footer class="wrap" id="about">
     <h2>关于收录</h2>
-    <p>网站库按站点去重。自动检查公开页面的 HTTPS 响应和内容，主题与语言由程序归类，可能有误。未逐站实测功能，外站内容会变化，部分服务需注册或付费。想看逐条实测的作品，请去<a href="../index.html">编辑选刊</a>。</p>
+    <p>网站库按站点去重。大学圈依据作者公开介绍整理，其余站点自动检查 HTTPS 响应和内容，主题与语言可能有误。未逐站实测功能，外站内容会变化，部分服务需注册或付费。想看逐条实测的作品，请去<a href="../index.html">编辑选刊</a>。</p>
     <p>收录免费，不代表作者入驻或背书。题图由 Webshow 绘制。网站库的收藏和推荐偏好只存在本浏览器，和选刊分开保存。切换卡片不会加载原站，打开评论时会加载评论服务。</p>
     <div>
       <a href="https://github.com/sherlock-miller/webshow/issues/new?template=entry.yml">纠错或撤下 ↗</a>
       <a href="https://github.com/sherlock-miller/webshow/blob/main/docs/library.md">数据来源与检查方法 ↗</a>
-      <a href="credits.txt">来源许可</a><a href="#browse">回到搜索 ↑</a>
+      <a href="credits.txt">来源许可</a><a href="#browse" id="backBrowse">回到搜索 ↑</a>
     </div>
   </footer>
   <p id="toast" role="status"></p>
+  <dialog id="circleEditor" aria-labelledby="editorTitle">
+    <form method="dialog" id="circleForm">
+      <div class="head"><h2 id="editorTitle">创建圈子</h2><button type="button" id="closeEditor">取消</button></div>
+      <label>圈子名称<input id="circleName" maxlength="28" required placeholder="例如，机器人社的阅读清单"></label>
+      <label>从网站库选站<input type="search" id="siteQuery" maxlength="100" placeholder="搜站名、域名、学校或主题"></label>
+      <div id="siteChoices"></div>
+      <div id="circleSelection"></div>
+      <p class="circle-note">保存在本浏览器。分享链接会包含圈名和所选站点，修改后需重新分享。</p>
+      <div class="head"><span id="selectionCount" role="status"></span><button id="saveCircle">保存圈子</button></div>
+    </form>
+  </dialog>
   <dialog id="settings" aria-labelledby="prefTitle">
     <form method="dialog">
       <button class="close">关闭</button>
@@ -111,7 +152,7 @@
       <button type="button" id="resetPrefs">清除偏好与浏览记录</button>
     </form>
   </dialog>
-  <dialog id="copy"><form method="dialog"><label for="link">复制这条收录的链接</label>
+  <dialog id="copy"><form method="dialog"><label for="link" id="copyLabel">复制这条收录的链接</label>
     <input id="link" readonly><button>关闭</button></form></dialog>
 </body>
 </html>
