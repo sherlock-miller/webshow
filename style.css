@@ -21,6 +21,8 @@ header,#switches,.bar,.index-head { justify-content:space-between }
 .browse-link,.library-link { color:var(--green) }
 .library-link { font-size:15px; margin-left:auto; font-weight:600 }
 .library-link:hover { text-decoration:underline }
+.mast .stream-link { padding:9px 18px; background:var(--green); color:#14200e; border-radius:30px; white-space:nowrap }
+.mast .stream-link:hover { background:#d4ffaa; text-decoration:none }
 @media(max-width:940px) {
   .mast:has(.library-link) { flex-wrap:wrap; gap:7px 20px }
   .library-link { display:inline-block; margin:7px 0 0; font-size:14px }

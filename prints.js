@@ -10,6 +10,93 @@ function printFor(id, prefix) {
   const flash = (x,y,k) => group('translate('+x+' '+y+') scale('+k+')','<path fill="#fff5d8" d="M0 -23Q1 -2 16 0Q1 2 0 23Q-1 2 -16 0Q-1 -2 0 -23"/>')
   const ring = (x,y,r,c,w=1)=>dot(x,y,r,'none','stroke="'+c+'" stroke-width="'+w+'"')
   const art = {
+    growth() {
+      const y=x=>385-12*Math.exp(x/180)
+      return rect(0,0,720,440,'#143e3a')+
+        repeat(16,i=>line('M'+i*48+' 0V440M0 '+i*48+'H720','#295650',1))+
+        repeat(13,i=>rect(39+i*48,y(48*i),36,390-y(48*i),'#62b59c',4))+
+        line('M0 373'+repeat(72,i=>'L'+i*10+' '+y(i*10)),lime,6)+
+        repeat(5,i=>dot(72+i*132,y(72+i*132),10,gold))+
+        '<text x="105" y="238" font-family="serif" font-style="italic" font-size="232" fill="'+cream+'">e</text>'
+    },
+    dom() {
+      return rect(0,0,720,440,'#dac8fa')+
+        line('M360 86V142M200 218V142H520V218M110 354V287H290V354M430 354V287H610V354M200 219V287M520 219V287',ink,7)+
+        rect(286,42,148,72,ink,36)+dot(200,218,51,blue)+dot(520,218,51,pink)+
+        repeat(4,i=>rect([60,240,380,560][i],327,100,65,[cream,lime,gold,ink][i],10))+
+        line('M341 61L323 78L341 95M379 61L397 78L379 95M367 55L353 101',cream,5)
+    },
+    calculus() {
+      return rect(0,0,720,440,blue)+stars+
+        group('translate(335 218) rotate(-15)',repeat(18,i=>group('rotate('+i*20+') translate(0 '+(-i*2)+')',
+          '<path d="M0 0L-28 -159A161 161 0 0 1 28 -159Z" fill="'+[pink,cream,gold][i%3]+'" stroke="'+ink+'" stroke-width="2"/>')))+
+        flash(105,92,1.4)+flash(614,302,1.8)
+    },
+    shell() {
+      return rect(0,0,720,440,lime)+rect(103,72,540,329,blue,21)+rect(84,52,540,329,ink,21)+
+        repeat(3,i=>dot(118+26*i,82,8,[pink,gold,lime][i]))+line('M85 110H622','#45455c')+
+        line('M160 165L233 222L160 281M265 283H372',cream,16)+rect(406,158,56,132,lime)
+    },
+    practice() {
+      return rect(0,0,720,440,'#ffb495')+
+        repeat(10,i=>group('translate('+(33+i*66)+' '+(316-i*27)+')',
+          rect(0,0,61,445,ink,5)+rect(0,0,54,445,[blue,cream,gold][i%3],5)+
+          rect(9,14,36,5,ink)+rect(9,23,36,3,ink)+dot(27,61,11,pink)))+
+        group('translate(129 103) rotate(-10)',dot(0,0,72,ink)+ring(0,0,60,cream,3)+line('M0 -42V0L29 18',lime,7))
+    },
+    tensor() {
+      return rect(0,0,720,440,'#252047')+
+        repeat(4,i=>group('translate('+(74+i*92)+' '+(132-i*16)+') skewY(-8)',
+          rect(0,0,308,260,[pink,gold,blue,lime][i],14)+
+          repeat(30,k=>ring(31+k%6*49,31+Math.floor(k/6)*49,13,ink,5))))
+    },
+    python() {
+      return rect(0,0,720,440,'#a8d7ff')+
+        repeat(6,i=>rect(120+[0,0,55,110,55,0][i],60+i*54,[320,450,287,362,185,266][i],29,
+          [blue,ink,pink,cream,blue,ink][i],14))+
+        line('M514 47L486 131M560 47L532 131M477 72H580M465 106H569',ink,10)
+    },
+    uri() {
+      const chain = color=>'<rect x="-149" y="-66" width="298" height="132" rx="66" fill="none" stroke="'+color+'" stroke-width="46"/>'
+      return rect(0,0,720,440,'#ea746b')+group('translate(360 220) rotate(-28)',
+        group('translate(-112 0)',chain(ink))+group('translate(112 0)',chain(cream))+
+        line('M-92 -66H-29',ink,46))+flash(145,105,1.5)+flash(580,342,1)
+    },
+    time() {
+      return rect(0,0,720,440,'#eee0bb')+
+        repeat(7,i=>line('M0 '+(40+i*62)+'H720','#cbbf98',2))+
+        repeat(6,i=>rect(74,49+59*i,253,47,[blue,ink,pink,blue,pink,ink][i],9))+
+        line('M360 0V440',ink,3)+rect(394,49,253,342,blue,15)+rect(394,188,253,47,gold,9)+
+        dot(517,210,16,ink)+line('M517 198V210L525 216',cream,3)
+    },
+    now() {
+      return rect(0,0,720,440,'#294739')+stars+
+        repeat(11,i=>ring(360,220,48+i*25,i%2?lime:'#70b085',1.6))+
+        dot(360,220,62,lime)+dot(360,220,24,ink)+dot(473,107,14,gold)+
+        '<path d="M495 260l104 60 -53 9 -23 50z" fill="'+cream+'" stroke="'+ink+'" stroke-width="5"/>'
+    },
+    easier() {
+      return rect(0,0,720,440,'#c6bcff')+
+        line('M-5 220C190 -280 355 580 77 331S348 -36 245 190S72 67 260 93S284 345 404 286S455 220 555 220H726',ink,12)+
+        dot(520,220,16,blue)+dot(620,220,16,pink)
+    },
+    ebooks() {
+      const leaf='<path d="M0 0Q-98 -85 -240 -42V204Q-131 165 0 246Z" fill="'+cream+'" stroke="'+ink+'" stroke-width="4"/>'
+      const side=rect(-260,-19,261,277,pink,8)+leaf+
+        repeat(7,i=>line('M-202 '+(3+i*24)+'q79 -18 163 22',blue,4))
+      return rect(0,0,720,440,'#3646a7')+stars+group('translate(360 114)',side+group('scale(-1 1)',side)+
+        '<path d="M84 -44v144l26 -19 26 13V-56Z" fill="'+gold+'"/>')
+    },
+    resources() {
+      const strip = rect(-60,105,840,230,ink) +
+        repeat(23,i=>rect(i*36-40,114,18,12,cream,3)+rect(i*36-40,313,18,12,cream,3)) +
+        repeat(3,i=>group('translate('+(i*245+2)+' 135)',
+          rect(0,0,226,168,[pink,blue,lime][i],6)+
+          dot(58+i*54,52,29,[gold,cream,pink][i])+
+          '<path d="M0 135L64 87L130 128L180 66L226 103V168H0Z" fill="'+[blue,pink,blue][i]+'"/>'+
+          rect(0,145,226,23,ink)))
+      return rect(0,0,720,440,gold)+group('rotate(-12 360 220)',strip)
+    },
     'moou-light'() {
       const bottle = (shade, light, label) =>
         rect(-29,97,58,48,shade,9) + rect(-34,85,68,38,'#464663',7) +
@@ -88,5 +175,13 @@ function printFor(id, prefix) {
       return rect(0,0,720,440,'#ece6c6')+group('rotate(-12 360 220)',repeat(20,i=>rect(37+i%5*139,-44+Math.floor(i/5)*138,130,129,[blue,pink,ink,gold,'#559dc1',ink][i%6],4)))
     },
   }
-  return '<svg viewBox="0 0 720 440" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">'+art[id]()+'</svg>'
+  const reading = () => {
+    const seed = [...id].reduce((n, c) => n + c.charCodeAt(0), 0)
+    const colors = [cream, pink, gold, lime, '#a5c7ff', '#cab4ff']
+    return rect(0,0,720,440,ink) + stars + group('rotate(' + (seed%25-12) + ' 360 220)',
+      repeat(8, i => rect(145+i*9,56+i*7,350,262,colors[(seed+i)%6],9)) +
+      dot(283,178,42,ink) + repeat(4,i=>rect(246,250+i*21, i===3?164:265,8,ink,4)) +
+      rect(466,105,38,93,blue,2))
+  }
+  return '<svg viewBox="0 0 720 440" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">'+(art[id] || reading)()+'</svg>'
 }

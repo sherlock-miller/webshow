@@ -13,7 +13,9 @@
   <link rel="icon" href="../mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../style.css">
   <link rel="stylesheet" href="library.css">
+  <link rel="stylesheet" href="stream.css">
   <script defer src="sites.js"></script>
+  <script defer src="stream.js"></script>
   <script defer src="library.js"></script>
   <script defer src="../comments.js"></script>
 </head>
@@ -31,13 +33,20 @@
     <div class="mast">
       <h1>网站库<span>。</span></h1>
       <p id="size" aria-live="polite">正在加载网站库…</p>
+      <button id="enterFlow" disabled>连续逛 ↑</button>
     </div>
     <noscript>请启用 JavaScript，或前往 <a href="https://github.com/sherlock-miller/webshow/blob/main/docs/field-notes.md">文字版选刊</a>。</noscript>
+    <div id="flowBar" class="flow-only">
+      <button id="exitFlow">← 网站库</button>
+      <span id="scope"></span>
+      <button id="tune" aria-haspopup="dialog">偏好设置</button>
+    </div>
     <section id="spot" aria-labelledby="title" hidden>
       <div id="art" aria-hidden="true"></div>
       <div class="copy">
+        <p class="flow-only" id="reason"></p>
         <div class="eyebrow"><span id="meta"></span><button type="button" id="random">随机换一个 ↻</button></div>
-        <h2 id="title" tabindex="-1" dir="auto"></h2>
+        <h2 id="title" tabindex="-1" dir="auto" aria-live="polite"></h2>
         <p id="blurb"></p>
         <p id="origin"></p>
         <div class="options">
@@ -45,8 +54,18 @@
           <button type="button" id="bookmark">收藏</button>
           <button type="button" id="share">分享</button>
         </div>
+        <div class="flow-only" id="signals">
+          <button id="like" aria-pressed="false">♡ 喜欢</button>
+          <button id="less">不感兴趣</button>
+          <button id="undoLess" hidden>撤销</button>
+        </div>
       </div>
     </section>
+    <div id="flowNav" class="flow-only">
+      <button id="backSite">↓ 上一个</button>
+      <span id="hint"></span>
+      <button id="nextSite">下一个 ↑</button>
+    </div>
     <section id="browse" aria-label="浏览网站">
       <div class="tools">
         <label class="search"><svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
@@ -73,7 +92,7 @@
   <footer class="wrap" id="about">
     <h2>关于收录</h2>
     <p>网站库按站点去重。自动检查公开页面的 HTTPS 响应和内容，主题与语言由程序归类，可能有误。未逐站实测功能，外站内容会变化，部分服务需注册或付费。想看逐条实测的作品，请去<a href="../index.html">编辑选刊</a>。</p>
-    <p>收录免费，不代表作者入驻或背书。题图由 Webshow 绘制。收藏只存在本浏览器，和选刊分开保存。仅在你主动打开链接时访问外站。</p>
+    <p>收录免费，不代表作者入驻或背书。题图由 Webshow 绘制。网站库的收藏和推荐偏好只存在本浏览器，和选刊分开保存。切换卡片不会加载原站，打开评论时会加载评论服务。</p>
     <div>
       <a href="https://github.com/sherlock-miller/webshow/issues/new?template=entry.yml">纠错或撤下 ↗</a>
       <a href="https://github.com/sherlock-miller/webshow/blob/main/docs/library.md">数据来源与检查方法 ↗</a>
@@ -81,6 +100,17 @@
     </div>
   </footer>
   <p id="toast" role="status"></p>
+  <dialog id="settings" aria-labelledby="prefTitle">
+    <form method="dialog">
+      <button class="close">关闭</button>
+      <h2 id="prefTitle">推荐偏好</h2>
+      <p>喜欢、收藏和打开原站会增加同主题的推荐，也会穿插其他主题。选择「不感兴趣」会跳过这个站，并减少同类推荐。列表搜索不受影响。</p>
+      <p id="stats"></p>
+      <p>喜欢和不感兴趣只记在本浏览器。最近浏览与打开记录只留在当前标签页。清除后仍保留收藏。</p>
+      <label><input type="checkbox" id="personalize"> 按兴趣推荐</label>
+      <button type="button" id="resetPrefs">清除偏好与浏览记录</button>
+    </form>
+  </dialog>
   <dialog id="copy"><form method="dialog"><label for="link">复制这条收录的链接</label>
     <input id="link" readonly><button>关闭</button></form></dialog>
 </body>

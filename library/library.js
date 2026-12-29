@@ -31,7 +31,7 @@ const byHost = new Map()
 let all = []
 let saved = new Set()
 let items = [], featured, topic = '', onlySaved = false, page = 1, seen = new Set()
-let timer
+let timer, stream
 function notify(text) {
   el('toast').textContent = text
   clearTimeout(timer)
@@ -54,18 +54,27 @@ function localArt(site, full) {
   const [color, icon] = themes[site.topic]
   const glyph = '<path fill="none" stroke="#181c20" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" d="'+icon+'"/>'
   if (!full) return '<svg aria-hidden="true" viewBox="-5 -5 34 34"><rect x="-5" y="-5" width="34" height="34" fill="'+color+'"/>'+glyph+'</svg>'
-  // A family of spirograph prints. The hostname only contributes a numeric seed.
+  // The hostname only contributes a numeric seed, never markup.
   let seed = 7
   for (const c of site.host) seed = (seed * 31 + c.charCodeAt(0)) >>> 0
   const petals = 6 + seed % 8, angle = seed % 45, step = 360 / petals
-  let pattern = ''
-  for (let k=0;k<petals;k++) {
-    pattern += '<g transform="rotate('+(angle+k*step)+')">'
-    for (let j=0;j<6;j++) {
-      pattern += '<ellipse cx="'+(143-j*6)+'" cy="0" rx="'+(135-j*7)+'" ry="'+(45+seed%40-j*5)+'"/>'
-    }
-    pattern += '</g>'
-  }
+  const repeat = (n,paint) => Array.from({length:n},(_,i)=>paint(i)).join('')
+  const ink = '#172122'
+  const spin = (a,body) => '<g transform="rotate('+a+')">'+body+'</g>'
+  const patterns = [
+    () => repeat(petals,k=>spin(angle+k*step,repeat(6,j=>
+      '<ellipse cx="'+(143-j*6)+'" cy="0" rx="'+(135-j*7)+'" ry="'+(45+seed%40-j*5)+'"/>'))),
+    () => spin(angle,repeat(36,i=>
+      '<path transform="translate(0 '+(i*16-280)+')" stroke-width="'+(2+i%5)+'" d="M-400 0q100 -110 200 0t200 0t200 0t200 0"/>')),
+    () => repeat(3*petals,i=>spin(angle+i*step/3,
+      '<path fill="'+ink+'" d="M0 0Q170 -60 320 130Q180 -22 0 0Z"/>')),
+    () => spin(angle,repeat(120,i=>
+      '<circle cx="'+(i%12*50-275)+'" cy="'+(Math.floor(i/12)*50-225)+'" r="'+(5+(i*13+seed)%20)+'" stroke-width="4"/>')),
+    () => repeat(29,i=>spin(i*4+angle,
+      '<rect x="'+(-55-i*7)+'" y="'+(-55-i*7)+'" width="'+(110+i*14)+'" height="'+(110+i*14)+'" rx="18" stroke-width="3"/>')),
+    () => repeat(13,i=>'<circle r="'+(80+i*17)+'" stroke-width="'+(2+i)+'" stroke-dasharray="'+(12+angle)+' '+(6+i)+'"/>')
+  ]
+  const pattern = patterns[seed % patterns.length]()
   return '<svg viewBox="-240 -155 480 310" preserveAspectRatio="xMidYMid slice">'+
     '<rect x="-400" y="-300" width="800" height="600" fill="'+color+'"/>'+
     '<g stroke="#172122" fill="none" stroke-width="1.5">'+pattern+'</g>'+
@@ -105,7 +114,7 @@ function readCatalogue() {
 function updateAddress() {
   const params = new URLSearchParams()
   for (const [k,v] of Object.entries({q:el('q').value,lang:el('lang').value,source:el('source').value,
-      topic,fav:onlySaved?'1':'',page:page>1?page:'',site:featured?.host})) {
+      topic,fav:onlySaved?'1':'',page:page>1?page:'',site:featured?.host,flow:stream?.active?'1':''})) {
     if (v) params.set(k,v)
   }
   try { history.replaceState(null,'',location.pathname+location.search+(params.size?'#'+params:'')) } catch { /* file preview */ }
@@ -113,12 +122,14 @@ function updateAddress() {
 function restore() {
   if (['#about','#browse'].includes(location.hash) && items.length) return
   const params = new URLSearchParams(location.hash.slice(1))
+  stream.leave(false)
   el('q').value = (params.get('q') || '').slice(0,120)
   for (const k of ['lang','source']) el(k).value = params.get(k) || ''
   topic = Object.hasOwn(themes,params.get('topic')) ? params.get('topic') : ''
   onlySaved = params.get('fav')==='1'
   const host = params.get('site')
   filter(byHost.get(host), Number(params.get('page')) || 1, false)
+  if (params.get('flow')==='1') stream.enter(host ? featured : null)
   if (host && host!==featured?.host) notify('这条收录已不可用，试试其他网站。')
 }
 function filter(preferred, target=1, update=true) {
@@ -138,8 +149,10 @@ function filter(preferred, target=1, update=true) {
   seen.clear()
   show(items.includes(preferred) ? preferred : items[0])
   showPage(target,update)
+  el('enterFlow').disabled=!items.length
+  if (stream.active) stream.enter(featured)
 }
-function show(s) {
+function show(s, artwork) {
   featured=s
   el('spot').hidden=!s
   el('random').disabled=items.length<2
@@ -149,7 +162,7 @@ function show(s) {
     return
   }
   seen.add(s.host)
-  el('art').innerHTML=localArt(s,true)
+  el('art').innerHTML=artwork || localArt(s,true)
   el('meta').textContent=s.topic+'  ·  '+s.lang
   el('title').textContent=s.title
   el('blurb').textContent=s.note || s.tags.join('  ·  ')
@@ -163,6 +176,7 @@ function show(s) {
 }
 function guard(e,s) {
   if (!fresh(s)) { e.preventDefault(); filter(); notify('收录已到期，等待复查。') }
+  else if (stream.active) stream.opened(s)
 }
 function save(s) {
   if (!fresh(s)) { filter(); return }
@@ -179,6 +193,7 @@ function save(s) {
     localStorage.setItem(storageKey, JSON.stringify([...saved]))
     notify(saved.has(host)?'已收藏到本浏览器的网站库':'已取消收藏')
   } catch { notify('浏览器未允许保存，本次更改仅在当前页面有效。') }
+  if (stream.active) stream.prepare()
 }
 function mark(b,s) {
   b.setAttribute('aria-pressed',saved.has(s.host))
@@ -238,6 +253,7 @@ function focusSpot() {
 }
 function init() {
   if (!readCatalogue()) return
+  stream=createStream()
   el('random').onclick=()=>{
     if (items.some(s=>!fresh(s))) { filter(); return }
     if (seen.size===items.length) seen=new Set([featured.host])
