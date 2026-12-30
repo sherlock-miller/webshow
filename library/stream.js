@@ -1,7 +1,7 @@
 'use strict'
 
 // The directory owns filtering, bookmarks, comments and canonical share links.
-// A round groups eligible sites by topic. Only the selected bucket changes per swipe.
+// Each site belongs to one language combination and one topic, even for translations.
 function createStream() {
   const key = 'webshow-stream-v1'
   const read = kind => {
@@ -14,6 +14,8 @@ function createStream() {
   const liked = hosts(prefs.liked, byHost.size), hidden = hosts(prefs.hidden, byHost.size)
   const viewed = hosts(tab.viewed, 160), opened = hosts(tab.opened, 40)
   let personal = prefs.personal !== false
+  let language = [...siteLanguage.names,'off'].includes(prefs.language) ? prefs.language : 'auto'
+  let focus
   let active = false, pending, undo, before = [], after = [], lastTopics = []
   let buckets, weights, left, total
   const remember = (set, host, max) => {
@@ -22,7 +24,7 @@ function createStream() {
     if (set.size > max) set.delete(set.values().next().value)
   }
   function persist() {
-    try { localStorage.setItem(key, JSON.stringify({liked:[...liked],hidden:[...hidden],personal})) }
+    try { localStorage.setItem(key, JSON.stringify({liked:[...liked],hidden:[...hidden],personal,language})) }
     catch { notify('无法保存偏好，刷新前仍然有效。') }
   }
   function keepTab() {
@@ -31,12 +33,17 @@ function createStream() {
   }
   function weigh() {
     weights = new Map()
+    const signals = []
     for (const [set, factor] of [[saved,2],[liked,3],[opened,1],[hidden,-3]]) {
       for (const host of set) {
         const site = byHost.get(host)
-        if (site && fresh(site)) weights.set(site.topic, (weights.get(site.topic) || 0) + factor)
+        if (!site || !fresh(site)) continue
+        weights.set(site.topic, (weights.get(site.topic) || 0) + factor)
+        // A skip says little about whether the reader understands the language.
+        if (factor>0 && !hidden.has(host)) signals.push([site.languages,factor])
       }
     }
+    focus = personal && !el('lang').value ? siteLanguage.profile(signals,language) : null
   }
   function build(skipRecent) {
     buckets = new Map()
@@ -45,35 +52,59 @@ function createStream() {
       if (hidden.has(s.host) || !fresh(s)) continue
       total++
       if (skipRecent && viewed.has(s.host)) continue
-      if (!buckets.has(s.topic)) buckets.set(s.topic,{guided:[],plain:[]})
-      const bucket = buckets.get(s.topic)
+      const key = s.languages.join('、')
+      if (!buckets.has(key)) buckets.set(key,{languages:s.languages,topics:new Map(),left:0})
+      const group = buckets.get(key)
+      group.left++
+      if (!group.topics.has(s.topic)) group.topics.set(s.topic,{guided:[],plain:[]})
+      const bucket = group.topics.get(s.topic)
       bucket[s.note ? 'guided' : 'plain'].push(s)
       left++
     }
     if (skipRecent && !left && total) return build(false)
-    for (const bucket of buckets.values()) {
-      for (const group of Object.values(bucket)) {
-        for (let i=group.length-1;i>0;i--) {
-          const j=Math.floor(Math.random()*(i+1))
-          ;[group[i],group[j]]=[group[j],group[i]]
+    for (const {topics} of buckets.values()) {
+      for (const bucket of topics.values()) {
+        for (const group of Object.values(bucket)) {
+          for (let i=group.length-1;i>0;i--) {
+            const j=Math.floor(Math.random()*(i+1))
+            ;[group[i],group[j]]=[group[j],group[i]]
+          }
         }
       }
     }
   }
   function remove(site) {
-    const group = buckets.get(site.topic)?.[site.note ? 'guided' : 'plain']
+    const bucket = buckets.get(site.languages.join('、'))
+    const group = bucket?.topics.get(site.topic)?.[site.note ? 'guided' : 'plain']
     if (!group) return
     const i = group.lastIndexOf(site)
     if (i !== -1) {
       group[i] = group[group.length-1]
       group.pop()
+      bucket.left--
       left--
     }
   }
   function pick() {
+    // Draw the language first so that a large English catalogue can't drown
+    // out a smaller language, even when most guided cards are in English.
+    const groups = siteLanguage.draw([...buckets.values()].filter(group=>group.left),focus)
+    // Combine references to shuffled lists, not copies of every remaining site.
+    const topics = new Map()
+    for (const group of groups) {
+      for (const [name,{guided,plain}] of group.topics) {
+        if (!guided.length && !plain.length) continue
+        if (!topics.has(name)) topics.set(name,{guided:[],plain:[]})
+        const bucket = topics.get(name)
+        if (guided.length) bucket.guided.push(guided)
+        else bucket.plain.push(plain)
+      }
+    }
     let best = -1, choice
-    for (const [name, bucket] of buckets) {
-      if (!bucket.guided.length && !bucket.plain.length) continue
+    // Keep a stable topic order even when the first eligible language changes.
+    for (const name of Object.keys(themes)) {
+      const bucket = topics.get(name)
+      if (!bucket) continue
       const value = personal ? weights.get(name) || 0 : 0
       const diversity = lastTopics.includes(name) ? 0.22 : 1
       const weight = diversity * (bucket.guided.length ? 2 : 1) * 2 ** Math.max(-2, Math.min(2, value/2))
@@ -81,10 +112,23 @@ function createStream() {
       const score = Math.random() ** (1 / weight)
       if (score > best) {
         best = score
-        choice = bucket.guided.at(-1) || bucket.plain.at(-1)
+        choice = bucket.guided.length ? bucket.guided : bucket.plain
       }
     }
-    return choice
+    if (!choice) return
+    let offset = Math.random()*choice.reduce((n,list)=>n+list.length,0)
+    for (const list of choice) {
+      offset -= list.length
+      if (offset<0) return list.at(-1)
+    }
+  }
+  function explain() {
+    const lang = el('lang').value
+    const reasons = []
+    if (lang) reasons.push('只看'+lang)
+    else if (focus && featured.languages.includes(focus.name)) reasons.push(focus.reason+' · '+focus.name)
+    if (personal && weights.get(featured.topic)>0) reasons.push('你感兴趣的主题')
+    el('reason').textContent = reasons.join(' · ') || (featured.note ? '有探索提示' : '探索新站')
   }
   function prepare(reweigh = true) {
     if (!active) return
@@ -100,7 +144,8 @@ function createStream() {
     el('nextSite').disabled = !pending
     el('less').disabled = total < 2
     el('undoLess').hidden = !undo
-    el('scope').textContent = (onlySaved ? '我的收藏' : circles.current?.name || topic || '连续逛') + ' · ' + format(total)
+    el('scope').textContent = [onlySaved ? '我的收藏' : circles.current?.name || topic || '连续逛',
+      el('lang').value,format(total)].filter(Boolean).join(' · ')
     layout()
   }
   function layout() {
@@ -119,8 +164,7 @@ function createStream() {
     keepTab()
     show(site,art)
     updateAddress()
-    el('reason').textContent = personal && weights.get(site.topic)>0 ? '你感兴趣的主题' :
-      site.note ? '有探索提示' : '探索新站'
+    explain()
     syncLike()
     prepare(false)
     const spot = el('spot')
@@ -217,20 +261,51 @@ function createStream() {
     paint(site,null,-1)
     notify('已恢复推荐')
   }
+  for (const name of siteLanguage.names) {
+    if (all.some(s=>s.languages.includes(name)) || language===name)
+      el('recommendLang').add(new Option('优先'+name,name))
+  }
+  function settingsHint() {
+    const lang = el('lang').value
+    el('recommendLang').disabled = !!lang || !personal
+    el('languageHint').textContent = lang ? '本次只看'+lang+'。切回「全部语言」即可使用推荐语言。' :
+      !personal ? '已关闭兴趣推荐，按主题轮换。' :
+      language==='off' ? '只根据主题调整推荐比例。' :
+      focus && !items.some(s=>s.languages.includes(focus.name) && !hidden.has(s.host) && fresh(s)) ?
+        '当前范围没有'+focus.name+'站点，会继续推荐范围内的其他语言。' :
+      language!=='auto' ? '从下一站起优先推荐'+language+'，也会穿插其他语言。' :
+      '先参考浏览器语言，再根据喜欢、收藏和打开记录调整。'+(focus?'当前优先'+focus.name+'。':'')
+  }
   function settings() {
+    siteLanguage.options(el('flowLang'),languagePool.filter(s=>fresh(s) && !hidden.has(s.host)),el('lang').value,true)
     el('personalize').checked = personal
+    el('recommendLang').value = language
     el('stats').textContent = liked.size+' 个喜欢 · '+hidden.size+' 个不感兴趣'
+    settingsHint()
     el('settings').showModal()
   }
   el('tune').onclick = settings
+  el('flowLang').onchange = e => {
+    filter(featured,1,true,e.target.value)
+    settingsHint()
+  }
+  el('recommendLang').onchange = e => {
+    language = e.target.value
+    persist()
+    prepare()
+    if (active) explain()
+    settingsHint()
+  }
   el('personalize').onchange = e => {
     personal = e.target.checked
     persist()
     prepare()
-    if (active) el('reason').textContent = personal ? '探索新站' : '按主题轮换'
+    if (active) explain()
+    settingsHint()
   }
   el('resetPrefs').onclick = () => {
     for (const set of [liked,hidden,viewed,opened]) set.clear()
+    language = 'auto'
     persist()
     keepTab()
     el('settings').close()
