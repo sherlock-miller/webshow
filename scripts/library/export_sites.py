@@ -9,7 +9,7 @@ from datetime import date
 from pathlib import Path
 
 from check import clean, key
-from select_sites import blocked, guides, themes
+from select_sites import blocked, guides, languages, themes
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "showcase" / "library"
@@ -41,9 +41,13 @@ def order(sites):
         if blocked(d):
             continue
         require(d not in keys and title.casefold() not in titles)
+        require(isinstance(lang, str))
+        labels = lang.split("、")
         require(
             cat in themes.values()
-            and lang in ["中文", "英文", "其他"]
+            and (lang in ("其他", "未标注") or (
+                len(labels) == len(set(labels)) and all(x in languages.values() for x in labels)
+            ))
             and src in ["W", "R", "K", "H", "C", "L", "A", "T", "D"]
         )
         require(
@@ -81,7 +85,7 @@ def order(sites):
         relevance = (
             (len(tags) >= 2)
             + (16 <= len(title) <= 65)
-            + (lang == "中文")
+            + (labels[0] == "中文")
             + (src in "RHAW")
         )
         if src == "R" and "joshing.you" in ref:

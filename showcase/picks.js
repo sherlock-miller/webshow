@@ -39,7 +39,7 @@ const picks = [
     url: 'https://www.fieggen.com/shoelace/ianknot.htm',
     intro: '一个人能把系鞋带研究到多细？先跟着双色图看两根带子如何交错，再对照手指动作找出自己卡住的那一步。',
     task: '从 Step 1 看到 Step 7，再看下方带手指的分解图。',
-    language: '英文图解', device: '图文阅读', checked: '2026-12-28',
+    language: '英文', device: '图文阅读', checked: '2026-12-28',
   },
   {
     id: 'gears', category: '图解', title: '齿轮课从一台风扇开始',
@@ -55,7 +55,7 @@ const picks = [
     url: 'https://flexboxfroggy.com/',
     intro: '把一行里的元素靠右对齐，屏幕上的青蛙就能落到荷叶上。写下的每个布局规则都有一个看得见的结果。',
     task: '第一关输入 justify-content: flex-end; 等按钮亮起，再进入第二关。',
-    language: '可选中文', device: '建议键盘', checked: '2026-12-28',
+    language: '英文、中文、日文、德文、韩文、法文、西班牙文、葡萄牙文、俄文', device: '建议键盘', checked: '2026-12-28',
   },
   {
     id: 'sort', category: '图解', title: '最大的数怎样浮到右边？',

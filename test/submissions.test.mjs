@@ -76,7 +76,7 @@ test('投稿与人工复查', { timeout: 45000 }, async (t) => {
       { url: 'http://localhost:4173/' }, { url: 'http://127.1/' }, { url: 'http://192.168.0.1/' },
       { url: 'file:///home/index.html' }, { url: 'https://[::1]/page' }, { url: 'https://notes.example/?token=secret' },
       { name: '   ' }, { author: [] }, { description: '文'.repeat(241) }, { expected: '' },
-      { type: '其他' }, { device: '未知' }, { login: false }, { role: 'reviewer' },
+      { type: '其他' }, { language: ['中文'] }, { device: '未知' }, { login: false }, { role: 'reviewer' },
     ]) {
       await post(path, { ...candidate, url, ...fields }, 400)
     }

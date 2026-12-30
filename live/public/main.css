@@ -68,6 +68,9 @@ main { padding-block:42px 62px; min-height:calc(100svh - 154px) }
 #shuffle { white-space:nowrap; line-height:22px }
 #shuffle svg { color:var(--accent) }
 .filters { gap:8px; margin-bottom:20px }
+.discovery-options { flex:auto; gap:8px; flex-wrap:nowrap }
+.filters .language-filter { width:auto; padding:5px 10px; border-radius:18px; font-size:13px; min-height:34px; cursor:pointer }
+.language-filter:not(:has(option[value=""]:checked)) { color:var(--accent); border-color:var(--accent) }
 .chip { min-height:34px; font-size:13px; padding:6px 15px; color:#bbc1c4; background:#191d1e; border:1px solid #2d3132; border-radius:20px; white-space:nowrap }
 .chip[aria-pressed=true] { background:var(--accent); border-color:var(--accent); color:#142211; font-weight:600 }
 .sort { color:var(--muted); margin-left:auto; gap:4px; white-space:nowrap }
@@ -279,7 +282,7 @@ input[type="checkbox"] { flex:none; height:17px; width:17px; margin:3px 0 0; acc
   #shuffle { font-size:13px; padding:7px 11px }
   #discover-page { position:relative }
   .filters { gap:6px; margin:0 0 14px; justify-content:space-between }
-  .filters .sort { position:absolute; top:4px; right:0; padding-left:4px }
+  .discovery-options { flex-basis:100% }
   .filters .chip { flex:auto; padding-inline:clamp(4px,1.3vw,9px) }
   .baseline { gap:10px }
   .baseline h1 { font-size:clamp(22px,6.6vw,28px) }
@@ -320,7 +323,6 @@ input[type="checkbox"] { flex:none; height:17px; width:17px; margin:3px 0 0; acc
   .wrap { width:calc(100% - 24px) }
   .filters { gap:4px }
   .filters .chip { padding-inline:3px }
-  .filters .sort { top:0 }
   #topics svg { display:none }
   .baseline { gap:7px }
   .interact { gap:7px }

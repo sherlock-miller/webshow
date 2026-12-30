@@ -50,6 +50,7 @@ export function createSubmissions(store, sample, reviewed = []) {
       name: text(input.name, '作品名称', 60),
       author: text(input.author, '作者署名', 40),
       type: choice(input.type, '作品类型', submissionChoices.type),
+      language: choice(input.language ?? '未标注', '原站语言', submissionChoices.language),
       device: choice(input.device, '适用设备', submissionChoices.device),
       login: choice(input.login, '登录要求', submissionChoices.login),
       description: text(input.description, '推荐理由', 240),
@@ -136,10 +137,10 @@ export function createSubmissions(store, sample, reviewed = []) {
 
   function feed() {
     return store.all().filter((item) => item.status === 'active').map((item) => {
-      const { id, url, revision, name, author, type, device, login, description, task, expected } = item
+      const { id, url, revision, name, author, type, language = '未标注', device, login, description, task, expected } = item
       const demo = item.url === sample.url
       return {
-        id, url: demo ? sample.preview : url, name, author, type, device, login, description, task, expected,
+        id, url: demo ? sample.preview : url, name, author, type, language, device, login, description, task, expected,
         external: !demo, theme: demo ? 'sampling' : 'external', version: revision, previewVersion: revision,
         address: demo ? '示例 · ' + url.slice('https://'.length) : undefined,
       }

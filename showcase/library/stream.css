@@ -4,8 +4,15 @@
 }
 #enterFlow { margin-left:auto }
 #enterFlow:hover, #nextSite:enabled:hover { background:#d4ffaa }
-#settings { margin:auto }
+#settings { margin:auto; max-height:90dvh; overflow:auto; overscroll-behavior:contain }
 #settings h2 { font-size:23px }
+#settings h2 + label { margin-top:16px }
+#settings select {
+  margin-left:auto; max-width:68%; padding:8px 10px; background:var(--paper); color:var(--light);
+  font:inherit; font-size:15px; min-height:42px; border:1px solid var(--edge); border-radius:10px; cursor:pointer
+}
+#settings select:disabled { cursor:default; opacity:.6 }
+#settings #languageHint { margin-top:4px; color:var(--green) }
 #settings .close { float:right; padding:6px 12px; min-height:38px }
 #settings p { font-size:14px; color:var(--soft); margin:15px 0; line-height:1.75 }
 #settings #stats { color:var(--green) }
@@ -24,7 +31,8 @@ html:has(.flow) { scrollbar-gutter:auto; overflow:hidden }
 #flowBar, #flowNav { min-height:68px; padding:10px 0; font-size:15px }
 #flowBar button, #signals button, #backSite { min-height:42px; padding:7px 3px }
 #scope, #hint, #tune { font-size:14px; color:var(--mute) }
-#scope { font-variant-numeric:tabular-nums }
+#scope { font-variant-numeric:tabular-nums; text-overflow:ellipsis; white-space:nowrap; overflow:hidden }
+#flowBar button { flex-shrink:0 }
 #flowBar button:hover, #signals button:hover, #backSite:enabled:hover { color:var(--green) }
 .flow #spot {
   width:100%; max-height:720px; align-self:center; height:100%;
@@ -69,6 +77,8 @@ html:has(.flow) { scrollbar-gutter:auto; overflow:hidden }
   #nextSite, #backSite { padding:11px 17px; font-size:14px }
 }
 @media(max-width:370px) {
+  #settings { padding:15px; font-size:14px }
+  #settings select { padding-inline:6px; font-size:14px }
   .mast #enterFlow { font-size:13px; padding:8px 11px }
   .mast h1 { font-size:23px }
   .mast #size { font-size:11px }
@@ -80,6 +90,10 @@ html:has(.flow) { scrollbar-gutter:auto; overflow:hidden }
   #nextSite, #backSite { padding-inline:13px }
 }
 @media(max-height:650px) {
+  #settings p { margin-block:9px; line-height:1.55 }
+  #settings h2 + label { margin-top:10px }
+  #settings label { padding-block:5px }
+  #resetPrefs { margin-top:4px }
   .flow .copy { padding-block:13px }
   .flow #reason { margin-bottom:6px }
   .flow #title { font-size:23px }

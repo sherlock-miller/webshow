@@ -9,7 +9,7 @@ const base = 'https://sherlock-miller.github.io/webshow/'
 
 test('公开选刊仅含静态资源，分享图和页面使用相同站点', async () => {
   assert.deepEqual((await readdir(root)).sort(),
-    ['.nojekyll', 'app.js', 'comments.js', 'community.css', 'community.html', 'community.js', 'cover.png', 'index.html', 'library', 'mark.svg', 'picks.js', 'prints.js', 'style.css'])
+    ['.nojekyll', 'app.js', 'comments.js', 'community.css', 'community.html', 'community.js', 'cover.png', 'index.html', 'languages.js', 'library', 'mark.svg', 'picks.js', 'prints.js', 'style.css'])
   const html = await readFile(new URL('index.html', root), 'utf8')
   assert.ok(html.includes(base + 'cover.png'))
   assert.doesNotMatch(html, /<iframe|<base\b|<script [^>]*src="https?:|<img [^>]*src="https?:|http:\/\//i)
@@ -80,6 +80,36 @@ test('公开选刊只展示原站入口，浏览、筛选、分享和本机收�
   assert.equal(await url(), entries[1].url)
   await p.keyboard.press('ArrowLeft')
   assert.equal(await url(), entries[0].url)
+})
+
+test('选刊的站点语言与主题、收藏、换站和连续逛入口联动', async t => {
+  const p = await setup(t)
+  await p.goto(index)
+  await p.selectOption('#lang','中文')
+  const zh = await p.evaluate(()=>items.map(p=>p.id))
+  assert.ok(zh.includes('pond') && !zh.includes('moon'))
+  assert.equal(await p.locator('#cards button').count(),zh.length)
+  assert.match(await p.innerText('#cards'),/英文（可选中文）/)
+  assert.equal(new URLSearchParams(new URL(await p.locator('.stream-link').evaluate(a=>a.href)).hash.slice(1)).get('lang'),'中文')
+  await p.locator('#filters').getByText('闯关',{exact:true}).click()
+  assert.equal(await p.getAttribute('#visit','href'),'https://flexboxfroggy.com/')
+  assert.ok(await p.isDisabled('#shuffle'))
+  await p.click('#save')
+  await p.locator('#filters').getByText('收藏',{exact:true}).click()
+  await p.selectOption('#lang','英文')
+  assert.equal(await p.locator('#cards button').count(),1)
+  await p.selectOption('#lang','多语言')
+  await p.reload()
+  assert.equal(await p.inputValue('#lang'),'多语言')
+  assert.equal(await p.getAttribute('#visit','href'),'https://flexboxfroggy.com/')
+  await p.selectOption('#lang','日文')
+  assert.match(await p.innerText('#kind'),/可选日文/)
+  assert.match(await p.innerText('#cards'),/英文（可选日文）/)
+  await p.click('#share')
+  assert.equal(await p.inputValue('#link'),base+'#work-pond')
+  await p.keyboard.press('Escape')
+  await p.goto(index+'#work-moon')
+  await p.waitForFunction(()=>$('lang').value==='' && current.id==='moon')
 })
 
 test('各宽度可切换作品，触摸滑动有效，过期后停止分发', async t => {

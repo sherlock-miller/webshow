@@ -36,7 +36,7 @@ export function renderReview(data, refresh) {
   function review(item, approve) {
     const fields = [
       link(item.url, item.url),
-      hint(item.author + ' · ' + item.device + ' · ' + item.login),
+      hint([item.author, item.language, item.device, item.login].join(' · ')),
       text('操作　' + item.task),
       text('预期　' + item.expected),
     ]

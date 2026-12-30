@@ -31,7 +31,7 @@ const fresh = site => site.expiry > Date.now()
 const byHost = new Map()
 let all = []
 let saved = new Set()
-let items = [], featured, topic = '', onlySaved = false, page = 1, seen = new Set()
+let items = [], languagePool = [], featured, topic = '', onlySaved = false, page = 1, seen = new Set()
 let timer, stream, circles
 function notify(text) {
   el('toast').textContent = text
@@ -93,9 +93,10 @@ function readCatalogue() {
     const dest = new URL(url)
     if (dest.protocol !== 'https:' || dest.username || dest.password || dest.port || dest.search || dest.hash || !Object.hasOwn(themes,category) || !Object.hasOwn(sources,source)) return
     const host = dest.hostname.replace(/^www\./,'')
-    const site = {url,title,topic:category,lang,source,ref,date,tags,note,host,campus,
+    const languages = siteLanguage.read(lang)
+    const site = {url,title,topic:category,lang:languages[0],languages,source,ref,date,tags,note,host,campus,
       expiry: expiryFor(date),
-      terms: normalize([url,title,category,lang,sources[source],...tags,note].join(' '))}
+      terms: normalize([url,title,category,...languages,languages.length>1?'多语言':'',sources[source],...tags,note].join(' '))}
     if (fresh(site)) byHost.set(host,site)
   }
   for (const row of webshowSites) add(row)
@@ -110,7 +111,6 @@ function readCatalogue() {
     const list = JSON.parse(localStorage.getItem(storageKey))
     if (Array.isArray(list)) saved = new Set(list.filter(h => byHost.has(h)))
   } catch { /* Always support in-memory bookmarks. */ }
-  for (const lang of ['中文','英文','其他']) el('lang').add(new Option(lang,lang))
   for (const [code,name] of Object.entries(sources)) el('source').add(new Option(name,code))
   for (const label of ['',...Object.keys(themes)]) {
     const b = button('',label || '全部',() => { topic = label; filter() })
@@ -138,25 +138,28 @@ function restore() {
     return
   }
   el('q').value = (params.get('q') || '').slice(0,120)
-  for (const k of ['lang','source']) el(k).value = params.get(k) || ''
+  el('source').value = params.get('source') || ''
   if (circles.current?.id) el('source').value=''
   topic = Object.hasOwn(themes,params.get('topic')) ? params.get('topic') : ''
   onlySaved = params.get('fav')==='1'
   const host = params.get('site')
-  filter(byHost.get(host), Number(params.get('page')) || 1, false)
+  filter(byHost.get(host), Number(params.get('page')) || 1, false, params.get('lang') || '')
   if (params.get('flow')==='1') stream.enter(host ? featured : null)
   if (host && host!==featured?.host) notify('这条收录已不可用，试试其他网站。')
 }
-function filter(preferred, target=1, update=true) {
+function filter(preferred, target=1, update=true, language=el('lang').value) {
   const words = normalize(el('q').value).split(/\s+/).filter(Boolean)
-  const lang = el('lang').value, src = el('source').value
+  const src = el('source').value
   const now = Date.now()
   all = all.filter(s => s.expiry > now)
   const pool = circles.pool()
   circles.showResources()
   el('size').textContent = format(pool.length)+' 个网站 · 原站直达'
-  items = pool.filter(s => (!onlySaved || saved.has(s.host)) && (!topic || topic===s.topic) &&
-    (!lang || lang===s.lang) && (!src || src===s.source) && words.every(w => s.terms.includes(w)))
+  languagePool = pool.filter(s => (!onlySaved || saved.has(s.host)) && (!topic || topic===s.topic) &&
+    (!src || src===s.source) && words.every(w => s.terms.includes(w)))
+  siteLanguage.options(el('lang'),languagePool,language,true)
+  const lang = el('lang').value
+  items = lang ? languagePool.filter(s=>siteLanguage.matches(s.languages,lang)) : languagePool
   const topics=circles.current && new Set(pool.map(s=>s.topic))
   for (const b of el('topics').children) {
     b.hidden=!!topics && !!b.value && b.value!==topic && !topics.has(b.value)
@@ -171,7 +174,7 @@ function filter(preferred, target=1, update=true) {
   show(items.includes(preferred) ? preferred : items[0])
   showPage(target,update)
   el('enterFlow').disabled=!items.length
-  if (stream.active) stream.enter(featured)
+  if (stream.active) stream.enter(items.includes(preferred) ? preferred : null)
 }
 function show(s, artwork) {
   featured=s
@@ -179,13 +182,16 @@ function show(s, artwork) {
   el('random').disabled=items.length<2
   if (!s) {
     el('open').removeAttribute('href')
-    for (const k of ['title','blurb','origin','meta','art']) el(k).replaceChildren()
+    for (const k of ['title','blurb','origin','meta','art','translations']) el(k).replaceChildren()
     return
   }
   seen.add(s.host)
   el('art').innerHTML=artwork || localArt(s,true)
-  el('meta').textContent=s.topic+'  ·  '+s.lang
+  el('meta').textContent=s.topic+'  ·  '+siteLanguage.label(s.languages,el('lang').value)
+  el('meta').title=s.languages.join('、')
   el('title').textContent=s.title
+  el('translations').hidden=s.languages.length<2
+  el('translations').textContent=s.languages.length>1 ? '原站另有'+s.languages.slice(1).join('、')+'入口' : ''
   el('blurb').textContent=s.note || s.tags.join('  ·  ')
   el('blurb').hidden=!(s.note || s.tags.length)
   if (s.campus) {
@@ -236,7 +242,8 @@ function card(s) {
   const head=node('div','head')
   const label=node('span','category')
   label.innerHTML=localArt(s,false)
-  label.append(s.topic+' · '+s.lang)
+  label.append(s.topic+' · '+siteLanguage.label(s.languages,el('lang').value))
+  label.title=s.languages.join('、')
   const star=button('star','',()=>save(s))
   star.innerHTML='<svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-5-7 5V4a1 1 0 0 1 1-1z"/></svg>'
   star.dataset.host=s.host

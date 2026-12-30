@@ -50,7 +50,11 @@ test('网站库只包含静态公开资源，所有记录均有来源、日期�
     hosts.add(host)
     assert.ok(!titles.has(title.toLowerCase()),title)
     titles.add(title.toLowerCase())
-    assert.ok(title.length>=2 && topic && ['中文','英文','其他'].includes(lang))
+    assert.ok(title.length>=2 && topic)
+    const languages=lang.split('、')
+    assert.equal(new Set(languages).size,languages.length)
+    assert.ok(['其他','未标注'].includes(lang) || languages.every(l=>
+      ['中文','英文','日文','德文','韩文','法文','西班牙文','葡萄牙文','俄文'].includes(l)),lang)
     assert.ok(['W','R','C','H','A','L','K','T','D','U'].includes(src))
     if (src==='U') {
       const evidence=new URL(ref)
@@ -282,7 +286,8 @@ test('连续逛 · 触屏手势、键盘、分享、评论、回退与刷新保�
   assert.equal(await p.getAttribute('#like','aria-pressed'),'true')
   assert.equal(await p.getAttribute('#bookmark','aria-pressed'),'true')
   await p.click('#nextSite')
-  assert.equal(await p.locator('#meta').innerText(),'互动游戏 · 英文')
+  assert.match(await p.locator('#meta').innerText(),/^互动游戏 · .*英文/)
+  assert.ok(await p.evaluate(()=>featured.languages.includes('英文')))
   const last=await current()
   await p.keyboard.press('Escape')
   assert.equal(await current(),last)
@@ -358,6 +363,138 @@ test('连续逛 · 相同随机序列下喜欢、收藏和打开的主题优先�
     return [choose('none'),choose('like'),choose('save'),choose('open'),choose('like',false)]
   })
   assert.deepEqual(picks,['互动游戏','地图旅行','地图旅行','地图旅行','互动游戏'])
+})
+
+test('网站库 · 语言按可用版本分类，数量随范围更新，双语站不重复，旧链接可用',async t=>{
+  const p=await setup(t)
+  const names=await p.evaluate(()=>siteLanguage.names)
+  for (const name of [...names,'多语言']) {
+    const rows=entries.filter(r=>name==='多语言'?r[3].includes('、'):r[3].split('、').includes(name))
+    if (!rows.length) continue
+    const option=p.locator('#lang option[value="'+name+'"]')
+    assert.equal(await option.textContent(),name+' · '+rows.length.toLocaleString('en-US'))
+    await p.selectOption('#lang',name)
+    assert.deepEqual(await p.evaluate(()=>items.map(s=>s.url)),rows.map(s=>s[0]))
+  }
+  await p.fill('#q','flexboxfroggy.com')
+  for (const name of ['英文','中文','多语言']) {
+    await p.selectOption('#lang',name)
+    assert.equal(await p.locator('#grid .entry').count(),1)
+    assert.equal(await p.getAttribute('#open','href'),'https://flexboxfroggy.com/')
+    assert.equal(await p.locator('#lang option[value="中文"]').textContent(),'中文 · 1')
+  }
+  await p.click('#clear')
+  await p.goto(index+'#lang=其他')
+  await p.waitForFunction(()=>el('lang').value==='其他')
+  assert.ok(await p.evaluate(()=>items.every(s=>!['中文','英文','未标注'].includes(s.lang))))
+  assert.ok(await p.evaluate(()=>items.some(s=>s.host==='seaside-station.com')))
+  await p.goto(index+'#circle=zju&lang=zh-Hant')
+  await p.waitForFunction(()=>el('lang').value==='中文')
+  const expected=campuses.find(c=>c.id==='zju').sites.filter(s=>s.lang.includes('中文'))
+  assert.deepEqual(await p.evaluate(()=>items.map(s=>s.url)),expected.map(s=>s.url))
+  await p.goto(index+'#circle=zju&lang=de')
+  await p.waitForFunction(()=>el('lang').value==='德文')
+  assert.equal(await p.getAttribute('#open','href'),null)
+  assert.ok(await p.isDisabled('#enterFlow'))
+  await p.click('#clear')
+  assert.ok(await p.evaluate(()=>items.length && items.every(s=>s.campus.id==='zju')))
+})
+
+test('连续逛 · 只看覆盖语言偏好，切换后不跨范围，分享和清除不带出个人偏好',async t=>{
+  const p=await setup(t)
+  await p.setViewportSize({width:320,height:568})
+  await p.click('#enterFlow')
+  await p.click('#tune')
+  const current=await p.evaluate(()=>featured.languages[0])
+  await p.selectOption('#recommendLang',current)
+  assert.ok((await p.textContent('#reason')).includes('优先推荐 · '+current))
+  await p.selectOption('#recommendLang','off')
+  assert.doesNotMatch(await p.textContent('#reason'),/优先推荐|浏览器语言|阅读偏好/)
+  await p.selectOption('#recommendLang','中文')
+  await p.selectOption('#flowLang','日文')
+  assert.ok(await p.isDisabled('#recommendLang'))
+  assert.match(await p.innerText('#languageHint'),/只看日文/)
+  assert.ok(await p.evaluate(()=>el('settings').scrollWidth<=el('settings').clientWidth))
+  await p.keyboard.press('Escape')
+  assert.equal(new URLSearchParams(new URL(p.url()).hash.slice(1)).get('lang'),'日文')
+  assert.ok(await p.isDisabled('#backSite'))
+  const round=await p.evaluate(()=>Array.from({length:items.length},()=>{
+    const host=featured.host
+    if (!featured.languages.includes('日文')) throw Error(host)
+    el('nextSite').click()
+    return host
+  }))
+  assert.equal(new Set(round).size,round.length)
+  assert.ok(round.length>1)
+  await p.reload()
+  await p.click('#tune')
+  assert.equal(await p.inputValue('#flowLang'),'日文')
+  assert.equal(await p.inputValue('#recommendLang'),'中文')
+  await p.selectOption('#flowLang','')
+  await p.uncheck('#personalize')
+  assert.ok(await p.isDisabled('#recommendLang'))
+  await p.check('#personalize')
+  assert.ok(await p.isEnabled('#recommendLang'))
+  await p.selectOption('#recommendLang','英文')
+  await p.keyboard.press('Escape')
+  await p.click('#share')
+  assert.match(await p.inputValue('#link'),/\/library\/#site=[\w.-]+$/)
+  await p.keyboard.press('Escape')
+  await p.reload()
+  await p.click('#tune')
+  assert.equal(await p.inputValue('#recommendLang'),'英文')
+  await p.click('#resetPrefs')
+  await p.click('#tune')
+  assert.equal(await p.inputValue('#recommendLang'),'auto')
+})
+
+test('连续逛 · 固定随机序列比较浏览器语言、反馈、明确偏好和关闭偏好',async t=>{
+  const p=await setup(t)
+  await p.addInitScript(()=>Object.defineProperty(navigator,'language',{value:'zh-TW'}))
+  await p.reload()
+  const result=await p.evaluate(()=>{
+    const key='webshow-stream-v1'
+    const sample=lang=>all.filter(s=>s.topic==='编程技术' && s.lang===lang && s.languages.length===1 && !s.note).slice(0,140)
+    const zh=sample('中文'), en=sample('英文')
+    const mostlyEnglish=[zh[0],...en]
+    const preferEnglish=siteLanguage.profile([],'英文')
+    Math.random=()=>0.99
+    const exploreAll=siteLanguage.draw(mostlyEnglish,preferEnglish)===mostlyEnglish
+    Math.random=()=>0
+    const boostOnly=siteLanguage.draw(mostlyEnglish,preferEnglish).every(s=>s.lang==='英文')
+    const fallback=siteLanguage.draw(zh,preferEnglish)===zh
+    items=[...zh,...en]
+    const count=(language,personal=true,feedback=false)=>{
+      const hosts=feedback ? en.slice(0,6).map(s=>s.host) : []
+      localStorage.setItem(key,JSON.stringify({personal,language,liked:hosts.slice(0,2)}))
+      sessionStorage.setItem(key,JSON.stringify({opened:hosts.slice(2,4)}))
+      saved=new Set(hosts.slice(4))
+      let seed=63
+      Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/2**32)
+      const deck=createStream()
+      deck.enter()
+      const hostsSeen=new Set()
+      let chinese=0
+      for(let i=0;i<120;i++){
+        if(featured.lang==='中文') chinese++
+        hostsSeen.add(featured.host)
+        el('nextSite').click()
+      }
+      if(hostsSeen.size!==120) throw Error('重复推荐')
+      deck.leave()
+      return chinese
+    }
+    return {
+      exploreAll,boostOnly,fallback,
+      auto:count('auto'),learned:count('auto',true,true),manual:count('中文',true,true),
+      english:count('英文'),neutral:count('off'),disabled:count('中文',false,true)
+    }
+  })
+  assert.ok(result.exploreAll && result.boostOnly && result.fallback)
+  assert.equal(result.neutral,result.disabled)
+  assert.ok(result.auto>result.neutral && result.learned<result.neutral, JSON.stringify(result))
+  assert.ok(result.manual>result.auto && result.manual<120, JSON.stringify(result))
+  assert.ok(result.english>0 && result.english<result.neutral,JSON.stringify(result))
 })
 
 test('连续逛 · 直接进入、禁用存储、宽窄屏切换和到期撤下',async t=>{

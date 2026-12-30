@@ -4,6 +4,8 @@
 
 [Start browsing one site at a time](https://sherlock-miller.github.io/webshow/library/#flow=1). Swipe up to move on or down to revisit a site. On a computer, use the mouse wheel or arrow keys. The feed uses local likes, bookmarks and recent opens. Turn personalization off or clear your preferences under **偏好设置**. Only opening a link loads the original website.
 
+In the [local directory](../showcase/library/index.html), choose **英文** under **全部语言** to see only websites that offer English. Some sites open in another language and have their own language menu. For a mix of languages, keep **全部语言** and choose **优先英文** under **连续逛 → 偏好设置 → 推荐语言**. The automatic setting starts with your browser language and adapts to your likes, bookmarks and recent visits.
+
 How far would you have to scroll to reach Earth if the Moon were a single pixel? [Start at the Sun](https://sherlock-miller.github.io/webshow/#work-moon). Each card offers a small thing to try, credits the creator and leads directly to the original site. The collection is in Chinese. Look for **打开原站 ↗** to visit a site or **下一个 →** to move on.
 
 As AI makes it easier to turn a single idea into a working page, who will find it a month after launch? We want to help readers discover things they would never have thought to search for. If they bookmark the creator’s URL and go back directly, that counts as a win.

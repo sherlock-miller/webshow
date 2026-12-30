@@ -95,8 +95,8 @@ function seed(db) {
   const insert = db.prepare(`INSERT INTO works
     (id,url,data,kind,status,updated,reviewed,next_check) VALUES(?,?,?,?,?,?,?,?)`)
   const now = Date.now()
-  for (const { id, name, type, device, description, task } of catalog) {
-    const data = { name, type, device, description, task, author: 'Webshow', login: '无需登录', expected: '' }
+  for (const { id, name, type, language, device, description, task } of catalog) {
+    const data = { name, type, language, device, description, task, author: 'Webshow', login: '无需登录', expected: '' }
     insert.run(id, '/lab/' + id, JSON.stringify(data), 'lab', 'active', now, now, null)
   }
   for (const { id, url, reviewedAt, reviewNote, role, ...data } of reviewedSubmissions) {

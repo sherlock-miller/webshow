@@ -101,6 +101,7 @@ nav { display: flex; gap: 25px; align-self: stretch; }
 .filters { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 18px; }
 .filter { background: transparent; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; white-space: nowrap; font-size: 13px; }
 .filter.selected { background: #273121; color: var(--accent); border-color: #4c6138; }
+#lang { background:var(--surface); color:var(--text); margin-left:auto; cursor:pointer; min-width:0; }
 .filter:hover, .nav-item:hover { color: var(--text); }
 .device-note {
   display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 12px;

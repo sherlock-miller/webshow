@@ -43,7 +43,7 @@ export function entry(item) {
     'panel',
     title,
     hint(
-      [item.author, item.type, item.device, '第 ' + item.revision + ' 版', time(item.updated)].join(' · ')
+      [item.author, item.type, item.language, item.device, '第 ' + item.revision + ' 版', time(item.updated)].join(' · ')
     ),
     text(item.description),
     link(item.url, item.url)
@@ -116,8 +116,9 @@ export function renderStudio(items, refresh) {
       }),
       el(
         'div',
-        'triplet',
+        'pair',
         field('作品类型', 'type', choices('type')),
+        field('原站语言', 'language', choices('language')),
         field('适用设备', 'device', choices('device')),
         field('登录要求', 'login', choices('login'))
       ),
@@ -136,7 +137,7 @@ export function renderStudio(items, refresh) {
     node.oninput = () => {
       const v = Object.fromEntries(new FormData(node))
       preview.lastChild.replaceChildren(
-        hint(v.type + ' · ' + v.device + ' · ' + v.login),
+        hint([v.type, v.language, v.device, v.login].join(' · ')),
         el('h3', '', v.name || '作品名称'),
         hint(v.author || '作者署名'),
         text(v.description || '推荐理由'),

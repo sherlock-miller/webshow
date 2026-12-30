@@ -295,6 +295,12 @@ def extract(url, text):
         raise Skip("opt-out")
     title = tidy(doc.findtext(".//title", "") or meta.get("og:title", ""))
     lang = doc.get("lang", "").lower()[:8]
+    # Keep language codes only. Never visit or export alternate URLs.
+    alternates = sorted({
+        link.get("hreflang").strip().lower()[:16]
+        for link in doc.xpath("//head/link[@hreflang and @href]")
+        if "alternate" in link.get("rel", "").lower().split()
+    })
     desc = tidy(meta.get("description", "") or meta.get("og:description", ""))[:300]
     etree.strip_elements(
         doc,
@@ -319,6 +325,7 @@ def extract(url, text):
         "title": title[:200],
         "description": desc,
         "lang": lang,
+        "alternates": alternates,
         "chars": len(body),
         "body": body[:5000],
         "links": len(links),

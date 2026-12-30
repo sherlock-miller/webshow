@@ -19,6 +19,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
+  <script defer src="languages.js"></script>
   <script defer src="picks.js"></script>
   <script defer src="prints.js"></script>
   <script defer src="app.js"></script>
@@ -63,7 +64,12 @@
       <span class="review" id="review"></span>
     </div>
     <section id="index" aria-labelledby="collection">
-      <div class="index-head"><h2 id="collection">本期选刊</h2><div id="filters" role="group" aria-label="按主题筛选"></div></div>
+      <div class="index-head">
+        <div class="index-title"><h2 id="collection">本期选刊</h2>
+          <select id="lang" aria-label="按语言筛选"><option value="">全部语言</option></select>
+        </div>
+        <div id="filters" role="group" aria-label="按主题筛选"></div>
+      </div>
       <p id="empty" hidden></p>
       <div id="cards"></div>
     </section>

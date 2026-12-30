@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="library.css">
   <link rel="stylesheet" href="stream.css">
   <link rel="stylesheet" href="circles.css">
+  <script defer src="../languages.js"></script>
   <script defer src="campuses.js"></script>
   <script defer src="sites.js"></script>
   <script defer src="circles.js"></script>
@@ -76,6 +77,7 @@
         <p class="flow-only" id="reason"></p>
         <div class="eyebrow"><span id="meta"></span><button type="button" id="random">随机换一个 ↻</button></div>
         <h2 id="title" tabindex="-1" dir="auto" aria-live="polite"></h2>
+        <p id="translations" hidden></p>
         <p id="blurb"></p>
         <p id="origin"></p>
         <div class="options">
@@ -145,10 +147,16 @@
     <form method="dialog">
       <button class="close">关闭</button>
       <h2 id="prefTitle">推荐偏好</h2>
-      <p>喜欢、收藏和打开原站会增加同主题的推荐，也会穿插其他主题。选择「不感兴趣」会跳过这个站，并减少同类推荐。列表搜索不受影响。</p>
-      <p id="stats"></p>
-      <p>喜欢和不感兴趣只记在本浏览器。最近浏览与打开记录只留在当前标签页。清除后仍保留收藏。</p>
+      <label>本次只看<select id="flowLang" aria-label="本次只看"></select></label>
       <label><input type="checkbox" id="personalize"> 按兴趣推荐</label>
+      <label>推荐语言<select id="recommendLang" aria-describedby="languageHint">
+        <option value="auto">自动</option>
+        <option value="off">不限语言</option>
+      </select></label>
+      <p id="languageHint" role="status"></p>
+      <p>喜欢、收藏和打开原站会增加同主题推荐。「不感兴趣」会跳过该站，减少同类推荐。语言偏好不改变列表顺序。</p>
+      <p id="stats"></p>
+      <p>偏好只存在本浏览器，最近浏览和打开记录只留在本标签页。清除后仍保留收藏。</p>
       <button type="button" id="resetPrefs">清除偏好与浏览记录</button>
     </form>
   </dialog>

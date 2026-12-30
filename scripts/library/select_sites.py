@@ -156,14 +156,24 @@ shape = re.compile(
 )
 
 
+languages = {
+    "zh": "中文", "en": "英文", "ja": "日文", "de": "德文", "ko": "韩文",
+    "fr": "法文", "es": "西班牙文", "pt": "葡萄牙文", "ru": "俄文",
+}
+
+
+def primary_code(tag):
+    return re.split("[-_]", tag.lower().strip())[0]
+
+
 def language(r):
-    if key(r["url"]) in (
-        "nipponcolors.com",
-        "seaside-station.com",
-        "conservethesound.de",
-    ):
-        return "其他"
-    if key(r["url"]) in (
+    # These pages have sparse text or misleading document language attributes.
+    domain = key(r["url"])
+    if domain in ("nipponcolors.com", "seaside-station.com"):
+        return "日文"
+    if domain == "conservethesound.de":
+        return "德文"
+    if domain in (
         "imaginary.github.io",
         "concord.org",
         "kuku-kube.com",
@@ -171,7 +181,7 @@ def language(r):
         "zoomquilt.org",
     ):
         return "英文"
-    if key(r["url"]) in (
+    if domain in (
         "leoku.dev",
         "chvin.github.io",
         "compumuseum.com",
@@ -180,23 +190,23 @@ def language(r):
     ):
         return "中文"
     sample = r["title"] + " " + r["description"] + " " + r["body"][:1500]
-    code = r["lang"].split("-")[0]
-    if (
-        len(re.findall("[一-鿿]", sample)) > max(16, len(sample) * 0.16)
-        and len(re.findall("[ぁ-ヿ가-힣]", sample)) < 12
-    ):
+    code = primary_code(r["lang"])
+    kana = len(re.findall("[ぁ-ヿ]", sample))
+    hangul = len(re.findall("[가-힣]", sample))
+    han = len(re.findall("[一-鿿]", sample))
+    if (code == "ja" and kana) or kana > max(12, len(sample) * 0.05):
+        return "日文"
+    if (code == "ko" and hangul) or hangul > max(12, len(sample) * 0.05):
+        return "韩文"
+    if han > max(16, len(sample) * 0.16) and kana + hangul < 12:
         return "中文"
-    if code in ("ja", "ko") or len(re.findall("[ぁ-ヿ가-힣]", sample)) > 12:
-        return "其他"
-    if (
-        len(re.findall("[一-鿿]", sample)) > max(12, len(sample) * 0.075)
-        or code == "zh"
-        and re.search("[一-鿿]", sample)
-    ):
+    if code in languages and code not in ("zh", "en"):
+        return languages[code]
+    if han > max(12, len(sample) * 0.075) or (code == "zh" and han):
         return "中文"
     if (
         code == "en"
-        or code in ("", "us", "en_us")
+        or code in ("", "us")
         and len(
             re.findall(
                 r"\b(the|for|in|of|with|you|me|i|is|my|on|by|your|to|and|are|a|an|about)\b",
@@ -207,7 +217,44 @@ def language(r):
         >= 3
     ):
         return "英文"
-    return "其他"
+    if re.fullmatch("[a-z]{2,3}", code) and code not in ("zh", "und"):
+        return "其他"
+    return "未标注"
+
+
+# Look for a contiguous language menu, including footer menus. A mention
+# elsewhere on the page or a translated Webshow note isn't a language signal.
+menu_codes = {
+    "简体中文": "zh", "繁體中文": "zh", "繁体中文": "zh", "中文": "zh", "English": "en",
+    "日本語": "ja", "Deutsch": "de", "한국어": "ko", "Français": "fr",
+    "Español": "es", "Português": "pt", "Português(BR)": "pt",
+    "Português(PT)": "pt", "Русский": "ru",
+}
+# Other endonyms can occur between supported labels in a long menu.
+menu_continuations = set(
+    "Italiano Nederlands Català Galego Svenska Norsk Suomi Dansk Polski Česky Čeština "
+    "Slovenčina Magyar Română Български Eesti Latviešu Lietuvių Українська Српски Bosanski "
+    "Hrvatski Македонски Монгол хэл Ελληνικά Türkçe Azərbaycanca עברית العربية فارسی हिंदी "
+    "हिन्दी বাংলা తెలుగు தமிழ் ગુજરાતી සිංහල മലയാളം नेपाली Shqip Հայերեն پښتو اردو Tiếng "
+    "Việt ภาษาไทย Bahasa Indonesia Tagalog Yorùbá Afrikaans (Brasil) (Portugal) (España)".split()
+)
+
+
+def language_label(r, primary):
+    if primary in ("其他", "未标注"):
+        return primary
+    codes = {primary_code(tag) for tag in r.get("alternates", [])}
+    menu = set()
+    for word in re.split(r"[\s·|/]+", r["body"]) + [""]:
+        if word in menu_codes:
+            menu.add(menu_codes[word])
+        elif word not in menu_continuations:
+            if len(menu) > 1 and any(languages[code] == primary for code in menu):
+                codes.update(menu)
+            menu.clear()
+    return "、".join([primary] + [
+        name for code, name in languages.items() if code in codes and name != primary
+    ])
 
 
 def evaluate(record):
@@ -424,9 +471,10 @@ def evaluate(record):
     lang = language(r)
     if src == "D" and lang != "中文":
         return "language"
-    if lang == "其他" and not note:
+    # Naming additional languages must not bypass the existing review gate.
+    if lang not in ("中文", "英文") and not note:
         return "language"
-    return [url, title, topic, lang, src, ref, r["checked"], tags, note]
+    return [url, title, topic, language_label(r, lang), src, ref, r["checked"], tags, note]
 
 
 render_pass = {domain: date for domain, date, _ in rows("rendered.txt")}

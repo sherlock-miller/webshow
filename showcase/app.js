@@ -18,7 +18,7 @@ function notify(text) {
 
 let items = [], current, group = '全部', seen = new Set()
 const groups = ['全部', ...new Set(picks.map(p => p.category)), '收藏']
-const requested = () => picks.find(p => '#work-' + p.id === location.hash)
+const requested = () => picks.find(p => '#work-' + p.id === location.hash.split('&')[0])
 const recent = p => Date.now() < Date.parse(p.checked + 'T00:00:00+08:00') + 90 * 86400000
 const matches = p => recent(p) && (group === '全部' || group === p.category || group === '收藏' && saved.has(p.id))
 const artwork = (element, pick, prefix) => {
@@ -27,17 +27,19 @@ const artwork = (element, pick, prefix) => {
 }
 const tiles = new Map()
 for (const item of picks) {
+  item.languages = siteLanguage.read(item.language)
   const tile = document.createElement('button')
   const picture = document.createElement('span')
   const title = document.createElement('strong')
   const caption = document.createElement('span')
   artwork(picture, item, 'tile-' + item.id)
   title.textContent = item.title
-  caption.textContent = item.category + '  /  ' + new URL(item.url).hostname.replace(/^www\./, '')
+  caption.title = item.language
   tile.append(picture, title, caption)
   tile.onclick = () => show(item, { focus: true })
   tiles.set(item, tile)
 }
+$('lang').onchange = () => filter(group)
 for (const label of groups) {
   const button = document.createElement('button')
   button.textContent = label
@@ -51,12 +53,21 @@ for (const label of groups) {
   $('filters').append(button)
 }
 
-function filter(next, preferred = current, update = true) {
+function filter(next, preferred = current, update = true, language = $('lang').value) {
   group = next
-  items = picks.filter(matches)
+  const pool = picks.filter(matches)
+  siteLanguage.options($('lang'),pool,language,true)
+  const lang = $('lang').value
+  items = pool.filter(p=>siteLanguage.matches(p.languages,lang))
+  document.querySelector('.stream-link').href = 'library/index.html#flow=1'+(lang?'&lang='+encodeURIComponent(lang):'')
   seen.clear()
   for (const b of $('filters').children) b.setAttribute('aria-pressed', b.textContent === group)
-  $('cards').replaceChildren(...items.map(p => tiles.get(p)))
+  $('cards').replaceChildren(...items.map(p => {
+    const tile = tiles.get(p)
+    const host = new URL(p.url).hostname.replace(/^www\./, '')
+    tile.lastElementChild.textContent = p.category + ' · ' + siteLanguage.label(p.languages,lang) + '  /  ' + host
+    return tile
+  }))
   $('empty').hidden = !!items.length
   $('feature').hidden = $('switches').hidden = !items.length
   for (const b of document.querySelectorAll('.switch button')) b.disabled = items.length < 2
@@ -64,12 +75,14 @@ function filter(next, preferred = current, update = true) {
   else {
     current = null
     $('visit').removeAttribute('href')
-    $('empty').textContent = group === '收藏' ? '这里还没有可用的收藏。点「全部」挑一件，再按「收藏」。' : '本组正在复核，暂时没有可推荐的作品。'
+    $('empty').textContent = lang && pool.length ? '本组没有该语言的作品。请换一种语言或切回「全部语言」。' :
+      group === '收藏' ? '这里还没有可用的收藏。点「全部」挑一件，再按「收藏」。' : '本组正在复核，暂时没有可推荐的作品。'
     if (update) address('')
   }
 }
 
 function address(hash) {
+  if ($('lang').value) hash += (hash?'&':'#')+'lang='+encodeURIComponent($('lang').value)
   try { history.replaceState(null, '', location.pathname + location.search + hash) } catch { /* local preview */ }
 }
 function show(p, { focus = false, update = true } = {}) {
@@ -80,7 +93,8 @@ function show(p, { focus = false, update = true } = {}) {
   for (const [item, tile] of tiles) tile.setAttribute('aria-pressed', item === p)
   artwork($('picture'), p, 'cover')
   $('number').textContent = serial(items.indexOf(p) + 1) + ' / ' + serial(items.length)
-  $('kind').textContent = [p.category, p.language, p.device].join('  ·  ')
+  $('kind').textContent = [p.category, siteLanguage.label(p.languages,$('lang').value), p.device].join('  ·  ')
+  $('kind').title = p.language
   $('heading').textContent = p.title
   $('by').textContent = p.name + '  /  ' + p.author
   $('intro').textContent = p.intro
@@ -98,8 +112,9 @@ function show(p, { focus = false, update = true } = {}) {
 }
 function openShared() {
   const p = requested()
-  if (p && recent(p)) filter('全部', p, false)
-  else if (!current) filter('全部', null, false)
+  const lang = new URLSearchParams(location.hash.slice(1)).get('lang') || ''
+  if (p && recent(p)) filter('全部', p, false,lang)
+  else if (!current || lang) filter('全部', null, false,lang)
   if (p && !recent(p)) notify('这件作品已暂停推荐，等待复核。')
   else if (!p && location.hash.startsWith('#work-')) notify('找不到这条推荐，请看看其他作品。')
   if (p) $('feature').scrollIntoView({block:'start'})
@@ -148,7 +163,7 @@ $('share').onclick = async () => {
 document.addEventListener('keydown', event => {
   if (event.altKey || event.metaKey || event.ctrlKey || $('copy').open || !current) return
   if (!['ArrowRight','ArrowLeft'].includes(event.key)) return
-  if ($('feature').getBoundingClientRect().bottom < 0 || event.target.closest('#cards, #filters')) return
+  if ($('feature').getBoundingClientRect().bottom < 0 || event.target.closest('#cards, #filters, select')) return
   event.preventDefault()
   step(event.key === 'ArrowRight' ? 1 : -1)
 })

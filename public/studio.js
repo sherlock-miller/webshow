@@ -17,7 +17,7 @@ export function setupStudio({ request, element, offline, refreshFeed, showEntry,
     let host = ''
     try { host = new URL(field('url').value).hostname } catch { /* The address may still be incomplete. */ }
     el('preview-name').textContent = field('name').value.trim() || host || '你的作品名称'
-    el('preview-type').textContent = field('type').value || '作品类型'
+    el('preview-type').textContent = (field('type').value || '作品类型') + ' · ' + field('language').value
     el('preview-byline').textContent = [field('author').value.trim() || '作者署名', host].filter(Boolean).join(' · ')
     el('preview-description').textContent = field('description').value.trim() || '写下一句推荐理由，这里会显示读者看到的简介。'
   }
@@ -35,6 +35,7 @@ export function setupStudio({ request, element, offline, refreshFeed, showEntry,
   }
 
   function fill(values) {
+    field('language').value = values.language ?? '未标注'
     for (const key of ['url', 'role', 'name', 'author', 'type', 'device', 'login', 'description', 'task', 'expected']) {
       field(key).value = values[key]
     }
@@ -137,7 +138,7 @@ export function setupStudio({ request, element, offline, refreshFeed, showEntry,
     actionDialog(item, '审核投稿', '通过并收录', 'review',
       () => ({ decision: 'approve', content: content.checked, functional: functional.checked }),
       '审核通过。作品已出现在发现页。')
-    body.append(sourceLink(item), element('p', '', item.author + ' · ' + item.type + ' · ' + item.device + ' · ' + item.login),
+    body.append(sourceLink(item), element('p', '', [item.author, item.type, item.language ?? '未标注', item.device, item.login].join(' · ')),
       element('p', '', '核心操作　' + item.task), element('p', '', '预期结果　' + item.expected))
     const content = check('已核对内容、署名和授权')
     const functional = check('已完成核心操作并得到预期结果')

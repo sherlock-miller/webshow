@@ -18,7 +18,7 @@
 
 作者可以[从一个公开网址开始](https://github.com/sherlock-miller/webshow/issues/1)，说清楚「先试哪一步，会看到什么」。推荐卡保留作者、域名和直达链接。我们希望作者能从中获得真正到站、动手尝试、愿意收藏或回访的读者。作者可以自愿反馈来访情况，站内点开链接只能说明有人想去看看。
 
-读者现在可以从[连续逛](https://sherlock-miller.github.io/webshow/library/#flow=1)上下滑动换站，也可以从[选刊](https://sherlock-miller.github.io/webshow/)找到经过实测的玩法。网站库按本机兴趣调整主题比例，支持关闭个性化和撤销跳过。换卡时只预备 Webshow 的题图，读者主动打开后才加载外站。接下来用手机真机验证换卡有没有等待、读者能否一眼看懂可以做什么、从原站回来能否接着逛。
+读者现在可以从[连续逛](https://sherlock-miller.github.io/webshow/library/#flow=1)上下滑动换站，也可以从[选刊](https://sherlock-miller.github.io/webshow/)找到经过实测的玩法。网站库支持[按原站语言筛选和推荐](library.md#按原站语言找网站)，可在浏览器调整语言和主题偏好、关闭个性化或撤销跳过。换卡时只预备 Webshow 的题图，读者主动打开后才加载外站。接下来用手机真机验证换卡有没有等待、读者能否一眼看懂可以做什么、从原站回来能否接着逛。
 
 ### 长期提案 · 作者自愿提供可直接玩的迷你网页
 

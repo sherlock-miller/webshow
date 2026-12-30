@@ -56,6 +56,8 @@ const seen = new Set(Array.isArray(viewed) ? viewed.filter((id) => typeof id ===
 const shared = new URLSearchParams(location.search).get('work')
 let selection = shared || initial.id
 let category = shared ? '全部' : initial.filter || '全部'
+let language = !shared && siteLanguage.filters.includes(initial.language) ? initial.language : ''
+let preferredLanguage = 'auto'
 let showAll = !shared && initial.small === small.matches && initial.showAll === true
 let savedOnly = false,
   limit = 12,
@@ -70,6 +72,7 @@ let scroll = shared ? 0 : initial.scroll
 let preference = false
 let previousView
 const currentPreference = () => 'preference-' + (state.user?.id ?? 'guest')
+const matchesLanguage = site => !language || siteLanguage.matches(siteLanguage.of(site), language)
 const supports = (site) => site.device !== (small.matches ? '仅桌面' : '仅手机')
 const current = () => state.sites.find((site) => site.id === selection)
 const inDiscovery = () => !$('discover-page').hidden
@@ -111,12 +114,13 @@ function filtered() {
   const words = norm($('search').value.trim()).split(/\s+/)
   const topic = collections.find((c) => c.title === category)
   const matches = state.sites.filter((site) => {
-    if (savedOnly && !saved.has(site.id)) return false
+    if (!matchesLanguage(site) || savedOnly && !saved.has(site.id)) return false
     if (!(topic ? topic.match(site) : category === '全部' || category === site.type)) return false
     const source = norm(
       [
         site.name,
         site.type,
+        site.language,
         site.author,
         site.creator?.name,
         site.creator?.github,
@@ -131,18 +135,28 @@ function filtered() {
     )
     return words.every((word) => source.includes(word))
   })
+  let focus
   if (preference && !savedOnly) {
-    const relevant = new Set(
-      state.sites.filter((s) => saved.has(s.id) || state.likes.includes(s.id)).map((s) => s.type)
-    )
-    matches.sort((a, b) => Number(relevant.has(b.type)) - Number(relevant.has(a.type)))
+    const relevant = new Set(), signals = []
+    for (const site of state.sites) {
+      const weight = (saved.has(site.id) ? 2 : 0) + (state.likes.includes(site.id) ? 3 : 0)
+      if (weight) {
+        relevant.add(site.type)
+        signals.push([siteLanguage.of(site), weight])
+      }
+    }
+    focus = !language && siteLanguage.profile(signals,preferredLanguage)
+    const score = site => (relevant.has(site.type) ? 2 : 0) +
+      (focus && siteLanguage.of(site).includes(focus.name) ? (preferredLanguage==='auto' ? 1 : 3) : 0)
+    matches.sort((a, b) => score(b) - score(a))
   }
   const hidden = matches.filter((s) => !supports(s)).length
-  return { hidden, list: showAll ? matches : matches.filter(supports) }
+  return { hidden, list: showAll ? matches : matches.filter(supports), focus }
 }
 
-function reset() {
+function reset(keepLanguage = false) {
   $('search').value = ''
+  if (!keepLanguage) language = ''
   category = '全部'
   selection = null
   limit = 12
@@ -164,6 +178,20 @@ function filters() {
     node.ariaPressed = String(category === name)
     return node
   })
+  const lang = el('select', 'language-filter')
+  lang.id = 'lang'
+  lang.setAttribute('aria-label','按语言筛选')
+  siteLanguage.options(lang, state.sites.filter(s=>!savedOnly || saved.has(s.id)), language)
+  lang.onchange = () => {
+    language = lang.value
+    selection = null
+    limit = 12
+    paint()
+    $('lang').focus({preventScroll:true})
+  }
+  const controls = row(lang)
+  controls.classList.add('discovery-options')
+  buttons.push(controls)
   if (savedOnly) {
     const download = button(
       '导出收藏',
@@ -181,20 +209,30 @@ function filters() {
       'link sort'
     )
     download.disabled = !state.sites.some((s) => saved.has(s.id))
-    buttons.push(download)
+    controls.append(download)
   } else {
     const sort = button(
       preference ? '按兴趣优先' : '默认排序',
       () => {
+        const mode = el('select')
+        mode.add(new Option('自动','auto'))
+        mode.add(new Option('不限语言','off'))
+        for (const name of siteLanguage.names) mode.add(new Option('优先'+name,name))
+        mode.value = preferredLanguage
         modal(
           '作品排序',
           button('默认排序', () => choose(false)),
           hint('优先展示最近复核的独立网站，再展示站内作品。'),
+          el('label','field','推荐语言',mode),
           button('按兴趣优先', () => choose(true)),
-          hint('在浏览器中将与你收藏、点赞作品同类的内容排在前面。没有记录时保持默认排序。')
+          hint('按兴趣优先会参考收藏和点赞的作品类型。自动模式也会参考浏览器语言和常用语言。语言筛选始终优先。')
         )
         function choose(on) {
           preference = on
+          if (on) {
+            preferredLanguage = mode.value
+            local(currentPreference()+'-language', preferredLanguage)
+          }
           local(currentPreference(), on)
           selection = null
           close()
@@ -204,7 +242,7 @@ function filters() {
       'link sort'
     )
     sort.append(icon('next'))
-    buttons.push(sort)
+    controls.append(sort)
   }
   $('filters').replaceChildren(...buttons)
 }
@@ -230,7 +268,7 @@ function renderTiles(list) {
         el(
           'div',
           'tile-body',
-          el('small', '', site.type),
+          el('small', '', site.type + ' · ' + site.language),
           el('strong', '', site.name),
           el('span', '', site.author)
         ),
@@ -296,7 +334,7 @@ function paint() {
   $('address').textContent = site.external ? addr.host + addr.pathname : 'Webshow  /  ' + site.name
   $('address').title = site.url
   $('name').textContent = site.name
-  $('category').textContent = site.type
+  $('category').textContent = site.type + ' · ' + site.language
   $('source').textContent = site.external ? (site.verified ? '作者已认领' : site.creator ? '作者自荐' : '人工收录') : '本站作品'
   const person = site.creator
   $('author').replaceChildren(site.author)
@@ -322,11 +360,12 @@ function paint() {
 }
 
 function shuffle() {
-  const { list } = filtered()
+  const { list, focus } = filtered()
   if (list.length < 2) return
   const fresh = list.filter((site) => site.id !== selection && !seen.has(site.id))
   function choose(candidates) {
-    selection = candidates[Math.floor(Math.random() * candidates.length)].id
+    const pool = siteLanguage.draw(candidates, focus)
+    selection = pool[Math.floor(Math.random() * pool.length)].id
     paint()
   }
   if (fresh.length) return choose(fresh)
@@ -366,6 +405,7 @@ function remember() {
   if (ready && inDiscovery())
     tab('view', {
       filter: category,
+      language,
       id: selection,
       search: $('search').value,
       scroll: window.scrollY,
@@ -388,6 +428,8 @@ export function showWork(id) {
 export function display(savedPage = false) {
   saved = state.user ? new Set(state.saves) : readSaved([...saved])
   preference = Boolean(local(currentPreference()))
+  const mode = local(currentPreference()+'-language')
+  preferredLanguage = [...siteLanguage.names,'off'].includes(mode) ? mode : 'auto'
   if (previousView === undefined) {
     $('search').value = shared ? '' : initial.search || ''
     if (shared && !current()) {
@@ -423,11 +465,11 @@ export function setupDiscovery(refreshData) {
     modal(
       '主题合集',
       ...collections.map((c) => {
-        const count = state.sites.filter((site) => c.match(site) && (showAll || supports(site))).length
+        const count = state.sites.filter((site) => matchesLanguage(site) && c.match(site) && (showAll || supports(site))).length
         const node = button(
           '',
           () => {
-            reset()
+            reset(true)
             category = c.title
             close()
             paint()

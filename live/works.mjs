@@ -1,10 +1,20 @@
 import { randomUUID } from 'node:crypto'
 import { submissionChoices } from '../public/choices.js'
+import { catalog, reviewedSubmissions } from '../catalog.mjs'
 import { DAY, fail, logEvent, notify } from './db.mjs'
 import { digest, input, reviewer, token } from './auth.mjs'
 import { externalURL } from './probe.mjs'
 import { REVIEW_LIFE } from './checks.mjs'
 import { mergeDirectory } from './directory.mjs'
+
+// Older databases did not store language. Only the original seed entries
+// have a known fallback. Never infer a submitted site's language from its pitch.
+const seedLanguages = new Map([...catalog,...reviewedSubmissions].map(s=>[s.id,s.language]))
+function workData(row) {
+  const data = JSON.parse(row.data)
+  data.language ??= seedLanguages.get(row.id) ?? '未标注'
+  return data
+}
 
 function choice(value, choices) {
   if (!choices.includes(value)) fail(400, '请选择有效的投稿选项。')
@@ -16,6 +26,7 @@ function details(body) {
     name: input(body.name, '作品名称', 60),
     author: input(body.author, '署名', 40),
     type: choice(body.type, submissionChoices.type),
+    language: choice(body.language ?? '未标注', submissionChoices.language),
     device: choice(body.device, submissionChoices.device),
     login: choice(body.login, submissionChoices.login),
     task: input(body.task, '核心操作', 160),
@@ -89,7 +100,7 @@ export function feed(db, origin) {
     .all(Date.now() - REVIEW_LIFE)
     .map((row) => ({
       id: row.id,
-      ...JSON.parse(row.data),
+      ...workData(row),
       external: row.kind !== 'lab',
       url: new URL(row.url, origin).href,
       version: row.rev,
@@ -111,7 +122,7 @@ function privateWork(db, row) {
   return {
     id: row.id,
     url: row.url,
-    ...JSON.parse(row.data),
+    ...workData(row),
     role: row.kind,
     status: row.status,
     revision: row.rev,

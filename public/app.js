@@ -35,7 +35,7 @@ const local = storage('localStorage')
 // pointing to an item that disappeared when the file was reopened.
 const temporaryEntry = (id) => offline && id?.startsWith('entry-')
 if (temporaryEntry(session.getItem('webshow-current'))) {
-  for (const key of ['current', 'search', 'filter', 'scroll']) session.removeItem('webshow-' + key)
+  for (const key of ['current', 'search', 'filter', 'language', 'scroll']) session.removeItem('webshow-' + key)
 }
 const labels = { pending: '等待首检', active: '推荐中', paused: '已暂停', ready: '复检通过 · 待恢复' }
 const filters = ['全部', ...submissionChoices.type, '收藏']
@@ -64,6 +64,9 @@ function readSaved() {
 }
 let saved = readSaved()
 let filter = session.getItem('webshow-filter')
+let language = session.getItem('webshow-language') || ''
+const languagesOf = site => (site.language || '未标注').split('、')
+const matchesLanguage = site => !language || languagesOf(site).includes(language)
 if (!filters.includes(filter) && !topics.some((topic) => topic.name === filter)) filter = '全部'
 byId('search').value = session.getItem('webshow-search') || ''
 let returnY = Number(session.getItem('webshow-scroll'))
@@ -89,7 +92,7 @@ function normalize(value) {
 function indexSite(site) {
   const memberships = topics.filter((topic) => topic.themes.includes(site.theme))
   const fields = [site.name, site.author, site.type, site.description, site.task, site.expected,
-    site.device, site.login || '无需登录', site.address ?? site.url, ...memberships.map((topic) => topic.name)]
+    site.language, site.device, site.login || '无需登录', site.address ?? site.url, ...memberships.map((topic) => topic.name)]
   return [site.id, normalize(fields.join(' '))]
 }
 
@@ -103,7 +106,7 @@ function results() {
   const matches = sites.filter((site) => {
     const matchesFilter = topic ? topic.themes.includes(site.theme)
       : filter === '全部' || filter === site.type || (filter === '收藏' && saved.has(site.id))
-    return matchesFilter && words.every((word) => searchIndex.get(site.id).includes(word))
+    return matchesFilter && matchesLanguage(site) && words.every((word) => searchIndex.get(site.id).includes(word))
   })
   const compatible = matches.filter(suitsScreen)
   return { visible: includeOtherDevices ? matches : compatible, restricted: matches.length - compatible.length }
@@ -180,7 +183,7 @@ function renderFeed() {
   const url = new URL(site.url)
   byId('address').textContent = site.address ?? url.host + url.pathname
   byId('address').title = site.address ?? site.url
-  byId('category').textContent = site.type
+  byId('category').textContent = site.type + ' · ' + site.language
   byId('work-name').textContent = site.name
   byId('author').textContent = site.author
   byId('description').textContent = site.description
@@ -197,7 +200,7 @@ function renderFeed() {
     const art = element('span', `tile-art ${item.theme}`)
     art.setAttribute('aria-hidden', 'true')
     const copy = element('span', 'tile-copy')
-    copy.append(element('small', '', item.type), element('strong', '', item.name))
+    copy.append(element('small', '', item.type + ' · ' + item.language), element('strong', '', item.name))
     tile.append(art, copy, element('span', 'tile-arrow', '↗'))
     tile.onclick = () => {
       select(item.id)
@@ -226,6 +229,10 @@ async function fetchJSON(path, method = 'GET', body) {
 function displaySites(next) {
   feedLoaded = true
   sites = next
+  const languages = new Set(sites.flatMap(languagesOf))
+  if (language) languages.add(language)
+  lang.replaceChildren(new Option('全部语言',''), ...[...languages].map(name => new Option(name,name)))
+  lang.value = language
   searchIndex = new Map(sites.map(indexSite))
   updateTopics()
   renderFeed()
@@ -395,7 +402,7 @@ const topicButtons = topics.map((topic) => {
 
 function updateTopics() {
   for (const { topic, count, button } of topicButtons) {
-    const total = sites.filter((site) => topic.themes.includes(site.theme) && (includeOtherDevices || suitsScreen(site))).length
+    const total = sites.filter((site) => matchesLanguage(site) && topic.themes.includes(site.theme) && (includeOtherDevices || suitsScreen(site))).length
     button.disabled = !total
     button.ariaPressed = String(filter === topic.name)
     count.textContent = total + ' 个作品'
@@ -411,6 +418,18 @@ function setDeviceMode(includeAll) {
 byId('device-toggle').onclick = () => setDeviceMode(!includeOtherDevices)
 narrowScreen.addEventListener('change', () => setDeviceMode(false))
 
+const lang = element('select', 'filter')
+lang.id = 'lang'
+lang.setAttribute('aria-label','按语言筛选')
+function changeLanguage(value) {
+  language = lang.value = value
+  session.setItem('webshow-language', value)
+}
+lang.onchange = () => {
+  changeLanguage(lang.value)
+  updateTopics()
+  renderFeed()
+}
 function renderFilters() {
   const topic = topics.find(({ name }) => name === filter)
   byId('topics-open').ariaPressed = String(Boolean(topic))
@@ -422,13 +441,14 @@ function renderFilters() {
     option.ariaPressed = String(name === filter)
     option.onclick = () => applyFilter(name)
     return option
-  }))
+  }), lang)
 }
 
 const studio = setupStudio({
   request: fetchJSON, element, offline: Boolean(offline), refreshFeed, openTab,
   showEntry(id) {
     selection = id
+    changeLanguage('')
     if (sites.some((site) => site.id === id && !suitsScreen(site))) includeOtherDevices = true
     clearSearch()
     openTab('discover')
@@ -448,6 +468,7 @@ byId('search').oninput = () => {
   renderFeed()
 }
 byId('reset').onclick = () => {
+  changeLanguage('')
   clearSearch()
   applyFilter('全部')
 }
@@ -463,7 +484,7 @@ byId('fix').onclick = () => perform(`/api/demo/${demoSelect.value}/fix`, '正在
 byId('transient').onclick = () => perform(`/api/demo/${demoSelect.value}/transient`, '正在模拟断连并重新检查…')
 
 document.addEventListener('keydown', (event) => {
-  if (view !== 'discover' || event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input, button, a')) return
+  if (view !== 'discover' || event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input, button, a, select')) return
   if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return
   event.preventDefault()
   advance(event.key === 'ArrowDown' ? 1 : -1)

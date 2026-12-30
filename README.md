@@ -14,7 +14,7 @@
 
 Webshow 免费介绍公开作品，读者和编辑都可以推荐。首期 12 张卡片之外，本次补充 12 篇阅读和两份社区自荐。试试[对照两种打光方法](https://sherlock-miller.github.io/webshow/#work-moou-light)，或[查一份手机调色样片目录](https://sherlock-miller.github.io/webshow/#work-resources)。收录不表示作者入驻。[查看逐条核验记录](docs/field-notes.md) · [纠错或申请撤下](https://github.com/sherlock-miller/webshow/issues/new?template=entry.yml)
 
-[网站库](https://sherlock-miller.github.io/webshow/library/)可按主题、语言和来源搜索，也能随机探索和收藏。首批自动检查收录 13,471 个站点，含 1,532 个中文站。[收录来源与复查方法](docs/library.md)
+[网站库](https://sherlock-miller.github.io/webshow/library/)可按主题、语言和来源搜索，也能随机探索和收藏。[本地新版](showcase/library/index.html)支持 9 种原站语言。选「中文」只看提供中文入口的网站。想多看中文又偶尔逛逛外文站，保留「全部语言」，在「连续逛 → 偏好设置 → 推荐语言」选「优先中文」。[语言分类与推荐规则](docs/library.md#按原站语言找网站)
 
 **[大学圈](https://sherlock-miller.github.io/webshow/library/#circles)** 从[浙江大学](https://sherlock-miller.github.io/webshow/library/#circle=zju) Muchili 的友链出发，首批整理 9 所大学的 44 个个人站。可以按学校连续逛，也能选站创建自己的圈子并分享链接。[收录说明与共建方法](docs/circles.md)
 

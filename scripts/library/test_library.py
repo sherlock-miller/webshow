@@ -8,7 +8,7 @@ from pathlib import Path
 from candidates import distinct, wander
 from check import Skip, clean, extract, key
 from export_sites import OUT, load_public, order, write
-from select_sites import blocked, evaluate, select
+from select_sites import blocked, evaluate, language, language_label, select
 
 
 class Directory(unittest.TestCase):
@@ -77,6 +77,42 @@ class Directory(unittest.TestCase):
             page = extract(url, "<html><title>" + title + "</title><p>small</p></html>")
             self.assertIsInstance(evaluate([key(url), url, "K", "", page]), str)
 
+    def test_site_languages(self):
+        def classify(tag, body, head=""):
+            site = extract(
+                "https://sample.org/",
+                f'<html lang="{tag}"><head><title>Lab</title>{head}</head>'
+                f"<body>{body}</body></html>",
+            )
+            return language_label(site, language(site))
+
+        self.assertEqual(classify("zh-Hant", "我的筆記"), "中文")
+        self.assertEqual(classify("en", "这是中文内容" * 20), "中文")
+        self.assertEqual(classify("ja-JP", "海の見える駅"), "日文")
+        self.assertEqual(classify("ko", "안녕하세요"), "韩文")
+        self.assertEqual(classify("de_AT", "Archiv"), "德文")
+        self.assertEqual(classify("en-US", "Japanese ポーのブログ"), "英文")
+        self.assertEqual(classify("en", "English | 简体中文 日本語"), "英文、中文、日文")
+        self.assertEqual(
+            classify("en", "Article " * 80 + "English Nederlands Italiano Português(BR) 繁體中文 日本語 한국어"),
+            "英文、中文、日文、韩文、葡萄牙文",
+        )
+        self.assertEqual(classify("en", "English article about 中文 and 日本語"), "英文")
+        self.assertEqual(classify("en", "Deutsch Español 中文"), "英文")
+        self.assertEqual(classify("zh", "中文 中文 English 中文"), "中文、英文")
+        self.assertEqual(classify("", "123"), "未标注")
+        self.assertEqual(classify("nl", "Archief"), "其他")
+        self.assertEqual(
+            classify(
+                "en", "Demo",
+                '<link rel="alternate" hreflang="zh-CN" href="/cn">'
+                '<link rel="alternate" hreflang="zh-Hant" href="/tw">'
+                '<link rel="alternate" hreflang="x-default" href="/">'
+                '<link rel="canonical" hreflang="fr" href="/fr">',
+            ),
+            "英文、中文",
+        )
+
     def test_pipeline(self):
         records = []
         for i in [1, 2]:
@@ -104,6 +140,9 @@ class Directory(unittest.TestCase):
             self.assertEqual(load_public(out), sites)
             with self.assertRaises(ValueError):
                 list(order(sites + sites))
+            for invalid in ["", "中文、中文", "英文、未标注", "法文、其他", "未知语言"]:
+                with self.assertRaises(ValueError):
+                    list(order([sites[0][:3] + [invalid] + sites[0][4:]]))
 
     def test_roundtrip(self):
         self.assertEqual(list(order(load_public())), load_public())
