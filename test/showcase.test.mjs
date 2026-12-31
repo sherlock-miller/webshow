@@ -82,6 +82,25 @@ test('公开选刊只展示原站入口，浏览、筛选、分享和本机收�
   assert.equal(await url(), entries[0].url)
 })
 
+test('选刊 · 封面比例只用于题图，网络标签保持单行且不撑开卡片',async t=>{
+  const p=await setup(t)
+  await p.goto(index)
+  for (const width of [1707,1280,768,390,320]) {
+    await p.setViewportSize({width,height:900})
+    const errors=await p.locator('#cards button').evaluateAll(tiles=>tiles.flatMap(tile=>{
+      const image=tile.firstElementChild.getBoundingClientRect()
+      const tag=tile.querySelector('.network-badge')
+      const rect=tag.getBoundingClientRect()
+      const line=parseFloat(getComputedStyle(tag).lineHeight)
+      if (Math.abs(image.width/image.height-1.8)>.02 || !rect.height || rect.height>line+3 ||
+          rect.width>86 || tag.scrollWidth>tag.clientWidth || tile.scrollWidth>tile.clientWidth+1)
+        return [tile.innerText+' '+rect.width+'×'+rect.height]
+      return []
+    }))
+    assert.deepEqual(errors.slice(0,2),[],width+'px')
+  }
+})
+
 test('选刊 · 独立的网络筛选、原站分享和网站库跳转',async t=>{
   const p=await setup(t)
   await p.goto(index)

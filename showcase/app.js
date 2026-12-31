@@ -78,8 +78,10 @@ function filter(next, preferred = current, update = true, language = $('lang').v
   $('cards').replaceChildren(...items.map(p => {
     const tile = tiles.get(p)
     const host = new URL(p.url).hostname.replace(/^www\./, '')
-    tile.lastElementChild.textContent = p.category + ' · ' + siteLanguage.label(p.languages,lang) + '  /  ' + host
-    tile.lastElementChild.prepend(siteNetwork.badge(p))
+    const domain = document.createElement('bdi')
+    domain.textContent = host
+    const meta = p.category + ' · ' + siteLanguage.label(p.languages,lang)
+    tile.lastElementChild.replaceChildren(siteNetwork.badge(p),meta,domain)
     return tile
   }))
   $('empty').hidden = !!items.length
