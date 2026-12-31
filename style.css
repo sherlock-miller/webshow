@@ -84,11 +84,16 @@ h2 { font-size:clamp(24px,2.55vw,34px); line-height:1.35; letter-spacing:-.04em 
 #cards { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:28px 19px }
 #cards button { text-align:left; display:flex; flex-direction:column; align-items:start; border-radius:12px }
 #cards button:hover strong,#cards button[aria-pressed=true] strong { color:var(--green) }
-#cards button span:first-child { width:100%; display:block; aspect-ratio:1.8; border-radius:12px; overflow:hidden }
+#cards button > span:first-child { width:100%; display:block; aspect-ratio:1.8; border-radius:12px; overflow:hidden }
 #cards svg { width:100%; height:100%; display:block; transition:transform .3s ease }
 #cards button:hover svg { transform:scale(1.045) }
 #cards strong { font-size:17px; margin-top:10px; letter-spacing:-.02em }
-#cards button span:last-child { color:var(--mute); font-size:13px; margin-top:2px; overflow-wrap:anywhere }
+#cards button > span:last-child {
+  display:flex; align-items:center; flex-wrap:wrap; gap:3px 8px; max-width:100%;
+  color:var(--mute); font-size:13px; margin-top:6px; overflow-wrap:anywhere
+}
+#cards .network-badge { margin:0; flex:none }
+#cards bdi { flex-basis:100%; min-width:0 }
 #join { border-block:1px solid var(--line); padding:60px 0; display:grid; grid-template-columns:1fr 1fr; gap:10% }
 small { font-size:13px; font-weight:bold; letter-spacing:.12em }
 #join h2 { margin:14px 0; font-size:clamp(26px,3.1vw,40px); line-height:1.4 }
@@ -146,7 +151,8 @@ dialog input { width:100%; margin:18px 0; padding:10px }
   #filters button { font-size:13px; padding:8px 10px }
   #cards { grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px 12px }
   #cards strong { font-size:14px; line-height:1.5 }
-  #cards button span:last-child { font-size:11px }
+  #cards button > span:last-child { font-size:11px; column-gap:5px }
+  #cards .network-badge { font-size:11px; padding-inline:4px }
   #join { padding:34px 0; grid-template-columns:1fr; gap:20px }
   #join p { font-size:15px }
 }
