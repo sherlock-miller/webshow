@@ -23,6 +23,8 @@
   <link rel="stylesheet" href="stream.css">
   <link rel="stylesheet" href="circles.css">
   <script defer src="../languages.js"></script>
+  <script defer src="network-data.js"></script>
+  <script defer src="../network.js"></script>
   <script defer src="campuses.js"></script>
   <script defer src="sites.js"></script>
   <script defer src="circles.js"></script>
@@ -87,6 +89,7 @@
         <p id="translations" hidden></p>
         <p id="blurb"></p>
         <p id="origin"></p>
+        <p id="access"></p>
         <div class="options">
           <a id="open" target="_blank" rel="noopener noreferrer external">打开原站 ↗</a>
           <button type="button" id="bookmark">收藏</button>
@@ -110,9 +113,11 @@
           <input id="q" type="search" autocomplete="off" maxlength="120" placeholder="搜站名、域名或主题" aria-label="搜站名、域名或主题">
         </label>
         <select id="lang" aria-label="按语言筛选"><option value="">全部语言</option></select>
+        <select id="net" aria-label="按网络条件筛选" aria-describedby="networkHint"></select>
         <select id="source" aria-label="按来源筛选"><option value="">全部来源</option></select>
         <button type="button" id="favorites" aria-pressed="false">我的收藏</button>
       </div>
+      <p id="networkHint" class="network-hint"></p>
       <div id="topics" role="group" aria-label="按主题筛选"></div>
       <div class="summary">
         <span id="count" role="status"></span>
@@ -131,6 +136,7 @@
   <footer class="wrap" id="about">
     <h2>关于收录</h2>
     <p>网站库按站点去重。大学圈依据作者公开介绍整理，其余站点自动检查 HTTPS 响应和内容，主题与语言可能有误。未逐站实测功能，外站内容会变化，部分服务需注册或付费。想看逐条实测的作品，请去<a href="../index.html">编辑选刊</a>。</p>
+    <p>网络标签只反映检查日的入口页面。大陆直连表示大陆线路首次取得页面，直连不稳表示重试后成功，代理可达表示大陆直连两次失败、代理线路成功。证据不足或满 30 天后标为待确认。结果会随运营商和时间变化，无法保证站内功能可用。</p>
     <p>收录免费，不代表作者入驻或背书。题图由 Webshow 绘制。网站库的收藏和推荐偏好只存在本浏览器，和选刊分开保存。切换卡片不会加载原站，打开评论时会加载评论服务。</p>
     <div>
       <a href="https://github.com/sherlock-miller/webshow/issues/new?template=entry.yml">纠错或撤下 ↗</a>
@@ -154,6 +160,8 @@
     <form method="dialog">
       <button class="close">关闭</button>
       <h2 id="prefTitle">推荐偏好</h2>
+      <label>网络条件<select id="flowNet" aria-label="连续逛网络条件"></select></label>
+      <p id="flowNetworkHint"></p>
       <label>本次只看<select id="flowLang" aria-label="本次只看"></select></label>
       <label><input type="checkbox" id="personalize"> 按兴趣推荐</label>
       <label>推荐语言<select id="recommendLang" aria-describedby="languageHint">

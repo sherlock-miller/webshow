@@ -31,8 +31,9 @@ const fresh = site => site.expiry > Date.now()
 const byHost = new Map()
 let all = []
 let saved = new Set()
-let items = [], languagePool = [], featured, topic = '', onlySaved = false, page = 1, seen = new Set()
-let timer, stream, circles
+let items = [], languagePool = [], networkPool = [], featured, topic = '', onlySaved = false, page = 1, seen = new Set()
+let timer, stream, circles, networkDay
+const eligible = site => fresh(site) && siteNetwork.matches(site,el('net').value)
 function notify(text) {
   el('toast').textContent = text
   clearTimeout(timer)
@@ -121,7 +122,7 @@ function readCatalogue() {
 }
 function updateAddress() {
   const params = circles.params()
-  for (const [k,v] of Object.entries({q:el('q').value,lang:el('lang').value,source:el('source').value,
+  for (const [k,v] of Object.entries({q:el('q').value,lang:el('lang').value,net:el('net').value,source:el('source').value,
       topic,fav:onlySaved?'1':'',page:page>1?page:'',site:featured?.host,flow:stream?.active?'1':''})) {
     if (v) params.set(k,v)
   }
@@ -143,6 +144,7 @@ function restore() {
   topic = Object.hasOwn(themes,params.get('topic')) ? params.get('topic') : ''
   onlySaved = params.get('fav')==='1'
   const host = params.get('site')
+  siteNetwork.options(el('net'),[],siteNetwork.restore(params,!!host))
   filter(byHost.get(host), Number(params.get('page')) || 1, false, params.get('lang') || '')
   if (params.get('flow')==='1') stream.enter(host ? featured : null)
   if (host && host!==featured?.host) notify('这条收录已不可用，试试其他网站。')
@@ -155,18 +157,24 @@ function filter(preferred, target=1, update=true, language=el('lang').value) {
   const pool = circles.pool()
   circles.showResources()
   el('size').textContent = format(pool.length)+' 个网站 · 原站直达'
-  languagePool = pool.filter(s => (!onlySaved || saved.has(s.host)) && (!topic || topic===s.topic) &&
+  networkDay = siteNetwork.day()
+  const net = el('net').value
+  const candidates = pool.filter(s => (!onlySaved || saved.has(s.host)) && (!topic || topic===s.topic) &&
     (!src || src===s.source) && words.every(w => s.terms.includes(w)))
+  languagePool = net ? candidates.filter(s=>siteNetwork.matches(s,net,now)) : candidates
   siteLanguage.options(el('lang'),languagePool,language,true)
   const lang = el('lang').value
   items = lang ? languagePool.filter(s=>siteLanguage.matches(s.languages,lang)) : languagePool
+  networkPool = lang ? candidates.filter(s=>siteLanguage.matches(s.languages,lang)) : candidates
+  siteNetwork.options(el('net'),networkPool,net)
+  el('networkHint').textContent = siteNetwork.hint(net)
   const topics=circles.current && new Set(pool.map(s=>s.topic))
   for (const b of el('topics').children) {
     b.hidden=!!topics && !!b.value && b.value!==topic && !topics.has(b.value)
     b.setAttribute('aria-pressed',b.value===topic)
   }
   el('favorites').setAttribute('aria-pressed',onlySaved)
-  el('clear').hidden = !(words.length || lang || src || topic || onlySaved)
+  el('clear').hidden = !(words.length || net || lang || src || topic || onlySaved)
   el('none').hidden = items.length>0
   el('none').textContent = !pool.length ? (circles.current ? '圈内站点待复查，暂无可用条目。' : '网站库正在复查，暂时没有可用条目。') :
     onlySaved && !saved.size ? '还没有收藏。点卡片右上角的书签，留到下次再读。' : '没有匹配的网站。试试减少关键词或清除筛选。'
@@ -182,7 +190,7 @@ function show(s, artwork) {
   el('random').disabled=items.length<2
   if (!s) {
     el('open').removeAttribute('href')
-    for (const k of ['title','blurb','origin','meta','art','translations']) el(k).replaceChildren()
+    for (const k of ['title','blurb','origin','meta','art','translations','access']) el(k).replaceChildren()
     return
   }
   seen.add(s.host)
@@ -207,13 +215,14 @@ function show(s, artwork) {
     const source = sources[s.source]+(s.source==='R' ? ' · '+new URL(s.ref).hostname : s.source==='A' ? ' · '+s.ref.split('/').pop() : '')
     el('origin').textContent=s.host+'  /  '+source+'  /  '+s.date.replaceAll('-','.')+' 自动检查'
   }
+  el('access').replaceChildren(siteNetwork.badge(s),siteNetwork.detail(s))
   el('open').href=s.url
   el('open').onclick=e=>guard(e,s)
   el('bookmark').textContent=saved.has(s.host)?'已收藏':'收藏'
   el('bookmark').setAttribute('aria-pressed',saved.has(s.host))
 }
 function guard(e,s) {
-  if (!fresh(s)) { e.preventDefault(); filter(); notify('收录已到期，等待复查。') }
+  if (!eligible(s)) { e.preventDefault(); filter(); notify('收录或网络检查结果已过期。') }
   else if (stream.active) stream.opened(s)
 }
 function save(s) {
@@ -265,6 +274,7 @@ function card(s) {
   })
   details.setAttribute('aria-label',s.title+' 详情与分享')
   foot.append(node('span','',s.host),details)
+  info.prepend(siteNetwork.badge(s))
   box.append(head,link,info,foot)
   return box
 }
@@ -282,7 +292,7 @@ function showPage(n,update=true) {
   if (update) updateAddress()
 }
 function jump(n) {
-  if (items.some(s=>!fresh(s))) filter(featured,n)
+  if (networkDay!==siteNetwork.day() || items.some(s=>!fresh(s))) filter(featured,n)
   else showPage(n)
   el('browse').scrollIntoView()
 }
@@ -295,7 +305,7 @@ function init() {
   circles=createCircles()
   stream=createStream()
   el('random').onclick=()=>{
-    if (items.some(s=>!fresh(s))) { filter(); return }
+    if (networkDay!==siteNetwork.day() || items.some(s=>!fresh(s))) { filter(); return }
     if (seen.size===items.length) seen=new Set([featured.host])
     const pool=items.filter(s=>!seen.has(s.host))
     if (pool.length) show(pool[Math.floor(Math.random()*pool.length)])
@@ -311,7 +321,13 @@ function init() {
   el('q').oncompositionend=()=>filter()
   el('q').onkeydown=e=>{ if(e.key==='Enter' && featured && !e.isComposing) focusSpot() }
   el('lang').onchange=el('source').onchange=()=>filter()
+  el('net').onchange=()=>{
+    siteNetwork.remember(el('net').value)
+    filter()
+  }
   el('clear').onclick=()=>{
+    el('net').value=''
+    siteNetwork.remember('')
     topic=el('q').value=el('lang').value=el('source').value=''
     onlySaved=false
     filter()
@@ -324,7 +340,7 @@ function init() {
   window.addEventListener('hashchange',restore)
   const refresh=()=>{
     if (circles.inHub) circles.renderHub()
-    else if(all.some(s=>!fresh(s))) filter(featured,page)
+    else if(networkDay!==siteNetwork.day() || all.some(s=>!fresh(s))) filter(featured,page)
   }
   window.addEventListener('pageshow',refresh)
   document.addEventListener('visibilitychange',refresh)

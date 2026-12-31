@@ -14,6 +14,7 @@ nav a:first-child, #about a:hover { color:var(--green) }
 #random:enabled:hover,#clear:hover { text-decoration:underline }
 #title { font-size:clamp(23px,2.2vw,32px); letter-spacing:-.02em; overflow-wrap:anywhere; line-height:1.25 }
 #blurb { font-size:16px; margin-top:10px; line-height:1.6; overflow-wrap:anywhere }
+#access { font-size:12px; margin-top:8px; line-height:1.65; color:var(--mute) }
 #origin { font-size:13px; color:var(--mute); margin-top:8px; overflow-wrap:anywhere }
 #translations { color:var(--soft); font-size:13px; margin-top:8px }
 #open { background:var(--green); color:#16220d; text-align:center; padding-inline:24px; border-color:var(--green) }
@@ -23,7 +24,7 @@ nav a:first-child, #about a:hover { color:var(--green) }
 #browse { margin:28px 0 42px; scroll-margin:18px }
 .tools > *,#pages button,#page { font:inherit; color:var(--light); border-radius:10px; border:1px solid var(--edge); background:var(--panel); height:46px; padding:0 14px; min-width:0; font-size:14px }
 .tools select { padding-right:8px; cursor:pointer }
-#lang:not(:has(option[value=""]:checked)) { color:var(--green); border-color:var(--green) }
+.tools select:not(:has(option[value=""]:checked)) { color:var(--green); border-color:var(--green) }
 .tools button:hover,select:hover,#pages button:enabled:hover { border-color:var(--green) }
 .search { display:flex; align-items:center; gap:10px; flex:1; cursor:text }
 .search svg { fill:none; stroke:var(--mute); stroke-width:1.8; flex-shrink:0 }
@@ -80,7 +81,7 @@ nav a:first-child, #about a:hover { color:var(--green) }
   .options { margin-top:15px }
   #open { padding-inline:9px; flex:1 }
   #browse { margin-top:20px }
-  .tools { display:grid; grid-template-columns:1.2fr 1.1fr auto; gap:8px }
+  .tools { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
   .search { grid-column:1/-1 }
   .tools select,.tools button { font-size:13px; padding:0 8px; height:42px }
   #topics { margin:12px 0; gap:3px }
