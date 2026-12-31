@@ -17,7 +17,7 @@ for (const c of campuses) {
 }
 
 test('网站库只包含静态公开资源，所有记录均有来源、日期、主题和唯一的原站地址',async()=>{
-  assert.deepEqual((await readdir(root)).sort(),['campuses.js','circles.css','circles.js','credits.txt','index.html','library.css','library.js','sites.js','stream.css','stream.js'])
+  assert.deepEqual((await readdir(root)).sort(),['campuses.js','circles.css','circles.js','credits.txt','index.html','library.css','library.js','network-data.js','sites.js','stream.css','stream.js'])
   assert.doesNotMatch(campusData,/[<>]/)
   assert.equal(new Set(campuses.map(c=>c.id)).size,campuses.length)
   assert.equal(new Set(campuses.map(c=>c.name)).size,campuses.length)
@@ -88,6 +88,76 @@ async function setup(t) {
   await page.goto(index)
   return page
 }
+
+test('网络条件 · 直连和语言取交集，随机、收藏与连续逛共用范围，单站分享不带偏好',async t=>{
+  const p=await setup(t)
+  await p.setViewportSize({width:320,height:640})
+  await p.selectOption('#net','cn')
+  await p.selectOption('#lang','中文')
+  assert.match(await p.innerText('#access'),/大陆直连/)
+  const count=await p.evaluate(()=>items.length)
+  assert.ok(count>0)
+  assert.equal(count,await p.evaluate(()=>all.filter(s=>s.languages.includes('中文') && siteNetwork.status(s)==='cn').length))
+  assert.equal(await p.locator('#grid .network-badge.cn').count(),Math.min(24,count))
+  await p.click('#bookmark')
+  await p.click('#favorites')
+  assert.equal(await p.locator('#grid .entry').count(),1)
+  await p.click('#favorites')
+  await p.click('#random')
+  assert.equal(await p.evaluate(()=>siteNetwork.status(featured)),'cn')
+  await p.click('#enterFlow')
+  await p.click('#nextSite')
+  await p.click('#tune')
+  assert.equal(await p.inputValue('#flowNet'),'cn')
+  await p.selectOption('#flowNet','unknown')
+  assert.ok(await p.isDisabled('#backSite'))
+  await p.keyboard.press('Escape')
+  assert.equal(await p.inputValue('#net'),'unknown')
+  assert.equal(await p.evaluate(()=>items.every(s=>s.languages.includes('中文') && siteNetwork.status(s)==='unknown')),true)
+  await p.reload()
+  await p.waitForSelector('#flowBar')
+  assert.match(await p.innerText('#scope'),/待确认/)
+  await p.click('#share')
+  assert.match(await p.inputValue('#link'),/\/library\/#site=[\w.-]+$/)
+  await p.keyboard.press('Escape')
+  await p.click('#exitFlow')
+  await p.click('#clear')
+  assert.equal(await p.inputValue('#net'),'')
+  assert.equal(await p.evaluate(()=>items.length),entries.length)
+  await p.selectOption('#net','cn')
+  await p.goto(index+'#circle=zju')
+  await p.waitForFunction(()=>circles.current?.id==='zju')
+  assert.equal(await p.inputValue('#net'),'cn')
+  assert.equal(await p.evaluate(()=>items.every(s=>s.campus.id==='zju' && siteNetwork.status(s)==='cn')),true)
+  await p.goto(index+'#net=cn&q=definitely-unlisted.invalid&flow=1')
+  await p.waitForSelector('#none')
+  assert.equal(await p.getAttribute('#open','href'),null)
+  assert.ok(await p.isDisabled('#enterFlow'))
+  await p.goto(index+'#net=bogus')
+  await p.waitForFunction(()=>items.length===all.length)
+  assert.equal(await p.inputValue('#net'),'')
+})
+
+test('网络条件 · 核验依据只用于原网址，30 天后独立过期，不改变站点收录期',async t=>{
+  const p=await setup(t)
+  const sample=await p.evaluate(()=>{
+    const [date,,[url]]=networkLibrary.find(([,code])=>code==='cn')
+    const start=Date.parse(date+'T00:00:00+08:00')
+    return [siteNetwork.status({url},start), siteNetwork.status({url:url+'other'},start),
+      siteNetwork.status({url},start-1),siteNetwork.status({url},start+30*86400000)]
+  })
+  assert.deepEqual(sample,['cn','unknown','unknown','unknown'])
+  await p.selectOption('#net','cn')
+  await p.evaluate(()=>{
+    const last=Math.max(...networkLibrary.map(([date])=>Date.parse(date+'T00:00:00+08:00')))
+    Date.now=()=>last+30*86400000
+    window.dispatchEvent(new Event('pageshow'))
+  })
+  assert.equal(await p.getAttribute('#open','href'),null)
+  assert.equal(await p.evaluate(()=>items.length),0)
+  await p.selectOption('#net','unknown')
+  assert.equal(await p.evaluate(()=>items.length),entries.length)
+})
 
 test('大学圈 · 按校名、简称和站名找圈，圈内筛选、分享、连续浏览不跨校',async t=>{
   const p=await setup(t)

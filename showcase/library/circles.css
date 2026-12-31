@@ -3,7 +3,7 @@ nav:has(#circlesNav.active) a:first-child:not(:hover) { color:inherit }
 #circleTools,#circleBar,#circleSelection { display:flex; gap:12px; align-items:center; flex-wrap:wrap }
 #circleTools { flex-wrap:nowrap }
 #circleTools button { flex:none }
-#circleBar:not([hidden]) ~ #browse .tools:has(#source[hidden]) { grid-template-columns:1fr 1fr }
+#circleBar:not([hidden]) ~ #browse .tools:has(#source[hidden]) #favorites { grid-column:1/-1 }
 #circleTools .search,#circleTools button,#circleEditor input {
   border:1px solid var(--edge); border-radius:11px; padding:0 15px; min-height:46px;
   background:var(--panel); color:var(--light); min-width:0

@@ -6,6 +6,8 @@
 
 In the [public directory](https://sherlock-miller.github.io/webshow/library/#lang=en), choose **英文** under **全部语言** to see websites tagged as offering English. Some sites open in another language and have their own language menu. For a mix of languages, keep **全部语言** and choose **优先英文** under **连续逛 → 偏好设置 → 推荐语言**. The automatic setting starts with your browser language and adapts to your likes, bookmarks and recent visits.
 
+Choose **大陆直连** under **不限网络** for entries that returned a usable page on the first check from mainland China. **直连不稳** means a retry succeeded. **代理可达** means a proxy check succeeded after two direct connection failures. **待确认** covers missing, inconclusive or expired results. Checks expire after 30 days. Availability varies by network and may differ for interactive features. Keep **不限网络** to see all sites.
+
 How far would you have to scroll to reach Earth if the Moon were a single pixel? [Start at the Sun](https://sherlock-miller.github.io/webshow/#work-moon). Each card offers a small thing to try, credits the creator and leads directly to the original site. The collection is in Chinese. Look for **打开原站 ↗** to visit a site or **下一个 →** to move on.
 
 As AI makes it easier to turn a single idea into a working page, who will find it a month after launch? We want to help readers discover things they would never have thought to search for. If they bookmark the creator’s URL and go back directly, that counts as a win.

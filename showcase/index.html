@@ -20,6 +20,8 @@
   <link rel="icon" href="mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
   <script defer src="languages.js"></script>
+  <script defer src="network-data.js"></script>
+  <script defer src="network.js"></script>
   <script defer src="picks.js"></script>
   <script defer src="prints.js"></script>
   <script defer src="app.js"></script>
@@ -66,10 +68,12 @@
     <section id="index" aria-labelledby="collection">
       <div class="index-head">
         <div class="index-title"><h2 id="collection">本期选刊</h2>
+          <select id="net" aria-label="按网络条件筛选" aria-describedby="networkHint"></select>
           <select id="lang" aria-label="按语言筛选"><option value="">全部语言</option></select>
         </div>
         <div id="filters" role="group" aria-label="按主题筛选"></div>
       </div>
+      <p id="networkHint" class="network-hint"></p>
       <p id="empty" hidden></p>
       <div id="cards"></div>
     </section>
@@ -89,7 +93,7 @@
   </main>
   <footer class="wrap">
     <p>Webshow 免费编辑推荐 · 题图由本站绘制 · 推荐不代表原作者入驻或背书。</p>
-    <p>公开静态版。本页仅在本机保存收藏，打开原站后适用对方的隐私规则。首期使用桌面 Chrome 实测，阅读栏目只核对公开正文。</p>
+    <p>公开静态版。收藏和直连偏好保存在本浏览器，打开原站后适用对方的隐私规则。首期使用桌面 Chrome 实测，阅读栏目只核对公开正文。</p>
     <div><a href="https://github.com/sherlock-miller/webshow/issues/new?template=entry.yml">纠错或撤下</a>
       <a href="https://github.com/sherlock-miller/webshow/blob/main/docs/field-notes.md">核验记录与收录说明</a><a href="#feature">回到推荐 ↑</a></div>
   </footer>

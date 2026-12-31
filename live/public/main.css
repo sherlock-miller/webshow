@@ -68,7 +68,7 @@ main { padding-block:42px 62px; min-height:calc(100svh - 154px) }
 #shuffle { white-space:nowrap; line-height:22px }
 #shuffle svg { color:var(--accent) }
 .filters { gap:8px; margin-bottom:20px }
-.discovery-options { flex:auto; gap:8px; flex-wrap:nowrap }
+.discovery-options { flex:auto; gap:8px; flex-wrap:wrap }
 .filters .language-filter { width:auto; padding:5px 10px; border-radius:18px; font-size:13px; min-height:34px; cursor:pointer }
 .language-filter:not(:has(option[value=""]:checked)) { color:var(--accent); border-color:var(--accent) }
 .chip { min-height:34px; font-size:13px; padding:6px 15px; color:#bbc1c4; background:#191d1e; border:1px solid #2d3132; border-radius:20px; white-space:nowrap }

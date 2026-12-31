@@ -149,19 +149,28 @@ class PublicDNS(aiohttp.resolver.ThreadedResolver):
         return results
 
 
-def session(limit):
+def session(limit, *, proxy=None):
+    resolver = PublicDNS()
+
+    async def validate_destination(request, handler):
+        # A proxy connection skips the normal resolver for the target host.
+        await resolver.resolve(request.url.host)
+        return await handler(request)
+
     connector = aiohttp.TCPConnector(
         limit=limit,
         limit_per_host=1,
         ttl_dns_cache=90,
         family=socket.AF_INET,
-        resolver=PublicDNS(),
+        resolver=resolver,
         ssl=ssl.create_default_context(),
     )
     return aiohttp.ClientSession(
         connector=connector,
         cookie_jar=aiohttp.DummyCookieJar(),
         trust_env=False,
+        proxy=proxy,
+        middlewares=(validate_destination,) if proxy else (),
         timeout=aiohttp.ClientTimeout(total=15, connect=8, sock_read=8),
         headers=headers,
     )

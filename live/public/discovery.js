@@ -57,6 +57,7 @@ const shared = new URLSearchParams(location.search).get('work')
 let selection = shared || initial.id
 let category = shared ? '全部' : initial.filter || '全部'
 let language = !shared && siteLanguage.filters.includes(initial.language) ? initial.language : ''
+let network = shared ? '' : Object.hasOwn(siteNetwork.labels,initial.network) ? initial.network : siteNetwork.restore(new URLSearchParams())
 let preferredLanguage = 'auto'
 let showAll = !shared && initial.small === small.matches && initial.showAll === true
 let savedOnly = false,
@@ -114,7 +115,7 @@ function filtered() {
   const words = norm($('search').value.trim()).split(/\s+/)
   const topic = collections.find((c) => c.title === category)
   const matches = state.sites.filter((site) => {
-    if (!matchesLanguage(site) || savedOnly && !saved.has(site.id)) return false
+    if (!matchesLanguage(site) || !siteNetwork.matches(site,network) || savedOnly && !saved.has(site.id)) return false
     if (!(topic ? topic.match(site) : category === '全部' || category === site.type)) return false
     const source = norm(
       [
@@ -181,7 +182,8 @@ function filters() {
   const lang = el('select', 'language-filter')
   lang.id = 'lang'
   lang.setAttribute('aria-label','按语言筛选')
-  siteLanguage.options(lang, state.sites.filter(s=>!savedOnly || saved.has(s.id)), language)
+  const pool = state.sites.filter(s=>!savedOnly || saved.has(s.id))
+  siteLanguage.options(lang, pool.filter(s=>siteNetwork.matches(s,network)), language)
   lang.onchange = () => {
     language = lang.value
     selection = null
@@ -189,7 +191,19 @@ function filters() {
     paint()
     $('lang').focus({preventScroll:true})
   }
-  const controls = row(lang)
+  const net = el('select', 'language-filter')
+  net.id = 'net'
+  net.setAttribute('aria-label','按网络条件筛选')
+  siteNetwork.options(net, pool.filter(matchesLanguage), network, false)
+  net.onchange = () => {
+    network = net.value
+    siteNetwork.remember(network)
+    selection = null
+    limit = 12
+    paint()
+    $('net').focus({preventScroll:true})
+  }
+  const controls = row(lang, net)
   controls.classList.add('discovery-options')
   buttons.push(controls)
   if (savedOnly) {
@@ -268,7 +282,7 @@ function renderTiles(list) {
         el(
           'div',
           'tile-body',
-          el('small', '', site.type + ' · ' + site.language),
+          el('small', '', site.type + ' · ' + site.language + ' · ' + siteNetwork.label(site)),
           el('strong', '', site.name),
           el('span', '', site.author)
         ),
@@ -313,7 +327,11 @@ function paint() {
       button(none ? '去发现' : '清除筛选', () => {
         reset()
         if (none) location.hash = 'discover'
-        else paint()
+        else {
+          network = ''
+          siteNetwork.remember('')
+          paint()
+        }
       })
     )
     if (savedOnly && !state.user)
@@ -334,7 +352,8 @@ function paint() {
   $('address').textContent = site.external ? addr.host + addr.pathname : 'Webshow  /  ' + site.name
   $('address').title = site.url
   $('name').textContent = site.name
-  $('category').textContent = site.type + ' · ' + site.language
+  $('category').textContent = site.type + ' · ' + site.language + ' · ' + siteNetwork.label(site)
+  $('category').title = siteNetwork.detail(site)
   $('source').textContent = site.external ? (site.verified ? '作者已认领' : site.creator ? '作者自荐' : '人工收录') : '本站作品'
   const person = site.creator
   $('author').replaceChildren(site.author)
@@ -406,6 +425,7 @@ function remember() {
     tab('view', {
       filter: category,
       language,
+      network,
       id: selection,
       search: $('search').value,
       scroll: window.scrollY,
@@ -416,6 +436,7 @@ function remember() {
 
 export function showWork(id) {
   reset()
+  network = ''
   previousView = false
   selection = id
   showAll = Boolean(current() && !supports(current()))
@@ -465,7 +486,7 @@ export function setupDiscovery(refreshData) {
     modal(
       '主题合集',
       ...collections.map((c) => {
-        const count = state.sites.filter((site) => matchesLanguage(site) && c.match(site) && (showAll || supports(site))).length
+        const count = state.sites.filter((site) => matchesLanguage(site) && siteNetwork.matches(site,network) && c.match(site) && (showAll || supports(site))).length
         const node = button(
           '',
           () => {

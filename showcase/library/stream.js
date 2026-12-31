@@ -145,7 +145,7 @@ function createStream() {
     el('less').disabled = total < 2
     el('undoLess').hidden = !undo
     el('scope').textContent = [onlySaved ? '我的收藏' : circles.current?.name || topic || '连续逛',
-      el('lang').value,format(total)].filter(Boolean).join(' · ')
+      siteNetwork.labels[el('net').value],el('lang').value,format(total)].filter(Boolean).join(' · ')
     layout()
   }
   function layout() {
@@ -157,7 +157,7 @@ function createStream() {
       '滚轮或 ↑ ↓' : scrollable ? '在图上滑动' : '上滑换站'
   }
   function paint(site, art, direction = 0) {
-    if (!fresh(site)) { filter(); return }
+    if (!eligible(site)) { filter(); return }
     remove(site)
     remember(viewed,site.host,160)
     lastTopics = [site.topic,...lastTopics.slice(0,1)]
@@ -276,8 +276,14 @@ function createStream() {
       language!=='auto' ? '从下一站起优先推荐'+language+'，也会穿插其他语言。' :
       '先参考浏览器语言，再根据喜欢、收藏和打开记录调整。'+(focus?'当前优先'+focus.name+'。':'')
   }
+  function scopeOptions() {
+    el('flowNetworkHint').textContent=siteNetwork.hint(el('net').value)
+    const available = s=>fresh(s) && !hidden.has(s.host)
+    siteNetwork.options(el('flowNet'),networkPool.filter(available),el('net').value)
+    siteLanguage.options(el('flowLang'),languagePool.filter(available),el('lang').value,true)
+  }
   function settings() {
-    siteLanguage.options(el('flowLang'),languagePool.filter(s=>fresh(s) && !hidden.has(s.host)),el('lang').value,true)
+    scopeOptions()
     el('personalize').checked = personal
     el('recommendLang').value = language
     el('stats').textContent = liked.size+' 个喜欢 · '+hidden.size+' 个不感兴趣'
@@ -285,8 +291,16 @@ function createStream() {
     el('settings').showModal()
   }
   el('tune').onclick = settings
+  el('flowNet').onchange = e => {
+    el('net').value=e.target.value
+    siteNetwork.remember(e.target.value)
+    filter(featured)
+    scopeOptions()
+    settingsHint()
+  }
   el('flowLang').onchange = e => {
     filter(featured,1,true,e.target.value)
+    scopeOptions()
     settingsHint()
   }
   el('recommendLang').onchange = e => {

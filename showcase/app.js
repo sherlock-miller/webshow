@@ -9,7 +9,7 @@ try {
   if (Array.isArray(data)) picks.filter(p => data.includes(p.id)).forEach(p => saved.add(p.id))
 } catch { /* Storage can be unavailable. Session saves still work. */ }
 
-let timer
+let timer, networkDay
 function notify(text) {
   $('toast').textContent = text
   clearTimeout(timer)
@@ -39,6 +39,10 @@ for (const item of picks) {
   tile.onclick = () => show(item, { focus: true })
   tiles.set(item, tile)
 }
+$('net').onchange = () => {
+  siteNetwork.remember($('net').value)
+  filter(group)
+}
 $('lang').onchange = () => filter(group)
 for (const label of groups) {
   const button = document.createElement('button')
@@ -54,18 +58,28 @@ for (const label of groups) {
 }
 
 function filter(next, preferred = current, update = true, language = $('lang').value) {
+  networkDay = siteNetwork.day()
   group = next
   const pool = picks.filter(matches)
-  siteLanguage.options($('lang'),pool,language,true)
+  const net = $('net').value
+  const eligible = pool.filter(p=>siteNetwork.matches(p,net))
+  siteLanguage.options($('lang'),eligible,language,true)
   const lang = $('lang').value
-  items = pool.filter(p=>siteLanguage.matches(p.languages,lang))
-  document.querySelector('.stream-link').href = 'library/index.html#flow=1'+(lang?'&lang='+encodeURIComponent(lang):'')
+  siteNetwork.options($('net'),pool.filter(p=>siteLanguage.matches(p.languages,lang)),net)
+  $('networkHint').textContent = siteNetwork.hint(net)
+  items = eligible.filter(p=>siteLanguage.matches(p.languages,lang))
+  const params = new URLSearchParams()
+  if (lang) params.set('lang',lang)
+  if (net) params.set('net',net)
+  document.querySelector('.stream-link').href = 'library/index.html#flow=1'+(params.size?'&'+params:'')
+  document.querySelector('.browse-link').href = 'library/index.html'+(params.size?'#'+params:'')
   seen.clear()
   for (const b of $('filters').children) b.setAttribute('aria-pressed', b.textContent === group)
   $('cards').replaceChildren(...items.map(p => {
     const tile = tiles.get(p)
     const host = new URL(p.url).hostname.replace(/^www\./, '')
     tile.lastElementChild.textContent = p.category + ' · ' + siteLanguage.label(p.languages,lang) + '  /  ' + host
+    tile.lastElementChild.prepend(siteNetwork.badge(p))
     return tile
   }))
   $('empty').hidden = !!items.length
@@ -75,19 +89,21 @@ function filter(next, preferred = current, update = true, language = $('lang').v
   else {
     current = null
     $('visit').removeAttribute('href')
-    $('empty').textContent = lang && pool.length ? '本组没有该语言的作品。请换一种语言或切回「全部语言」。' :
+    $('empty').textContent = net && pool.length ? '当前网络和语言条件下没有作品。请调整筛选条件。' :
+      lang && pool.length ? '本组没有该语言的作品。请换一种语言或切回「全部语言」。' :
       group === '收藏' ? '这里还没有可用的收藏。点「全部」挑一件，再按「收藏」。' : '本组正在复核，暂时没有可推荐的作品。'
     if (update) address('')
   }
 }
 
 function address(hash) {
+  if ($('net').value) hash += (hash?'&':'#')+'net='+$('net').value
   if ($('lang').value) hash += (hash?'&':'#')+'lang='+encodeURIComponent($('lang').value)
   try { history.replaceState(null, '', location.pathname + location.search + hash) } catch { /* local preview */ }
 }
 function show(p, { focus = false, update = true } = {}) {
   if (!p || !items.includes(p)) return
-  if (!recent(p)) { filter(group); return }
+  if (!recent(p) || !siteNetwork.matches(p,$('net').value)) { filter(group); return }
   current = p
   seen.add(p)
   for (const [item, tile] of tiles) tile.setAttribute('aria-pressed', item === p)
@@ -100,7 +116,8 @@ function show(p, { focus = false, update = true } = {}) {
   $('intro').textContent = p.intro
   $('task').textContent = p.task
   $('visit').href = p.url
-  $('host').textContent = new URL(p.url).hostname
+  $('host').replaceChildren(siteNetwork.badge(p),new URL(p.url).hostname)
+  $('host').title = siteNetwork.detail(p)
   $('review').textContent = '编辑推荐  ·  ' + p.checked.replaceAll('-', '.') + ' 核验'
   $('save').textContent = saved.has(p.id) ? '已收藏' : '收藏'
   $('save').setAttribute('aria-pressed', saved.has(p.id))
@@ -112,20 +129,25 @@ function show(p, { focus = false, update = true } = {}) {
 }
 function openShared() {
   const p = requested()
-  const lang = new URLSearchParams(location.hash.slice(1)).get('lang') || ''
+  const params = new URLSearchParams(location.hash.slice(1))
+  const lang = params.get('lang') || ''
+  if (['#join','#index'].includes(location.hash) && networkDay!==undefined) return
+  siteNetwork.options($('net'),[],siteNetwork.restore(params,!!p))
   if (p && recent(p)) filter('全部', p, false,lang)
-  else if (!current || lang) filter('全部', null, false,lang)
+  else filter('全部', null, false,lang)
   if (p && !recent(p)) notify('这件作品已暂停推荐，等待复核。')
   else if (!p && location.hash.startsWith('#work-')) notify('找不到这条推荐，请看看其他作品。')
   if (p) $('feature').scrollIntoView({block:'start'})
   else if (location.hash === '#join' || location.hash === '#index') $(location.hash.slice(1)).scrollIntoView()
 }
 window.addEventListener('hashchange', openShared)
-window.addEventListener('pageshow', () => {
-  if (items.some(p => !recent(p))) filter(group)
-})
+function refreshSelection() {
+  if (networkDay!==siteNetwork.day() || items.some(p => !recent(p))) filter(group)
+}
+window.addEventListener('pageshow',refreshSelection)
+document.addEventListener('visibilitychange',refreshSelection)
 $('visit').onclick = e => {
-  if (!current || !recent(current)) { e.preventDefault(); filter(group); notify('这件作品需要复核。') }
+  if (!current || !recent(current) || !siteNetwork.matches(current,$('net').value)) { e.preventDefault(); filter(group); notify('这件作品需要复核。') }
 }
 function step(offset) {
   if (items.length > 1) show(items[(items.indexOf(current) + offset + items.length) % items.length])

@@ -9,7 +9,7 @@ const base = 'https://sherlock-miller.github.io/webshow/'
 
 test('公开选刊仅含静态资源，分享图和页面使用相同站点', async () => {
   assert.deepEqual((await readdir(root)).sort(),
-    ['.nojekyll', 'app.js', 'comments.js', 'community.css', 'community.html', 'community.js', 'cover.png', 'index.html', 'languages.js', 'library', 'mark.svg', 'picks.js', 'prints.js', 'style.css'])
+    ['.nojekyll', 'app.js', 'comments.js', 'community.css', 'community.html', 'community.js', 'cover.png', 'index.html', 'languages.js', 'library', 'mark.svg', 'network-data.js', 'network.js', 'picks.js', 'prints.js', 'style.css'])
   const html = await readFile(new URL('index.html', root), 'utf8')
   assert.ok(html.includes(base + 'cover.png'))
   assert.doesNotMatch(html, /<iframe|<base\b|<script [^>]*src="https?:|<img [^>]*src="https?:|http:\/\//i)
@@ -80,6 +80,25 @@ test('公开选刊只展示原站入口，浏览、筛选、分享和本机收�
   assert.equal(await url(), entries[1].url)
   await p.keyboard.press('ArrowLeft')
   assert.equal(await url(), entries[0].url)
+})
+
+test('选刊 · 独立的网络筛选、原站分享和网站库跳转',async t=>{
+  const p=await setup(t)
+  await p.goto(index)
+  await p.selectOption('#net','cn')
+  await p.selectOption('#lang','中文')
+  assert.ok(await p.evaluate(()=>items.length && items.every(s=>siteNetwork.status(s)==='cn' && s.languages.includes('中文'))))
+  assert.match(await p.innerText('#host'),/大陆直连/)
+  await p.reload()
+  assert.equal(await p.inputValue('#net'),'cn')
+  await p.click('#share')
+  assert.match(await p.inputValue('#link'),/#work-[a-z0-9-]+$/)
+  await p.keyboard.press('Escape')
+  await p.click('.stream-link')
+  await p.waitForSelector('#flowBar')
+  assert.equal(await p.inputValue('#net'),'cn')
+  assert.equal(await p.inputValue('#lang'),'中文')
+  assert.equal(await p.evaluate(()=>siteNetwork.status(featured)),'cn')
 })
 
 test('选刊的站点语言与主题、收藏、换站和连续逛入口联动', async t => {

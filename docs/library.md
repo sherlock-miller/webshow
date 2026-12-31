@@ -4,6 +4,23 @@
 
 网站库适合按兴趣寻找原站。搜索多个词时用空格隔开，例如「Python 算法」。标题直接打开原站，「详情与分享」会在顶部显示站点和来源。随机切换在当前结果中一轮不重复，收藏只存在本浏览器。想先看具体的实测步骤，可以去[编辑选刊](field-notes.md)。
 
+## 按网络条件找网站
+
+在网站库和编辑选刊里打开「不限网络」，连续逛时打开「偏好设置 → 网络条件」。没有代理时，可以选[大陆直连](../showcase/library/index.html#net=cn)，也可以直接[连续逛中文直连站](../showcase/library/index.html#net=cn&lang=zh&flow=1)。有代理或希望查看全库时，选「不限网络」。
+
+| 选项 | 检查时观察到的情况 | 地址参数 |
+| --- | --- | --- |
+| 大陆直连 | 大陆线路首次直连取得了有效入口页面 | `net=cn` |
+| 直连不稳 | 首次直连出现连接错误，重试成功 | `net=mixed` |
+| 代理可达 | 大陆线路两次连接失败，随后通过代理取得入口页面 | `net=proxy` |
+| 待确认 | 检查结果不足、入口变更、尚未检查或记录已满 30 天 | `net=unknown` |
+
+2026-12-31 从一条大陆 IPv4 线路检查网站库 13,515 个入口。首次直连成功 12,238 个，重试成功 767 个，两次直连失败且代理线路成功 142 个，待确认 368 个。1,599 个有中文入口的站点中，以上四类依次为 1,523、48、6、22 个。选刊的 27 个入口另计，首次直连成功 22 个，重试成功 3 个，待确认 2 个。以上为当日快照。
+
+网络条件与语言、主题、圈子、来源、搜索和收藏取交集。随机换站和连续逛只在交集内选站。浏览器会记住手动选择的「大陆直连」，选择其他网络条件或清除筛选会取消记忆。单站分享只带站点标识，打开分享可以直接看到对应卡片。访问带网络参数的链接不会改写本机偏好。
+
+检查只覆盖收录的具体 HTTPS 入口。直连成功的英文站也会出现在「大陆直连」里。代理可达只代表两条线路当时的差异，不能据此判断网站受限的原因或所有访客都需要代理。页面脚本、媒体、登录、下载、评论服务和后续操作可能另有网络要求。网站库不会探测访客 IP、系统代理或通过访客浏览器批量请求外站。
+
 ## 按原站语言找网站
 
 在[网站库](../showcase/library/index.html)打开「全部语言」下拉菜单，或在「连续逛 → 偏好设置 → 本次只看」中选择语言。选「中文」后，搜索、随机换站和连续逛都会限定在提供中文入口的站点内。语言可以与主题、来源、圈子、搜索词和收藏叠加。没有结果时会显示空列表，清除筛选后仍留在当前圈子。[编辑选刊](../showcase/index.html)也支持语言筛选，点「连续逛网站」会把语言条件带到网站库。
@@ -79,6 +96,27 @@
 - 反馈时只需提供站名或域名和希望采取的操作，请勿公开个人证件或密钥。[申请纠错或撤下](https://github.com/sherlock-miller/webshow/issues/new?template=entry.yml)。站长也可在收录页公开注明「请 Webshow 停止推荐此页」或 “Please remove this page from Webshow”，下次复查时识别，存在延迟。
 
 ## 维护
+
+### 更新网络标签
+
+使用下文的 Python 依赖和一个新的本地目录。先确认当前机器的默认线路从中国大陆直出。脚本按批次通过 Cloudflare trace 核对出口地区，直连请求不读取系统代理。沿用网站库检查器的公开地址校验、证书验证、robots.txt、同站跳转、限时和内容大小限制。要求 HTML 有标题，有正文或控件，排除部分验证页。只保存入口网址、检查时间和状态码或错误类型，不保留正文。
+
+~~~powershell
+New-Item -ItemType Directory -Force .verification/network-new
+python scripts/library/network.py .verification/network-new/direct.jsonl --limit 30000
+python scripts/library/network.py .verification/network-new/direct.jsonl --export
+~~~
+
+已有本机 HTTP 代理且出口在大陆以外时，可对两次直连均遇到网络错误的入口做对照检查。仅支持操作系统配置在 `127.0.0.1` 的无认证 HTTP 代理。脚本不修改系统设置。两次直连失败后 24 小时内取得有效页面才标为「代理可达」。限流、证书错误、禁止自动访问、无效页面等保留「待确认」。
+
+~~~powershell
+python scripts/library/network.py .verification/network-new/other.jsonl --compare .verification/network-new/direct.jsonl --limit 30000
+python scripts/library/network.py .verification/network-new/direct.jsonl --export --alternate .verification/network-new/other.jsonl
+~~~
+
+同一轮可用同一路径续跑。新一轮使用新日志。导出前要求直连记录覆盖所有入口。公开结果按日期、类别和完整网址存放在 `showcase/network-data.js` 与 `showcase/library/network-data.js`。未列出的入口默认待确认。检查日按北京时间计算，网络标签满 30 天失效，原有 90 天收录期限独立计算。没有开启定时任务。下架网址后运行 `python scripts/library/network.py --prune`，从两个文件移除旧网址。提交前运行下文的 Python 和浏览器测试。
+
+### 更新收录
 
 公开数据在 [sites.js](../showcase/library/sites.js)。每行依次是 HTTPS 原网址、原站标题、主题、语言、来源码、定位线索、检查日期、标签和可选提示。语言字段使用顿号分隔，主要语言在前，例如 `英文、中文`。自动检查会参考网页声明、原始正文样本、语言菜单和 `hreflang` 标记。只读取语言代码，不访问备用链接。定位线索按来源记录分类、推荐控制台、项目编号或仓库名。公开数据不包括网页正文、联系方式、请求日志或本地缓存。
 

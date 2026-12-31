@@ -6,12 +6,44 @@ import unittest
 from pathlib import Path
 
 from candidates import distinct, wander
+from network import classify, datasets, outcome
 from check import Skip, clean, extract, key
 from export_sites import OUT, load_public, order, write
 from select_sites import blocked, evaluate, language, language_label, select
 
 
 class Directory(unittest.TestCase):
+    def test_network_snapshot(self):
+        for urls, name, path in datasets():
+            seen = set()
+            allowed = set(urls)
+            data = path.read_text(encoding="utf8")
+            self.assertTrue(data.startswith(f"const {name} = "))
+            for date, code, group in json.loads(data.split("=", 1)[1]):
+                self.assertRegex(date, r"^20[0-9]{2}-[0-9]{2}-[0-9]{2}$")
+                self.assertIn(code, ("cn", "mixed", "proxy"))
+                self.assertTrue(group)
+                for url in group:
+                    self.assertIn(url, allowed)
+                    self.assertNotIn(url, seen)
+                    seen.add(url)
+
+    def test_network_evidence(self):
+        t = "2026-12-31T10:00:00+08:00"
+        timeout = (t, "ConnectionTimeoutError")
+        ok = (t, "ok")
+        self.assertEqual(classify([], [ok]), "unknown")
+        self.assertEqual(classify([ok], []), "cn")
+        self.assertEqual(classify([timeout, ok], []), "mixed")
+        self.assertEqual(classify([timeout], [ok]), "unknown")
+        self.assertEqual(classify([timeout, timeout], [ok]), "proxy")
+        self.assertEqual(classify([timeout, timeout], [timeout]), "unknown")
+        self.assertEqual(classify([timeout, timeout], [("2027-01-02T10:00:00+08:00", "ok")]), "unknown")
+        for reason in ("robots-403", "page-404", "ClientConnectorCertificateError", "thin"):
+            self.assertEqual(classify([timeout, (t, reason)], [ok]), "unknown")
+        self.assertEqual(outcome({"title": "Just a moment...", "chars": 300}), "uncertain")
+        self.assertEqual(outcome({"title": "Starter", "chars": 0, "controls": 0}), "thin")
+
     def test_canonical(self):
         self.assertEqual(
             clean("https://WWW.example.com?utm_source=x#top"),
