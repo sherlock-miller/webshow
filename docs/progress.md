@@ -1,5 +1,9 @@
 # Webshow 开发进展
 
+## 2026-12-31 · 开源商学院续约练习
+
+「探索」栏目新增[《多做一份简报，怎么就亏了？》](https://sherlock-miller.github.io/webshow/#work-renewal)，选刊共 27 张卡片。桌面 Chrome 与模拟手机视口均可免登录切换交付量并查看试算结果。[实测记录及范围](field-notes.md)。
+
 ## 2026-12-30 · 云服务器部署与公网试运行
 
 账号版 `4af0441051c6468a` 已从树莓派迁移并部署至阿里云 ECS（Debian 13 x86-64，2 vCPU / 2 GiB），完成正式 SQLite 数据库迁移与完整性校验，并开启服务器直接外网探测（`WEBSHOW_EXTERNAL=on`）。

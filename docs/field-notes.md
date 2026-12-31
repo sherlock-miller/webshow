@@ -19,6 +19,12 @@
 | [CSS Diner](https://cssdiner.com/) · flukeout | 第一关输入 `plate` 回车，任务从选盘子变成选便当盒。 |
 | [CSS Grid 网格布局教程](https://www.ruanyifeng.com/blog/2019/03/grid-layout-tutorial.html) · 阮一峰 | 第 2.2 至 2.4 节文字可读，行列与单元格插图可加载。 |
 
+## 开源商学院 · 2026 年 12 月 31 日
+
+[AdamAIliu 在 #1 自荐](https://github.com/sherlock-miller/webshow/issues/1#issuecomment-8251970637)的[「老客户想再签一年」](https://adamailiu.github.io/ai-business-decisions/#zh/opening)是一道虚构的续约练习。桌面 Chrome 和模拟手机视口（390 × 844）均可免登录查看合同、交付记录和顾问的两份样本。点「去年到底做了多少份？」可见原计划 240 份，实际交付 480 份。
+
+展开「核算」，选择 337、338 和 480 份，页面分别显示 400、−400 和 −114,000 元，与案例给出的年费 30 万元扣除年度服务费 3 万元和每份 800 元成本的结果一致，尚未扣除其他开支。切换 English 后可读英文版。首次直连超时，使用本机代理后完成复核。未在手机真机上测试，未下载工作簿或离线阅读器，未逐课核验其余内容。
+
 ## 资料星球 · 2026 年 12 月 29 日
 
 根据[运营者在 #1 的自荐](https://github.com/sherlock-miller/webshow/issues/1#issuecomment-8038777423)，从[全部资料](https://resources.packscena.com/resources/)搜索「Apple Log」并回车。桌面 Chrome 返回一项调色练习，详情页列有 MOV 文件名和大小，包括一条 673.5 MB 的记录。用 Chrome 模拟 390 × 844 视口，点收藏、刷新并进入「我的收藏」后仍能找到该条目。全程未登录。

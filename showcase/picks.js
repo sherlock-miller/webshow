@@ -98,6 +98,14 @@ const picks = [
     language: '中文', device: '图文阅读', checked: '2026-12-28',
   },
   {
+    id: 'renewal', category: '探索', title: '多做一份简报，怎么就亏了？',
+    name: '开源商学院 · 老客户想再签一年', author: 'AdamAIliu',
+    url: 'https://adamailiu.github.io/ai-business-decisions/#zh/opening',
+    intro: '剧团想按原价续约，顾问却问「下半年还得每周六来吗？」在这道作者自荐的虚构练习里，你要在下午四点前给客户回信。',
+    task: '点「去年到底做了多少份？」，展开「核算」，从 337 份切到 338 份。再按去年的实际交付量算一次，你还愿意原价续约吗？',
+    language: '中文、英文', device: '免登录试算', checked: '2026-12-31',
+  },
+  {
     id: 'moou-light', category: '阅读', title: '给同一只瓶子打两次光',
     name: '魔偶 AI 创作博客', author: '魔偶AI编辑部',
     url: 'https://blog.spkx.cn/blog/tutorials/ecommerce-white-bg-scene-change-studio-prompt-templates',

@@ -1,6 +1,6 @@
 # Webshow · 刷到一个网站，亲手试一试
 
-**[连续逛网站 ↑](https://sherlock-miller.github.io/webshow/library/#flow=1)**　·　[搜索网站库](https://sherlock-miller.github.io/webshow/library/)　·　[大学圈](https://sherlock-miller.github.io/webshow/library/#circles)　·　[26 张选刊卡片](https://sherlock-miller.github.io/webshow/)　·　[朋友](https://sherlock-miller.github.io/webshow/community.html)　·　[English](docs/english.md)
+**[连续逛网站 ↑](https://sherlock-miller.github.io/webshow/library/#flow=1)**　·　[搜索网站库](https://sherlock-miller.github.io/webshow/library/)　·　[大学圈](https://sherlock-miller.github.io/webshow/library/#circles)　·　[27 张选刊卡片](https://sherlock-miller.github.io/webshow/)　·　[朋友](https://sherlock-miller.github.io/webshow/community.html)　·　[English](docs/english.md)
 
 **逛完三个网站，你会留下哪个？** [从中文网站开始逛](https://sherlock-miller.github.io/webshow/library/#lang=zh&flow=1)，或者直接挑一个试试。如果月球只有一个像素，太阳系有多长？[向右滑一段路](https://sherlock-miller.github.io/webshow/#work-moon)。想用一行 CSS 帮青蛙过河？[去池塘边试试](https://sherlock-miller.github.io/webshow/#work-pond)。
 
