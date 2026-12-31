@@ -67,6 +67,11 @@ function filter(next, preferred = current, update = true, language = $('lang').v
   const lang = $('lang').value
   siteNetwork.options($('net'),pool.filter(p=>siteLanguage.matches(p.languages,lang)),net)
   $('networkHint').textContent = siteNetwork.hint(net)
+  const live = picks.filter(recent)
+  const latest = live.map(p => p.checked).sort().at(-1) || ''
+  $('dateline').textContent = live.length
+    ? '公开选刊 · ' + live.length + ' 件 · 最近核验 ' + latest.replaceAll('-', '.')
+    : '公开选刊 · 暂无在架作品'
   items = eligible.filter(p=>siteLanguage.matches(p.languages,lang))
   const params = new URLSearchParams()
   if (lang) params.set('lang',lang)
@@ -116,7 +121,9 @@ function show(p, { focus = false, update = true } = {}) {
   $('heading').textContent = p.title
   $('by').textContent = p.name + '  /  ' + p.author
   $('intro').textContent = p.intro
-  $('task').textContent = p.task
+  const tag = document.createElement('b')
+  tag.textContent = '试一试'
+  $('task').replaceChildren(tag, p.task)
   $('visit').href = p.url
   $('host').replaceChildren(siteNetwork.badge(p),new URL(p.url).hostname)
   $('host').title = siteNetwork.detail(p)

@@ -1,5 +1,5 @@
 .options { container-type:inline-size; gap:8px }
-.options #comments { color:var(--green); border-color:#567845 }
+.options #comments { color:var(--accent); border-color:var(--accent) }
 @container (max-width: 370px) {
   .options > button, .options #visit, .options #open {
     white-space:nowrap;
