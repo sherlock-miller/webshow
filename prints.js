@@ -97,6 +97,21 @@ function printFor(id, prefix) {
           rect(0,145,226,23,ink)))
       return rect(0,0,720,440,gold)+group('rotate(-12 360 220)',strip)
     },
+    renewal() {
+      const slip = (n, amount, color) =>
+        rect(10,12,234,300,ink,10) + rect(0,0,234,300,cream,10) +
+        repeat(9,i=>dot(21+24*i,0,7,ink)) +
+        rect(24,31,89,9,ink,4) + rect(24,51,155,5,ink,2) +
+        line('M22 164H212',ink,3,'stroke-dasharray="6 6"') +
+        rect(20,188,194,84,color,6) +
+        '<g fill="'+ink+'" text-anchor="middle" font-family="monospace" font-weight="bold">'+
+        '<text x="117" y="140" font-size="85">'+n+'</text><text x="117" y="248" font-size="56">'+amount+'</text></g>'
+      return rect(0,0,720,440,blue) +
+        repeat(14,i=>line('M'+(i*68-180)+' 440l260 -440','#605ed3',2)) +
+        group('translate(74 75) rotate(-8 117 150)',slip(337,'+400',lime)) +
+        group('translate(412 59) rotate(8 117 150)',slip(338,'−400',pink)) +
+        dot(360,220,40,ink) + line('M339 220H380m-16 -16l16 16 -16 16',gold,7)
+    },
     'moou-light'() {
       const bottle = (shade, light, label) =>
         rect(-29,97,58,48,shade,9) + rect(-34,85,68,38,'#464663',7) +
