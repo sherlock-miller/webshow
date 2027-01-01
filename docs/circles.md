@@ -18,6 +18,19 @@
 | [西安交通大学](https://sherlock-miller.github.io/webshow/library/#circle=xjtu) | `#circle=xjtu` | 4 | [计量经济与金融](https://aeiou0123.github.io/) |
 | [哈尔滨工业大学](https://sherlock-miller.github.io/webshow/library/#circle=hit) | `#circle=hit` | 4 | [操作系统项目与技术写作](https://pactheman123.github.io/academic-page/) |
 
+## 第二批 · 2027-01-01
+
+| 学校 | 网站库地址片段 | 站点数 | 可以从这里开始 |
+| --- | --- | ---: | --- |
+| [华中科技大学](https://sherlock-miller.github.io/webshow/library/#circle=hust) | `#circle=hust` | 4 | [大语言模型与零阶优化研究](https://lianmin-chen.github.io/) |
+| [北京航空航天大学](https://sherlock-miller.github.io/webshow/library/#circle=buaa) | `#circle=buaa` | 4 | [机器学习与计算机视觉笔记](https://pzhwuhu.github.io/) |
+| [电子科技大学](https://sherlock-miller.github.io/webshow/library/#circle=uestc) | `#circle=uestc` | 4 | [技术与人文随笔](https://syxb2.github.io/) |
+| [东南大学](https://sherlock-miller.github.io/webshow/library/#circle=seu) | `#circle=seu` | 4 | [视觉定位与指代分割研究](https://dmmm1997.github.io/) |
+| [武汉大学](https://sherlock-miller.github.io/webshow/library/#circle=whu) | `#circle=whu` | 4 | [一体化图像复原研究](https://house-yuyu.github.io/) |
+| [中山大学](https://sherlock-miller.github.io/webshow/library/#circle=sysu) | `#circle=sysu` | 4 | [智能合约与软件系统安全分析](https://shuo-young.github.io/) |
+
+第二批每校 4 站，共 24 站，均在 2027-01-01 逐站实测可访问、返回有效正文、入口页与 `robots.txt` 未拒收，且域名与网站库和第一批无重复。学校依据优先取自站点自身的公开自我介绍；入口页未写明学校的，改为在条目中用 `evidence` 记录作者公开 GitHub 档案的完整地址。
+
 学校下的多个校区共用同一入口，配图是 Webshow 绘制的校园意象。站点依据公开自述或作者公开账号的学校标注归类，未经学校认证，也不保证作者目前仍在读。没有采集学号、班级、证件或联系方式。
 
 ### 浙江大学的收录线索
@@ -25,6 +38,12 @@
 从 [Muchili 的个人介绍](https://github.com/Muchili-code)找到主页。沿[他的友链](https://muchili-code.github.io/link/index.html)收录 [NoughtQ](https://note.noughtq.top/)、[Soleil](https://xw-soleil.github.io/about)、[Bixing](https://bixingwu.com/mymkdocs/)、[LH](https://lh-0124.github.io/LHstudy/)、[鹤翔万里](https://note.tonycrane.cc/) 和 [Aprsev](https://aprsev.github.io/)。Bixing 的旧路径返回 404，经 [Soleil 的友链](https://xw-soleil.github.io/link) 找到迁移后的笔记，并用[作者主页](https://bixingwu.com/)核对。鹤翔万里和 Aprsev 的学校依据分别见 [TonyCrane](https://github.com/TonyCrane) 和 [Aprsev](https://github.com/Aprsev) 的公开档案。
 
 另外 5 站来自延伸阅读。Soleil 的友链指向 [LS](https://rubisco-l.github.io/ls-corner-site/)、[Slowist](https://note.slowist.top/) 和 [Jiepeng](https://note.jiepeng.tech/)，[LH 的友链](https://lh-0124.github.io/LHstudy/link/)指向 [iiiiling](https://iiiiling.github.io/notebook/)，[ZJU CS 资料索引](https://isshikihugh.github.io/zju-cs-asio/)指向 [JaZzyzJ](https://jazzyzj.github.io/)。友链和索引作为延伸入口另列，不计为学生站点。其他友链中，重复作者的入口、缺少学校依据、无法访问或正文缺失的站点未加入本批。
+
+### 第二批的收录线索
+
+第二批不沿友链扩散，而是逐校检索作者公开标注了所属学校的个人站，再逐站实测。华中科技大学的 [Lianmin Chen](https://lianmin-chen.github.io/)、[Yujie Zhou](https://epsilonzyj.github.io/) 和 [Cheng Zhang](https://zc2023.github.io/) 在入口页直接写明学校，[Wei Xie](https://kevin-qaq.github.io/) 的依据见其[公开档案](https://github.com/Kevin-QAQ)。北京航空航天大学的 [RooKie_Z](https://rookie-zgy1513.github.io/) 与 [Shuyuan Wen](https://shuyuanwen.github.io/) 在入口页写明学校，[pzhwuhu](https://github.com/pzhwuhu) 与 [Matrix53](https://github.com/Matrix53) 的依据见公开档案。电子科技大学的 [Tianxiang Zhan](https://ztxtech.github.io/) 与 [Roy 的知识库](https://cf020031308.github.io/) 在入口页写明学校，[syxb2](https://github.com/syxb2) 与 [剑封余华](https://github.com/FaP8235) 的依据见公开档案。东南大学四站均在入口页写明学校。武汉大学的 [黄坤的空间](https://beibeihk.github.io/myblog/) 依据见其[公开档案](https://github.com/beibeihk)，其余三站在入口页写明学校。中山大学四站同样在入口页写明学校。
+
+候选中入口页返回 404、正文缺失、模板未替换完成或域名与现有数据重复的站点未加入本批。
 
 ## 创建自己的圈子
 
