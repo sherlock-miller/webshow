@@ -1,5 +1,7 @@
 # 参与 Webshow
 
+> **项目宪章与协同治理必读**：所有接入本仓库的 AI Agent 与合作开发者，在新建分支或修改代码前，**必须首先阅读根目录 [`AGENTS.md`](AGENTS.md)、待办任务看板 [`docs/todo/INDEX.md`](docs/todo/INDEX.md) 与总体项目蓝图 [`docs/blueprint/README.md`](docs/blueprint/README.md)**（涵盖 `R0 / R1 / R2` 角色权限体系、启动握手协议、分支/Worktree 隔离与 `npm run verify:gate` 自动门禁规范）。
+
 ## 从第一件作品开始
 
 直接在 [#5](https://github.com/sherlock-miller/webshow/issues/5) 推荐或复查一个可以动手的网页，注明「我做了什么、看到了什么、使用什么设备」。欢迎认领一期选题、做复查搭档或提交原创题图。维护人核对反馈后，在议题里记录处理结果和还缺的证据。若愿意持续参与，可以把一次完整的核验记录交给下一位编辑，约定下次复查的日期。没有写代码的要求。

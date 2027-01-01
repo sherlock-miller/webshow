@@ -7,6 +7,7 @@ test-results/
 /.webshow-live/
 /.release/
 /.verification/
+/.worktrees/
 /.env
 /.env.*
 *.sqlite*

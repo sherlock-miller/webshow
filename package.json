@@ -13,6 +13,7 @@
     "bundle": "node scripts/package-linux.mjs",
     "smoke": "node scripts/smoke-live.mjs",
     "test:live": "node --test test/live*.test.mjs",
+    "verify:gate": "node scripts/verify-gate.mjs",
     "build": "node scripts/export-html.mjs",
     "export:html": "node scripts/export-html.mjs",
     "test": "node --test test/*.test.mjs"

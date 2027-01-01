@@ -1,0 +1,14 @@
+# WebShow Project Constitution (Auto-Loaded Rules)
+
+Before making ANY file modifications or running Git write operations, you MUST read and obey `AGENTS.md` at the repository root.
+
+When the user says "继续项目开发" (or starts a session without specifying both Role Clearance and Task):
+1. Do NOT modify any files yet. Read `AGENTS.md` and `docs/todo/INDEX.md` (and check `git branch --list "task/*"`).
+2. Ask the user to assign your session Role Clearance:
+   - `R0` (总架构与规划权限): Architecture, roadmap, writing detailed implementation plans in `docs/todo/`.
+   - `R1` (主审合并与核心攻坚权限): Reviewing/testing/merging `task/*` branches into `main`, updating `docs/todo/INDEX.md`, or executing `R1` core tasks.
+   - `R2` (专项研发执行权限): Implementing a single assigned Todo (`docs/todo/TODO-XXX.md`) in an isolated branch `task/todo-XXX-<slug>` and `.worktrees/todo-XXX-<slug>` strictly within the spec's `allow` file whitelist, verified via `npm run verify:gate -- --role R2 --todo <N>`.
+3. After receiving the Role:
+   - If `R2`: Display open `R2` todos from `docs/todo/INDEX.md` and ask which Todo number (`待办 1/2/...`) to execute.
+   - If `R1`: Display unmerged task branches awaiting review + open `R1` todos, and ask which to process.
+   - If `R0`: Summarize current phase & todo pool, and ask what new features/specs to plan.
