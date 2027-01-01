@@ -690,3 +690,60 @@ test('网站库分页和直达链接完整，小屏不溢出，收藏和过期�
   assert.ok(await p.isHidden('#spot'))
   assert.ok(await p.isVisible('#none'))
 })
+
+test('手机连续逛刷新后保留回看顺序，并同步返回后的收藏',async t=>{
+  const p=await setup(t)
+  await p.setViewportSize({width:390,height:844})
+  await p.goto(index+'#flow=1')
+  const current=()=>p.getAttribute('#open','href')
+  const first=await current()
+  await p.tap('#nextSite')
+  const second=await current()
+  await p.tap('#nextSite')
+  const third=await current()
+  assert.equal(new Set([first,second,third]).size,3)
+  await p.reload()
+  assert.equal(await current(),third)
+  await p.evaluate(()=>{
+    localStorage.setItem(storageKey,JSON.stringify([featured.host]))
+    window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
+  })
+  assert.equal(await p.getAttribute('#bookmark','aria-pressed'),'true')
+  assert.equal(await current(),third)
+  await p.tap('#backSite')
+  assert.equal(await current(),second)
+  await p.keyboard.press('ArrowUp')
+  assert.equal(await current(),first)
+  await p.setViewportSize({width:320,height:844})
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth &&
+    ['spot','signals','flowNav'].every(id=>el(id).scrollWidth<=el(id).clientWidth)))
+})
+
+test('连续逛只恢复最近 24 张，清除浏览记录后刷新也不能回看，收藏保留',async t=>{
+  const p=await setup(t)
+  await p.setViewportSize({width:390,height:844})
+  await p.goto(index+'#flow=1')
+  const hosts=await p.evaluate(()=>{
+    const visited=[featured.host]
+    for(let i=0;i<28;i++) {
+      el('nextSite').click()
+      visited.push(featured.host)
+    }
+    return visited
+  })
+  const history=()=>p.evaluate(()=>JSON.parse(sessionStorage.getItem('webshow-stream-v1')).trail)
+  await p.reload()
+  assert.deepEqual(await history(),{current:hosts.at(-1),before:hosts.slice(-25,-1)})
+  assert.ok(await p.isEnabled('#backSite'))
+  await p.tap('#bookmark')
+  await p.tap('#tune')
+  await p.tap('#resetPrefs')
+  const cleared=async()=>{
+    assert.ok(await p.isDisabled('#backSite'))
+    assert.deepEqual(await history(),{current:hosts.at(-1),before:[]})
+    assert.equal(await p.getAttribute('#bookmark','aria-pressed'),'true')
+  }
+  await cleared()
+  await p.reload()
+  await cleared()
+})

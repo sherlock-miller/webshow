@@ -85,7 +85,8 @@ html:has(.flow) { scrollbar-gutter:auto; overflow:hidden }
   .flow main { width:calc(100% - 20px) }
   .flow .copy { padding:14px 12px 6px }
   .flow #open { padding-inline:4px }
-  #signals { font-size:13px }
+  #signals { font-size:13px; flex-wrap:wrap; column-gap:12px; row-gap:0 }
+  .flow #open, #signals button, #backSite, #nextSite { min-height:44px }
   #scope, #hint, #tune { font-size:12px }
   #nextSite, #backSite { padding-inline:13px }
 }
