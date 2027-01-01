@@ -22,7 +22,9 @@ import { personButton, followButton } from './circle.js'
 
 export function askClaim(site, refresh) {
   if (!state.user) return login()
-  return request(actionPath(site, 'challenge'), {}).then(({ url, proof, expires }) => {
+  return request(actionPath(site, 'challenge'), {}).then(({ url, urls, proof, expires }) => {
+    const list = Array.isArray(urls) && urls.length ? urls : [url]
+    const dual = list.length > 1
     const act = button(
       '我已放置文件，开始验证',
       async () => {
@@ -36,8 +38,12 @@ export function askClaim(site, refresh) {
     act.disabled = !state.checks
     modal(
       '认领作品',
-      text('请在你管理的原站放置纯文本文件。地址和内容如下，验证完成后可以移除。此验证只用于这一件作品。'),
-      copyBox(url),
+      text(
+        dual
+          ? '请在你管理的原站放置纯文本文件，以下任选一个地址即可（可将随机内容保存至 /webshow-verification.txt 或 /.well-known/webshow.txt）。验证完成后可以移除，此验证只用于这一件作品。'
+          : '请在你管理的原站放置纯文本文件。地址和内容如下，验证完成后可以移除。此验证只用于这一件作品。'
+      ),
+      ...list.map((target) => copyBox(target)),
       copyBox(proof),
       hint('有效至 ' + time(expires) + '。接管他人推荐的作品还需审核员确认。'),
       state.checks ? act : hint('当前部署未开放外站连接。联网巡检启用后再进行认领。')

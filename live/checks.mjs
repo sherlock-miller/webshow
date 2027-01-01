@@ -2,7 +2,7 @@ import { fork } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { atomic, checkClock, cleanup, DAY, fail, logEvent, notify } from './db.mjs'
 import { reviewer, token } from './auth.mjs'
-import { verificationURL } from './probe.mjs'
+import { verificationCandidates } from './probe.mjs'
 
 const worker = fileURLToPath(new URL('probe.mjs', import.meta.url))
 export const CHECK_INTERVAL = 12 * 3600000
@@ -146,7 +146,8 @@ export function createChecks(
         proof,
         expires
       )
-    return { url: verificationURL(work.url), proof, expires }
+    const urls = verificationCandidates(work.url)
+    return { url: urls[0], urls, proof, expires }
   }
   async function verify(id, user, stillAuthorized) {
     const work = approved(id)
@@ -154,8 +155,17 @@ export function createChecks(
       .prepare('SELECT * FROM claims WHERE work=? AND user=? AND expires>?')
       .get(id, user.id, now())
     if (!row) fail(409, '请重新申请验证文件。')
-    const result = await run(work, { url: verificationURL(work.url), proof: row.token })
-    if (!result.ok) fail(422, result.reason + '，请核对验证文件后再试。')
+    const urls = verificationCandidates(work.url)
+    let result
+    let lastFailure
+    for (const url of urls) {
+      result = await run(work, { url, proof: row.token })
+      if (result.ok) break
+      if (!lastFailure || (lastFailure.reason === 'HTTP 404' && result.reason !== 'HTTP 404')) {
+        lastFailure = result
+      }
+    }
+    if (!result.ok) fail(422, (lastFailure ?? result).reason + '，请核对验证文件后再试。')
     return atomic(db, () => {
       if (!stillAuthorized()) fail(401, '登录已过期。')
       const current = approved(id)
