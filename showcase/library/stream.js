@@ -28,7 +28,10 @@ function createStream() {
     catch { notify('无法保存偏好，刷新前仍然有效。') }
   }
   function keepTab() {
-    try { sessionStorage.setItem(key, JSON.stringify({viewed:[...viewed],opened:[...opened]})) }
+    const trail = active && featured ? {
+      before:before.slice(-24).map(site=>site.host),current:featured.host
+    } : undefined
+    try { sessionStorage.setItem(key, JSON.stringify({viewed:[...viewed],opened:[...opened],trail})) }
     catch { /* Private browsing may allow only in-memory navigation. */ }
   }
   function weigh() {
@@ -161,8 +164,8 @@ function createStream() {
     remove(site)
     remember(viewed,site.host,160)
     lastTopics = [site.topic,...lastTopics.slice(0,1)]
-    keepTab()
     show(site,art)
+    keepTab()
     updateAddress()
     explain()
     syncLike()
@@ -194,7 +197,16 @@ function createStream() {
     }
     active = true
     document.body.classList.add('flow')
-    const first = preferred && !hidden.has(preferred.host) ? preferred : pick()
+    const available = site=>site && items.includes(site) && fresh(site) && !hidden.has(site.host)
+    const restoring = new URLSearchParams(location.hash.slice(1)).get('flow')==='1'
+    const trail = restoring ? read('sessionStorage').trail : null
+    const requested = preferred || (trail && byHost.get(trail.current))
+    const first = available(requested) ? requested : pick()
+    if (first?.host===trail?.current && Array.isArray(trail.before)) {
+      const scope = new Set(items)
+      before = trail.before.slice(-24).map(host=>byHost.get(host))
+        .filter(site=>scope.has(site) && fresh(site) && !hidden.has(site.host))
+    }
     paint(first)
     el('title').focus({preventScroll:true})
   }
@@ -334,19 +346,45 @@ function createStream() {
       step(e.key==='ArrowDown'?1:-1)
     }
   })
+  function syncBookmarks() {
+    if (!active || !featured) return
+    try {
+      const stored = JSON.parse(localStorage.getItem(storageKey))
+      if (!Array.isArray(stored)) return
+      saved = hosts(stored, byHost.size)
+    } catch { return }
+    const bookmark = el('bookmark')
+    const savedHere = saved.has(featured.host)
+    bookmark.textContent = savedHere ? '已收藏' : '收藏'
+    bookmark.setAttribute('aria-pressed',savedHere)
+    for (const button of el('grid').querySelectorAll('.star')) mark(button,byHost.get(button.dataset.host))
+  }
   const spot = el('spot')
+  window.addEventListener('pageshow',e=>{ if (e.persisted) syncBookmarks() })
+  window.addEventListener('storage',e=>{ if (e.key===storageKey) syncBookmarks() })
   window.addEventListener('resize',layout)
   let touch, wheel = 0, lastWheel = 0, switched = false
   spot.addEventListener('touchstart',e=>{
-    touch = active && e.touches.length===1 && !e.target.closest('button,a') &&
-      (!spot.classList.contains('scrollable') || e.target.closest('#art')) ? e.touches[0] : null
+    if (!active || e.touches.length!==1 || e.target.closest('button,a')) {
+      touch = null
+      return
+    }
+    const {identifier,clientX,clientY} = e.touches[0]
+    const top = spot.scrollTop
+    touch = {identifier,clientX,clientY,top,bottom:spot.scrollHeight-spot.clientHeight-top,
+      art:!!e.target.closest('#art')}
   },{passive:true})
   spot.addEventListener('touchcancel',()=>{touch=null})
   spot.addEventListener('touchend',e=>{
     if (!touch || e.touches.length) return
-    const dx = e.changedTouches[0].clientX-touch.clientX, dy = e.changedTouches[0].clientY-touch.clientY
+    const start = touch
     touch = null
-    if (Math.abs(dy)>48 && Math.abs(dy)>1.5*Math.abs(dx)) step(dy<0?1:-1)
+    const end = [...e.changedTouches].find(point=>point.identifier===start.identifier)
+    if (!end) return
+    const dx = end.clientX-start.clientX, dy = end.clientY-start.clientY
+    if (Math.abs(dy)<44 || Math.abs(dy)<=1.3*Math.abs(dx)) return
+    if (!start.art && (dy<0 ? start.bottom>2 : start.top>0)) return
+    step(dy<0?1:-1)
   },{passive:true})
   document.addEventListener('wheel',e=>{
     if (!active || e.ctrlKey || document.querySelector('dialog[open]') || Math.abs(e.deltaY)<Math.abs(e.deltaX)) return
