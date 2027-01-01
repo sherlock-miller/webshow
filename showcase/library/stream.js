@@ -16,17 +16,94 @@ function createStream() {
   const viewed = hosts(tab.viewed, 160), opened = hosts(tab.opened, 40)
   let personal = prefs.personal !== false
   let language = [...siteLanguage.names,'off'].includes(prefs.language) ? prefs.language : 'auto'
+  let guidedDone = prefs.guidedDone === true
   let focus
-  let active = false, pending, undo, before = [], after = [], lastTopics = []
+  let active = false, pending, undo, before = [], after = [], lastTopics = [], stepCount = 0
   let buckets, weights, left, total
   const remember = (set, host, max) => {
     set.delete(host)
     set.add(host)
     if (set.size > max) set.delete(set.values().next().value)
   }
-  function persist() {
-    try { localStorage.setItem(key, JSON.stringify({liked:[...liked],hidden:[...hidden],personal,language})) }
-    catch { notify('无法保存偏好，刷新前仍然有效。') }
+  function persist(silent = false) {
+    try { localStorage.setItem(key, JSON.stringify({liked:[...liked],hidden:[...hidden],personal,language,guidedDone})) }
+    catch { if (!silent) notify('无法保存偏好，刷新前仍然有效。') }
+  }
+  const guideEl = document.createElement('div')
+  guideEl.id = 'flowGuide'
+  guideEl.className = 'flow-guide flow-only'
+  guideEl.setAttribute('role', 'status')
+  guideEl.hidden = true
+  const guideText = document.createElement('span')
+  const guideClose = document.createElement('button')
+  guideClose.type = 'button'
+  guideClose.className = 'flow-guide-close'
+  guideClose.setAttribute('aria-label', '关闭提示')
+  guideClose.textContent = '×'
+  guideEl.append(guideText, guideClose)
+  el('signals').after(guideEl)
+
+  const helpBtn = document.createElement('button')
+  helpBtn.type = 'button'
+  helpBtn.id = 'flowHelp'
+  helpBtn.setAttribute('aria-expanded', 'false')
+  helpBtn.setAttribute('aria-controls', 'flowShortcuts')
+  helpBtn.textContent = '操作说明'
+  el('tune').before(helpBtn)
+
+  const shortcutsEl = document.createElement('div')
+  shortcutsEl.id = 'flowShortcuts'
+  shortcutsEl.className = 'flow-shortcuts flow-only'
+  shortcutsEl.setAttribute('role', 'region')
+  shortcutsEl.setAttribute('aria-label', '连续逛操作说明')
+  shortcutsEl.hidden = true
+  const shortcutsTitle = document.createElement('p')
+  shortcutsTitle.className = 'flow-shortcuts-title'
+  shortcutsTitle.textContent = '快捷键与手势'
+  const shortcutsList = document.createElement('ul')
+  for (const [k, label] of [
+    ['↓ / 滚轮 / 上滑', '下一站'],
+    ['↑ / 下滑', '上一站'],
+    ['?', '打开或关闭说明'],
+    ['Esc', '关闭说明或退出连续逛']
+  ]) {
+    const li = document.createElement('li')
+    const kbd = document.createElement('kbd')
+    kbd.textContent = k
+    const desc = document.createElement('span')
+    desc.textContent = label
+    li.append(kbd, desc)
+    shortcutsList.append(li)
+  }
+  shortcutsEl.append(shortcutsTitle, shortcutsList)
+  el('flowBar').after(shortcutsEl)
+
+  function toggleHelp(force) {
+    const open = typeof force === 'boolean' ? force : shortcutsEl.hidden
+    shortcutsEl.hidden = !open
+    helpBtn.setAttribute('aria-expanded', String(open))
+  }
+  helpBtn.onclick = () => toggleHelp()
+  guideClose.onclick = () => {
+    guidedDone = true
+    guideEl.hidden = true
+    persist(true)
+  }
+  function updateGuide() {
+    if (!active || guidedDone || stepCount < 1 || stepCount > 3) {
+      guideEl.hidden = true
+      return
+    }
+    guideEl.hidden = false
+    if (stepCount <= 2) {
+      guideText.textContent = matchMedia('(pointer:coarse)').matches
+        ? '上滑换站 · 点进原站试一步'
+        : '滚轮或 ↓ 换下一站 · 点进原站试一步'
+    } else {
+      guideText.textContent = '已逛 3 站：遇到喜欢的点「收藏」，或在「偏好」里微调语言。'
+      guidedDone = true
+      persist(true)
+    }
   }
   function keepTab() {
     const trail = active && featured ? {
@@ -181,11 +258,13 @@ function createStream() {
     remove(site)
     remember(viewed,site.host,160)
     lastTopics = [site.topic,...lastTopics.slice(0,1)]
+    stepCount++
     show(site,art)
     keepTab()
     updateAddress()
     explain()
     syncLike()
+    updateGuide()
     prepare(false,initial)
     const spot = el('spot')
     if (!initial) spot.scrollTop = 0
@@ -207,6 +286,7 @@ function createStream() {
     before = []
     after = []
     lastTopics = []
+    stepCount = 0
     undo = null
     checkScope()
     weigh()
@@ -245,6 +325,8 @@ function createStream() {
     if (!active) return
     active = false
     pending = null
+    guideEl.hidden = true
+    toggleHelp(false)
     document.body.classList.remove('flow')
     if (update) {
       if (listPending) filter(featured,page,false)
@@ -376,7 +458,15 @@ function createStream() {
   }
   document.addEventListener('keydown', e => {
     if (!active || e.altKey || e.ctrlKey || e.metaKey || document.querySelector('dialog[open]')) return
-    if (e.key==='Escape') leave()
+    if (e.key === '?' && !e.target.closest('input, textarea, select')) {
+      e.preventDefault()
+      toggleHelp()
+      return
+    }
+    if (e.key==='Escape') {
+      if (!shortcutsEl.hidden) { toggleHelp(false); return }
+      leave()
+    }
     if (['ArrowUp','ArrowDown'].includes(e.key)) {
       e.preventDefault()
       step(e.key==='ArrowDown'?1:-1)

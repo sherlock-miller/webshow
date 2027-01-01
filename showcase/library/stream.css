@@ -114,3 +114,37 @@ html:has(.flow) { scrollbar-gutter:auto; overflow:hidden }
 }
 .flow #spot.scrollable { touch-action:pan-y pinch-zoom }
 .flow #spot.scrollable #art { touch-action:pinch-zoom }
+#flowHelp { font-size:14px; color:var(--mute) }
+#flowHelp[aria-expanded=true] { color:var(--accent) }
+.flow-guide {
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  margin-top:12px; padding:8px 12px; border:1px solid var(--line); border-radius:2px;
+  background:var(--paper); color:var(--soft); font-size:13px; line-height:1.5
+}
+.flow-guide[hidden], .flow-shortcuts[hidden] { display:none }
+.flow-guide-close {
+  flex-shrink:0; min-width:32px; min-height:32px; padding:0 6px;
+  font-size:16px; line-height:1; color:var(--mute)
+}
+.flow-guide-close:hover { color:var(--accent) }
+.flow-shortcuts {
+  position:fixed; top:calc(58px + env(safe-area-inset-top)); right:max(12px,4vw); z-index:20;
+  width:min(300px,calc(100vw - 24px)); padding:14px 16px;
+  background:var(--paper); border:1px solid var(--edge); border-radius:2px;
+  box-shadow:0 8px 24px rgba(30,27,22,.08); font-size:13px; color:var(--ink);
+  flex-direction:column; gap:8px
+}
+.flow-shortcuts-title { margin:0; font-weight:650; color:var(--soft) }
+.flow-shortcuts ul { list-style:none; margin:0; padding:0; display:grid; gap:6px }
+.flow-shortcuts li { display:flex; align-items:center; justify-content:space-between; gap:10px }
+.flow-shortcuts kbd {
+  padding:2px 6px; border:1px solid var(--edge); border-radius:2px;
+  font-family:inherit; font-size:12px; color:var(--soft); white-space:nowrap
+}
+@media(max-width:760px) {
+  #flowHelp { font-size:13px }
+  .flow-guide { margin-top:8px; padding:6px 10px; font-size:12px }
+}
+@media(max-height:650px) {
+  .flow-guide { margin-top:6px; padding:5px 10px; font-size:12px }
+}
