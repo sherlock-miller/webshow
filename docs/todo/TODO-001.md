@@ -2,7 +2,7 @@
 id: 1
 slug: merge-optimize-review
 title: 审查并合入在途性能优化分支 optimize/2027-01-review
-status: READY
+status: DONE
 min_role: R1
 branch: optimize/2027-01-review
 allow:
