@@ -10,7 +10,7 @@
 
 ---
 
-## 一、 已编拟实施方案的编号待办队列（`TODO-001` ~ `TODO-012`）
+## 一、 已编拟实施方案的编号待办队列（`TODO-001` ~ `TODO-019`）
 
 - 状态说明：**`READY`** = 当前立即可认领执行（同批 `R2` 的 `READY` 项文件白名单完全互斥）；**`PLANNED`** = 方案已就绪，待前置依赖合入 `main` 后由 `R1` 翻转为 `READY`；**`DONE`** = 已验收合入 `main`。
 
@@ -28,24 +28,24 @@
 | **待办 10** | **`DONE`** | **`R2`** | `F2.3` | [`TODO-010` · `live` 审核库到 `showcase` 公开选刊的只读脱敏导出工具](./TODO-010.md)（合入 `cf12fb4`） | `scripts/export-showcase-picks.mjs`, `test/export-showcase.test.mjs` | **无（立即可并行）** |
 | **待办 11** | **`DONE`** | **`R2`** | `F8.1` | [`TODO-011` · 外站版本变更差异对比与复审简报生成器（`review-diff-brief.mjs`）](./TODO-011.md)（合入 `5209b4e`） | `scripts/review-diff-brief.mjs`, `test/review-diff-brief.test.mjs` | **无（立即可并行）** |
 | **待办 12** | **`DONE`** | **`R2`** | `F4.1` | [`TODO-012` · 收藏夹跨格式零锁定导出（标准浏览器书签 HTML + JSON）](./TODO-012.md)（合入 `d31680f`） | `showcase/library/library.js`, `live/public/discovery.js`, `test/library.test.mjs` | 待办 1、4、7 已合入，可由 R2 执行 |
+| **待办 13** | **`READY`** | **`R1`** | `F4.2` | [`TODO-013` · 后端开放 `dir-*` 目录/选刊云收藏、`mergeDirectory` 迁移收藏与 `/api/saves/import`](./TODO-013.md) | `live/community.mjs`, `live/directory.mjs`, `live/api.mjs`, `test/live-circle.test.mjs` | **无（可由 R1 立即执行）** |
+| **待办 14** | **`PLANNED`** | **`R2`** | `F4.3` | [`TODO-014` · 正式服前端跨视图统一收藏夹与一键导入合并本机游客收藏 UI](./TODO-014.md) | `live/public/directory.js`, `live/public/discovery.js`, `live/public/main.css`, `test/live-browser.test.mjs` | 待办 13、15、18 合入后翻转为 READY |
+| **待办 15** | **`READY`** | **`R2`** | `F1.3` | [`TODO-015` · 动态规范分享基址适配（消除硬编码 `sherlock-miller.github.io` 分享链接）](./TODO-015.md) | `showcase/app.js`, `showcase/library/library.js`, `live/public/directory.js`, `test/public-circle.test.mjs` | **无（立即可并行）** |
+| **待办 16** | **`PLANNED`** | **`R2`** | `F2.2` | [`TODO-016` · 选刊期号归档系统（`Vol.01 / Vol.02`）卷首语与 `#issue=` 单期分享视图](./TODO-016.md) | `showcase/picks.js`, `showcase/app.js`, `showcase/style.css`, `showcase/index.html`, `test/showcase.test.mjs` | 待办 15 合入后翻转为 READY |
+| **待办 17** | **`READY`** | **`R2`** | `F3.3` | [`TODO-017` · 连续逛首次冷启动「3 站微引导角标」与键盘/手势速查面板](./TODO-017.md) | `showcase/library/stream.js`, `showcase/library/stream.css`, `test/library.test.mjs` | **无（立即可并行）** |
+| **待办 18** | **`READY`** | **`R2`** | `F9.1` | [`TODO-018` · 正式服 ICP 备案号页脚规范展示、撤下指引与外站跳转提示打磨](./TODO-018.md) | `live/public/index.html`, `live/public/account.js`, `live/public/main.css`, `docs/deployment.md`, `test/live-browser.test.mjs` | **无（立即可并行）** |
+| **待办 19** | **`READY`** | **`R1`** | `F9.2` | [`TODO-019` · `webshow-admin status` 运维健康巡检增强（待审积压、临期数、快照年龄摘要）](./TODO-019.md) | `live/admin.mjs`, `test/live-boundaries.test.mjs` | **无（可由 R1 立即执行）** |
 
-> **并行检查**：首批 `TODO-001` ~ `TODO-012` 已全部验收合入 `main`。可由 `R1` 按下方功能规划池继续拆解编写 `TODO-013+` 实施方案。
+> **并行检查**：当前处于 `READY` 的 3 个 `R2` 待办（15、17、18）与 2 个 `R1` 待办（13、19）的 `allow` 文件白名单 **100% 两两互斥、零重叠**，支持多开终端并发施工！认领前仍须核对已有任务分支和工作树。
 
 ---
 
-## 二、 待 `R1` 依次拆解编写 `TODO-013+` 实施方案的功能规划池
+## 二、 待 `R1` 依次拆解编写 `TODO-020+` 实施方案的功能规划池
 
-以下功能模块已在 [`01-product-strategy.md`](../blueprint/01-product-strategy.md) 与 [`02-architecture-and-roadmap.md`](../blueprint/02-architecture-and-roadmap.md) 第四章定好完整产品逻辑、数据库表结构与 API 契约。主理人唤醒 **`R1`** 后，可指示 `R1` 按下列推荐顺序逐批读取对应源码、拆解生成 `TODO-013.md` ~ `TODO-030.md`：
+以下功能模块已在 [`01-product-strategy.md`](../blueprint/01-product-strategy.md) 与 [`02-architecture-and-roadmap.md`](../blueprint/02-architecture-and-roadmap.md) 第四章定好完整产品逻辑、数据库表结构与 API 契约。主理人唤醒 **`R1`** 后，可指示 `R1` 按下列推荐顺序逐批读取对应源码、拆解生成 `TODO-020.md` ~ `TODO-030.md`：
 
 | 功能编号 | 所属史诗 | 功能模块名称 | 建议拆单颗粒度与目标权限 | 前置条件 |
 | :--- | :--- | :--- | :--- | :--- |
-| **`F4.2`** | E4 统一云收藏 | 后端开放 `dir-*` 目录/选刊云收藏、`mergeDirectory` 迁移收藏与 `/api/saves/import` | 1 单（`min_role: R1`） | 立即可由 `R1` 编拟 |
-| **`F4.3`** | E4 统一云收藏 | 正式服前端跨视图统一收藏夹与一键导入合并本机游客收藏 UI | 1 单（`min_role: R2`） | 待办 2 已合入，依赖 `F4.2` |
-| **`F1.3`** | E1 架构收敛 | 动态规范分享基址适配（消除硬编码 `sherlock-miller.github.io` 分享链接） | 1 单（`min_role: R2`） | 待办 1、2、7 已合入，可由 R1 编拟 |
-| **`F2.2`** | E2 期号选刊 | 选刊「期号归档系统（`Vol.01 / Vol.02...`）」卷首语与 `#issue=` 单期分享视图 | 1 单（`min_role: R2`） | 待办 2 已合入，依赖 `待办 5` |
-| **`F3.3`** | E3 连续逛引擎 | 连续逛首次冷启动「3 站微引导角标」与键盘/手势速查面板 | 1 单（`min_role: R2`） | 待办 4、7 已合入，可由 R1 编拟 |
-| **`F9.1`** | E9 备案上线 | 正式服 ICP 备案号页脚规范展示、撤下指引与外站跳转提示打磨 | 1 单（`min_role: R2`） | 立即可由 `R1` 编拟 |
-| **`F9.2`** | E9 备案上线 | `webshow-admin status` 运维健康巡检增强（待审积压、临期数、快照年龄摘要） | 1 单（`min_role: R1`） | 立即可由 `R1` 编拟 |
 | **`F6.3`** | E6 投稿漏斗 | 免登录「好站线索投递箱（`nominations`）」隔离缓冲池与审核台一键转待审稿 | 拆 2 单：后端契约(`R1`) + 前端入口与审核台(`R2`) | 立即可由 `R1` 编拟 |
 | **`F7.1`** | E7 创作者网络 | `creator_profiles` 表、简介先审后发、`GET /api/users/:name` 与活跃作者 3 枚同行邀请配额后端 | 1 单（`min_role: R1`） | 建议在 `F6.3` 后端之后 |
 | **`F7.2`** | E7 创作者网络 | `collections` & `collection_items` 云同步个人圈子与「站长邻站书单（Neighbours）」后端 | 1 单（`min_role: R1`） | 依赖 `F7.1` |
