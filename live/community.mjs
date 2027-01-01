@@ -1,7 +1,7 @@
 import { DAY, fail, logEvent, notify } from './db.mjs'
 import { input, reviewer, admin, issueInvite, setAccess } from './auth.mjs'
 import { publicWork, reviewQueue } from './works.mjs'
-import { directoryWork } from './directory.mjs'
+import { directoryWork, resolveSaveTarget, savedDirectoryEntry } from './directory.mjs'
 
 export function positiveId(value) {
   if (!Number.isSafeInteger(value) || value < 1) fail(400, '无效编号。')
@@ -9,13 +9,36 @@ export function positiveId(value) {
 }
 
 export function preferences(db, user) {
-  const result = { likes: [], saves: [], unread: 0 }
+  const result = { likes: [], saves: [], savedDirectory: [], unread: 0 }
   if (!user) return result
   for (const row of db.prepare('SELECT work,kind FROM reactions WHERE user=? ORDER BY at DESC').all(user.id)) {
     result[row.kind + 's'].push(row.work)
   }
+  for (const id of result.saves) {
+    const entry = savedDirectoryEntry(db, id)
+    if (entry) result.savedDirectory.push(entry)
+  }
   result.unread = db.prepare('SELECT count(*) n FROM notices WHERE user=? AND seen=0').get(user.id).n
   return result
+}
+
+export function importSaves(db, user, urls) {
+  if (!Array.isArray(urls) || urls.length > 200) fail(400, '请提供不超过 200 条收藏网址。')
+  let imported = 0
+  let skipped = 0
+  const now = Date.now()
+  const insert = db.prepare("INSERT OR IGNORE INTO reactions(user,work,kind,at) VALUES (?,?,'save',?)")
+  for (const raw of urls) {
+    const target = resolveSaveTarget(db, raw)
+    if (!target) {
+      skipped++
+      continue
+    }
+    if (target.directory) directoryWork(db, target.id, true)
+    if (insert.run(user.id, target.id, now).changes) imported++
+    else skipped++
+  }
+  return { imported, skipped, ...preferences(db, user) }
 }
 
 export function circle(db, user) {
@@ -64,9 +87,21 @@ export function follow(db, user, body) {
 
 export function interaction(db, user, id, action, body) {
   const directory = id.startsWith('dir-')
-  if (directory && action !== 'comment' && !(action === 'report' && body.comment))
-    fail(400, '目录站点仅支持评论和评论举报。')
-  const work = directory ? directoryWork(db, id, action === 'comment') : publicWork(db, id)
+  if (directory && action !== 'comment' && action !== 'save' && !(action === 'report' && body.comment))
+    fail(400, '目录站点仅支持收藏、评论和评论举报。')
+  let work
+  if (directory) {
+    if (action === 'save' && body.on === false) {
+      const saved = db
+        .prepare("SELECT 1 FROM reactions WHERE user=? AND work=? AND kind='save'")
+        .get(user.id, id)
+      if (!saved) work = directoryWork(db, id, false)
+    } else {
+      work = directoryWork(db, id, action === 'comment' || (action === 'save' && body.on === true))
+    }
+  } else {
+    work = publicWork(db, id)
+  }
   if (action === 'open') {
     db.prepare(
       `INSERT INTO visits(work,day,opens) VALUES(?,?,1)

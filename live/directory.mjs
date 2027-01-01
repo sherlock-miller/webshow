@@ -49,19 +49,55 @@ export function directoryWork(db, id, create = false) {
   const site = directoryEntry(db, id)
   if (site.id !== id) fail(409, '该站点已通过作品审核，请刷新后查看评论。')
   const data = JSON.stringify({ name: site.name, directoryUrl: site.url })
-  // Allocate the FK parent only for a real comment. Its internal URL cannot
-  // reserve the original URL or count as a reviewed submission.
+  // Allocate the FK parent only for a real comment or save. Its internal URL
+  // cannot reserve the original URL or count as a reviewed submission.
   if (create) db.prepare(`INSERT OR IGNORE INTO works(id,url,data,kind,status,updated)
     VALUES(?,?,?,'reader','active',?)`).run(id, '/#comments/' + id, data, Date.now())
   return { id, data, owner: null, kind: 'reader' }
 }
 
-// On first editorial approval the discussion moves with the URL, including
-// pending reviews, reply chains and reports. Subsequent pauses apply normally.
+export function savedDirectoryEntry(db, id) {
+  if (typeof id !== 'string' || !id.startsWith('dir-')) return null
+  const site = catalogue().get(id)
+  if (!site || site.expires <= Date.now()) return null
+  if (db.prepare('SELECT id FROM works WHERE url=? AND reviewed IS NOT NULL').get(site.url)) return null
+  return { id: site.id, name: site.name, url: site.url }
+}
+
+export function resolveSaveTarget(db, rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return null
+  let url
+  try {
+    url = new URL(rawUrl.trim())
+  } catch {
+    return null
+  }
+  if (url.protocol !== 'https:' || url.username || url.password) return null
+  const work = db
+    .prepare('SELECT id,status,kind FROM works WHERE url=? AND reviewed IS NOT NULL')
+    .get(url.href)
+  if (work) {
+    return work.status === 'active' && work.kind !== 'lab'
+      ? { id: work.id, directory: false }
+      : null
+  }
+  const id = directoryId(url.href)
+  const site = catalogue().get(id)
+  if (site && site.expires > Date.now()) return { id, directory: true }
+  return null
+}
+
+// On first editorial approval the discussion and saves move with the URL,
+// including pending reviews, reply chains and reports. Subsequent pauses apply normally.
 export function mergeDirectory(db, work) {
   const id = directoryId(work.url)
   if (!db.prepare('SELECT id FROM works WHERE id=?').get(id)) return
   for (const table of ['comments', 'reports', 'notices'])
     db.prepare('UPDATE ' + table + ' SET work=? WHERE work=?').run(work.id, id)
+  db.prepare(
+    `INSERT OR IGNORE INTO reactions(user,work,kind,at)
+     SELECT user,?,kind,at FROM reactions WHERE work=?`
+  ).run(work.id, id)
+  db.prepare('DELETE FROM reactions WHERE work=?').run(id)
   db.prepare('DELETE FROM works WHERE id=?').run(id)
 }
