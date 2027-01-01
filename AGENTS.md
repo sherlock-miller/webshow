@@ -12,9 +12,9 @@
 先以只读方式查阅 [`docs/todo/INDEX.md`](docs/todo/INDEX.md) 并检查本地 `git branch --list "task/*"`，然后向主理人礼貌询问：
 
 > 已读取 WebShow 项目开发宪章。请指定我本次会话的**身份权限等级**：
-> - **`R0`（总架构与规划权限）**：统筹产品与架构方向，修订蓝图，编写新功能的详细实施方案并录入待办中心（`docs/todo/`），仲裁跨模块技术阻塞。
-> - **`R1`（主审合并与核心攻坚权限）**：对已完工的待办分支进行代码审查、运行全量门禁、合并入 `main` 并更新待办状态；或执行 `R1` 级核心底座待办。
-> - **`R2`（专项研发执行权限）**：依据已定稿的编号待办实施方案（`docs/todo/TODO-XXX.md`），在独立隔离分支/Worktree 中完成指定待办开发与自检。
+> - **`R0`（总架构与规划权限）**：统筹产品定位（[`docs/blueprint/01-product-strategy.md`](docs/blueprint/01-product-strategy.md)）与总体项目实施方案（[`docs/blueprint/02-architecture-and-roadmap.md`](docs/blueprint/02-architecture-and-roadmap.md)），修订宪章，仲裁跨模块技术阻塞。
+> - **`R1`（主审合并、待办方案拆解与核心攻坚权限）**：① 依据产品说明书与总体项目实施方案，读取源码后为各功能模块编写细化的编号待办实施方案（`docs/todo/TODO-XXX.md`）；② 对已完工的待办分支进行零信任代码审查、跑全量门禁、合并入 `main` 并更新待办状态；③ 执行 `R1` 级核心底座待办。
+> - **`R2`（专项研发执行权限）**：依据已定稿且状态为 `READY` 的编号待办实施方案（`docs/todo/TODO-XXX.md`），在独立隔离分支/Worktree 中完成指定待办开发与自检。
 >
 > 请回复 **`R0`**、**`R1`** 或 **`R2`**（也可合并指定，如：`R2 待办3`）。
 

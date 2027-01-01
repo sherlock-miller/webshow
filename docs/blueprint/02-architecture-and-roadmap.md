@@ -1,163 +1,263 @@
-# 02 · WebShow 总体技术架构、功能模块设计与六个月实施路线图
+# 02 · WebShow 总体项目实施方案（架构设计、全量功能规格、数据契约与拆单路线图）
 
-## 一、 现状代码库深度审计：黄金资产与必须终结的“四头分裂”
-
-作为总工程师，必须对现有仓库给出客观、冷峻的技术诊断——**既不盲目推倒重来浪费既有 85 项自动化测试与线上 ECS 成果，也绝不允许当前的架构分裂继续蔓延。**
-
-### 1. 必须保留与发扬的五大黄金工程资产
-1. **零运行时第三方依赖的极简服务端（`live/*.mjs`）**：基于 Node.js 24 原生 `node:http` + `node:sqlite` (`DatabaseSync` WAL 模式) + `node:crypto`，无供应链投毒风险，内存占用极低，冷启动毫秒级。
-2. **金融级安全与边界防御体系**：
-   - 全站严格 CSP（`default-src 'none'`，禁止内联外链越权）；
-   - `live/probe.mjs` 严格的公网 IPv4 校验与私网/元数据地址（`169.254.169.254`、`100.64.0.0/10`、`127.0.0.1` 等）SSRF 阻断，外站探测采用受限短命子进程隔离；
-   - `live/db.mjs` 服务器时钟回退熔断（`checkClock` 回退超 2 分钟自动 `503` 拒服，防止过期会话与证书被变相续期）；
-   - `__Host-webshow` 高安全等级 Cookie 与严禁自审的角色隔离状态机。
-3. **可验证的原子部署与自动回滚（`deploy/*` + `scripts/package-live.mjs`）**：基于 SHA-256 清单的内容寻址发布包、Caddy 反向代理、systemd 每日在线快照校验备份，激活失败自动切回上一健康版本。
-4. **纸质选刊设计语言（Paper Editorial UI）**：暖纸底色、衬线标题、本地矢量题图、320px–1707px 全视口无横向溢出测试保障。
-5. **高价值数据集与离线扫描管线（`scripts/library/*.py` + `showcase/library/*`）**：13,515 个独立站清洗管线、9 大语言识别、大陆直连/代理双线对比探测、9 所高校 44 个个人站「大学圈」。
-
-### 2. 必须立即终结的四大结构性隐患（痛点诊断）
-1. **隐患一：「三套运行时、四套前端」分裂危机**
-   - 根目录演示版（`server.mjs` + `public/*` + `Webshow.html`）、公开静态版（`showcase/*` + `showcase/library/*`）、正式账号版（`live/*` + `live/public/*`）各自维护一套 HTML/CSS/JS。
-   - **灾难后果**：改一个卡片样式或筛选逻辑需要跨 3 套目录同步修改；并行开发的 Agent 极易改错目录（例如把正式需求写进了仅供演示的 `public/app.js`）。
-2. **隐患二：脆弱的运行时 HTML 正则字符串替换**
-   - 当前 `live/server.mjs` 在启动时读取 `../showcase/*.html`，用 `.replace(/<a class="friends-link"[^>]*>朋友<\/a>/, '')` 等正则硬改 HTML 注入 `directory.js`。一旦前端 AI 微调了 `showcase/index.html` 的标签属性顺序或文案，正式服集成瞬间静默失效！
-3. **隐患三：2.36 MB 首屏单文件阻塞瓶颈**
-   - `showcase/library/sites.js` 单文件高达 **1.97 MB**，`network-data.js` 达 **390 KB**。移动蜂窝网络首次打开网站库需全量下载解析上万条数组，若未来扩充至 5 万–10 万站，移动端首屏将彻底卡死。
-4. **隐患四：动态审核库（`live` SQLite）与静态发布站（`showcase`）数据孤岛**
-   - 用户在阿里云正式服 `live/` 提交并通过人工审核的新作品、新圈子，无法自动同步生成到免费抗压的公开静态版 `showcase/`，仍靠手工改 `picks.js` / `campuses.js`。
+> **文档性质**：项目工程落地总施工图（`R0` 总工程师定稿版 v3.0）  
+> **核心用途**：
+> 1. 为整个项目锁死统一的技术架构、数据库表结构演进与前后端 API 契约，防止不同批次开发各自为政；
+> 2. 作为 **`R1`（主审合并与核心攻坚师）** 制定具体待办实施方案（`docs/todo/TODO-XXX.md`）的**直接上位依据**——`R1` 按照本文第四章的 **10 大史诗（`E1`–`E10`）、30 项功能模块（`F1.1`–`F10.2`）** 及其依赖拓扑，逐批拆解生成白名单互不冲突的编号待办交由 **`R2`** 并行执行。
 
 ---
 
-## 二、 目标总体架构：「双模同源 · 动静一体」架构（Unified Dual-Mode Architecture）
+## 第一章：现状技术诊断与「双模同源 · 动静一体」目标架构
 
-我们采用**渐进式收敛重构**，将全栈明确划分为**「一冻结、一底座、双分发、一管线」**：
+### 1.1 现状核心资产与五大工程断点诊断
+经过全仓源码级审计，现有工程拥有极佳的底层基因（Node.js 24 零运行时第三方依赖、`node:sqlite` WAL 同步事务、SSRF 公网 IPv4 子进程隔离探测、时钟回退 `503` 熔断、SHA-256 原子回滚部署与 85 项自动化测试），但必须通过本次实施方案彻底解决以下 **5 个产品与架构断点**：
+
+1. **三套前端并存与脆弱正则耦合**：根目录历史演示版（`public/`）、公开静态版（`showcase/`）、正式账号版（`live/public/`）并存；且 `live/server.mjs` 用正则 `.replace()` 硬改 `showcase/*.html` 注入脚本，极易静默损坏。
+2. **正式服与静态目录“三套收藏夹割裂”**：在正式服 `live/` 中，用户对人工审核作品的收藏存在 SQLite `reactions` 表，但点进同服务的 `/showcase/`（选刊）与 `/showcase/library/`（1.35 万站目录与大学圈）时，收藏和自建圈子仍只存在当前浏览器 `localStorage`，且 `live/community.mjs` 限制了 `dir-*` 目录条目只许评论不许云收藏！
+3. **静态页分享基址硬编码**：`showcase/app.js` 等硬编码了 `https://sherlock-miller.github.io/webshow/`，在阿里云正式备案域名上线后，用户在正式服点分享仍会跳回 GitHub Pages 地址。
+4. **2.36 MB 首屏单包阻塞**：`showcase/library/sites.js`（1.97 MB）+ `network-data.js`（390 KB）全量同步初始化，制约移动端弱网秒开与未来向 5 万–10 万站扩展。
+5. **动态审核库与公开静态选刊断层、冷启动漏斗单一**：`live/` 过审作品无法自动脱敏导出至 `showcase/`；缺少期号归档（`Vol.01/02...`）、游客好站线索投递箱、活跃创作者同行邀请码、创作者主页与 Wander 式「站长带路（邻站书单）」以及 75 天临期续期预警。
+
+### 1.2 目标总体架构图与五大架构决策（ADR-01 ~ ADR-05）
 
 ```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                    离线智能与数据管线 (Offline Intelligence)                  │
-│  scripts/library/*.py (多源发现 / HTTPS与robots扫描 / 大陆双线探测 / AI预审)   │
-└──────────────────────────────────────┬──────────────────────────────────────┘
-                                       │ 导出分片索引 & 变更候选报告
-                                       ▼
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                   动态社区与策展主核心 (Live Core · 阿里云 ECS)                │
-│  Node.js 24 原生 HTTP + SQLite (WAL) · live/*.mjs                            │
-│  [账号/GitHub OAuth] [一步快投] [目录/DNS认领 & CI Hook] [交叉审核台] [站内社交] │
-└──────────────────┬───────────────────────────────────────┬──────────────────┘
-                   │ 1. 动态 API (/api/*)                   │ 2. 定时/审核后增量出版导出
-                   │    直接服务已登录社区与互动              │    (scripts/publish-showcase.mjs)
-                   ▼                                       ▼
-┌─────────────────────────────────────────────────────────────────────────────┐
-│               共享前端契约与纸质设计系统 (Shared Editorial Core)              │
-│   统一 CSS 设计令牌 · 统一卡片与筛选状态协议 · 显式插槽适配器 (WebshowBridge)   │
-└──────────────────┬───────────────────────────────────────┬──────────────────┘
-                   ▼                                       ▼
-    [模式 B：正式账号社区入口]                 [模式 A：公开静态边缘入口 (95% 流量)]
-   https://正式备案域名 (Caddy + ECS)        GitHub Pages / Cloudflare CDN (¥0 成本)
-  (站内评论 / 跨端收藏 / 投稿审核 / 朋友动态)    (免登录秒开 / 分片检索 / 连续逛 / giscus)
-
-  * 注：根目录 server.mjs + public/* + Webshow.html 划为【Frozen Demo v1 教学归档区】，
-    仅维持现有回归测试通过，全面冻结新功能开发，彻底消灭三端重复劳动！
+┌───────────────────────────────────────────────────────────────────────────────┐
+│                  离线发现、核验与预审管线 (Offline Pipeline)                   │
+│   scripts/library/*.py (多源线索 / 高校友链挖掘 / 双线网络探测)               │
+│   scripts/review-diff-brief.mjs (版本变更可见文本与控件差异简报)               │
+└───────────────────────────────────────┬───────────────────────────────────────┘
+                                        │ 静态索引更新 / 复审风险简报
+                                        ▼
+┌───────────────────────────────────────────────────────────────────────────────┐
+│                正式服动态核心 (Live Core · 阿里云 ECS 单机底座)                │
+│   Node.js 24 原生 HTTP + SQLite (WAL, STRICT) · live/*.mjs                    │
+│   • 身份与裂变邀请 (auth/github)    • 分层投稿与双通道认领 (works/probe)       │
+│   • 目录统一映射与云收藏 (directory) • 个人圈子与站长邻站书单 (collections)    │
+│   • 交叉审核台与临期续期预警 (review)• 每日在线热备与异机拉取 (admin/deploy)   │
+└───────────────────┬────────────────────────────────────────┬──────────────────┘
+                    │ 1. 同源运行时桥接 (/api/*)               │ 2. 单向脱敏出版导出
+                    │    live/public/directory.js            │    scripts/export-showcase-picks.mjs
+                    ▼                                        ▼
+┌───────────────────────────────────────────────────────────────────────────────┐
+│               共享纸质选刊前端与显式插槽契约 (Paper Editorial UI)              │
+│   • 显式 HTML 注释/属性插槽（零正则硬改）  • 动态规范分享基址解析              │
+│   • 首屏高优种子起播 + 空闲时间切片渐进水合 • 320px–1707px 零溢出与零外联 CSP   │
+└───────────────────┬────────────────────────────────────────┬──────────────────┘
+                    ▼                                        ▼
+   [形态 B：正式备案域名全功能社区]            [形态 A：全球免费静态边缘站 (95% 流量)]
+    https://<正式备案域名> (Caddy)              GitHub Pages / Cloudflare CDN (¥0)
+ (云同步收藏与圈子 / 快投认领 / 站长书单 / 朋友) (免登录秒开 / 选刊期号 / 连续逛 / giscus)
 ```
 
-### 四大核心架构升级决策（ADR）
-
-#### ADR-01：冻结根目录旧演示版（Frozen Demo Policy）
-- 自本蓝图生效起，根目录 `server.mjs`、`sites.mjs`、`sampling.mjs`、`inspection.mjs`、`submissions.mjs`、`submission-store.mjs`、`public/*`（除过渡期共用的 `public/choices.js` 外）及 `Webshow.html` 正式定性为**「教学与故障演示历史快照（Demo v1）」**。
-- **规则**：所有新产品需求一律只在 `showcase/`（静态公开层）与 `live/`（动态社区层）实施；任何 AI 不得再向 `public/` 塞入新业务功能。
-
-#### ADR-02：用显式插槽与桥接协议（`WebshowBridge`）取代 HTML 正则替换
-- 废除 `live/server.mjs` 中脆弱的 HTML 字符串正则替换。
-- 在 `showcase/*.html` 中使用语义化 `data-ws-slot="nav-community"`、`data-ws-slot="comment-provider"`、`data-ws-edition` 等稳定钩子；通过统一的轻量运行时适配器决定当前处于 **Static Public 模式**（挂载 `localStorage` + `giscus`）还是 **Live Account 模式**（挂载 `/api/*` 站内会话、先审后发评论与云端收藏）。
-
-#### ADR-03：网站库「三级分片索引（Tiered Sharded Index）」架构（支撑 10 万站秒开）
-将单一臃肿的 `sites.js` (1.97 MB) 升级为向前兼容的分片加载机制（保持严格 CSP `'self'`，纯静态同源脚本/JSON 分片，零第三方请求）：
-1. **L0 首屏种子包（Boot Seed ≤ 120 KB）**：包含编辑选刊、全部大学圈站点、以及每个主题精选的高互动探索带提示站点（约 500–800 站）。**打开「连续逛」或首页 150ms 内即可立即开始顺滑刷站！**
-2. **L1 语言优先分片（如 `shard-zh.js` ~ 220 KB）**：中文浏览器后台空闲（`requestIdleCallback`）优先静默加载中文全量分片，确保中文搜索与筛选零感知延迟。
-3. **L2 全量/多语扩展分片（`shard-en-1..N.js` / `shard-intl.js`）**：仅当用户切换“全部语言/英文”全库搜索或连续逛耗尽种子池时按需并行拉取，并在客户端 Web Worker（同源脚本）建立倒排词元索引，彻底消除主线程长任务阻塞（目标主线程阻塞 < 30ms）。
-
-#### ADR-04：动静一体出版流水线（Live-to-Static Publication Pipeline）
-- 打通 `live/webshow.sqlite` 到 `showcase/` 的单向脱敏导出脚本（`scripts/export-showcase-picks.mjs`）：
-  - 在 `live/` 中经双人交叉审核通过、具备有效核验记录与原创矢量题图模板的作品与高校圈站点，可一键导出为经过严格 Schema 校验的公开静态数据，经 `R1` 主审门禁检验后推入 `showcase/` 发布至全球静态节点。
-  - **严格脱敏红线**：导出产物绝不包含任何用户 ID、邮箱、未公开评论、审核内部备注、草稿或点击统计明细。
+- **ADR-01（冻结根目录 Demo v1）**：根目录 `server.mjs`、`public/*`（除共享枚举 `public/choices.js` 外）、`Webshow.html` 全面冻结新业务开发，仅保持既有构建回归测试绿灯。
+- **ADR-02（显式 HTML 插槽与动态规范基址）**：`showcase/*.html` 采用成对注释插槽供 `live/server.mjs` 强校验转换（缺插槽启动即抛错，杜绝静默失效）；分享链接优先读取页面注入的规范基址或同源路径，未注入时回退公开静态永久地址。
+- **ADR-03（复用 `dir-<hash>` 外键体系实现全站统一云收藏）**：
+  - 复用 `live/directory.mjs` 既有的 `directoryWork(db, id, create)` 与 `mergeDirectory(db, work)` 架构精髓！
+  - 允许登录用户对 `dir-<hash>`（涵盖全部 13,515+ 网站库、大学圈及尚未单独入库 `works` 的公开选刊条目）执行 `save`（收藏）操作：首次收藏时按需在 `works` 表创建轻量目录映射行（`url = '/#comments/' + id`），并在该站点日后通过正式作品审核时，由升级版 `mergeDirectory()` 自动将 `reactions`（收藏记录，采用 `INSERT OR IGNORE` 合并后清理旧键）连同评论一并无缝迁移至正式作品 ID！**零冗余收藏表、100% 外键强一致！**
+- **ADR-04（首屏种子优先 + 时间切片渐进水合）**：保持四方静态目录文件清单稳定，首帧仅同步初始化前 600 条带探索提示种子 + 全部大学圈条目以实现 `< 25ms` 秒开连续逛，后台空闲分批水合全库；遇搜索或深链接自动同步冲刷确保零漏检。
+- **ADR-05（只增不毁 Additive SQLite 演进）**：所有新增业务表均仿照 `socialSchema`，在 `live/db.mjs` 打开可写库时通过 `CREATE TABLE IF NOT EXISTS ... STRICT` 幂等补建，保持 `PRAGMA user_version = 1` 备份快照双向兼容，确保运维紧急回退上一版可执行文件时绝不炸库。
 
 ---
 
-## 三、 八大核心功能模块全景规划（Functional Modules）
+## 第二章：数据库 Schema 演进完整设计（`live/db.mjs` 扩展规范）
 
-### 模块 M1：沉浸发现流与选刊引擎（Discovery & Flow Engine）
-- **核心能力**：
-  - **编辑选刊页**：杂志封面级推荐卡，展示分类、作品名、原作者与域名、一句话价值简介、**「试一试：第一步操作指引」**、大陆直连/代理徽章、原站语言标签、最近实测核验日期。
-  - **连续逛模式（`#flow=1`）**：支持手机上下滑手势（严格区分题图切卡区与长文本滚动区，防止误触）、桌面滚轮与方向键、历史回看栈（最近 160 条）、本轮去重抽样。
-  - **本地透明偏好引擎**：基于本机收藏、打开原站、喜欢与“不感兴趣（可一键撤销）”动态调节 12 大主题与语言权重；提供一键关闭个性化与清空浏览痕迹开关。
-  - **原站往返状态保持（Return-State Persistence）**：利用 `sessionStorage` + URL Hash 双重锚定，从外站后退或切回标签页时，100% 停留在离开前的那张卡与筛选上下文。
+所有新增表必须严格启用 SQLite `STRICT` 类型约束与外键级联/触发器清理（账号注销 `state='deleted'` 时自动清理或匿名化个人附属数据）：
 
-### 模块 M2：分片万站检索库与网络/语言矩阵（Sharded Directory & Filter Matrix）
-- **核心能力**：
-  - 多关键词空格交集搜索（支持中英文、全半角、站名、域名、主题、学校别名、探索提示）。
-  - 四维正交筛选器：**网络条件**（大陆直连 `cn` / 直连不稳 `mixed` / 代理可达 `proxy` / 待确认 `unknown`） × **原站语言**（9 种语言 + 多语言） × **12 大主题分类** × **发现来源**。
-  - 自动过期隐藏：前端与服务端双重执行“距检查日满 90 天自动停止展示、网络标签满 30 天降级为待确认”。
+### 2.1 创作者主页与会员邀请配额表（`creator_profiles`）
+```sql
+CREATE TABLE IF NOT EXISTS creator_profiles (
+  user INTEGER PRIMARY KEY REFERENCES users,
+  bio TEXT NOT NULL DEFAULT '',                  -- 公开展示的已过审简介（<= 160 字）
+  pending_bio TEXT,                              -- 待审核的新简介（先审后发，本人与审核员可见）
+  bio_updated INTEGER NOT NULL DEFAULT 0,
+  campus TEXT NOT NULL DEFAULT '',               -- 可选关联的大学圈校名缩写（如 'zju'，仅展示已核验标签）
+  featured_work TEXT REFERENCES works ON DELETE SET NULL, -- 置顶代表作
+  invite_quota INTEGER NOT NULL DEFAULT 0        -- 剩余可签发的同行/校友单次邀请码额度
+) STRICT;
+```
+- **配额自动授予规则**：普通会员初始 `invite_quota = 0`；当其名下**首次有自荐作品过审（`kind='author' AND status='active'`）或首次完成原站目录认领（`verified_until > now`）**时，若未曾获赠过基础额度，自动授予 `3` 枚单次有效（7 天过期）的普通会员邀请码签发权；`invites` 表原本已有 `issued_by INTEGER REFERENCES users` 字段，天然支持完整邀请溯源与连带风控管理！
 
-### 模块 M3：大学圈与个人策展圈子（Campus Webrings & Personal Circles）
-- **核心能力**：
-  - **高校圈层（`#circles` / `#circle=<id>`）**：按高校聚合经过公开身份依据（`evidence`）核实的个人技术博客、课程笔记、科研演示与校园友链索引（第一阶段从 9 校扩至 30+ 高校）。
-  - **个人主题圈子创作**：任何读者可挑选最多 24 个站点创建自定义主题选单（如*“信号处理必玩 8 个交互页”*、*“大一 CS 自救笔记圈”*），生成免登录可分享 URL，账号版支持将圈子保存至个人主页长期维护。
+### 2.2 云同步个人圈子与「站长带路 · 邻站书单」表（`collections` & `collection_items`）
+同一套表优雅支撑两种核心产品形态：**① 任意会员的「个人主题策展圈（`kind='circle'`，最多 24 站）」**；**② 已认领创作者主页唯一的「站长邻站书单（`kind='neighbours'`，最多 12 站）」**。
+```sql
+CREATE TABLE IF NOT EXISTS collections (
+  id TEXT PRIMARY KEY,                           -- 短随机标识（12 位 base64url）
+  owner INTEGER NOT NULL REFERENCES users,
+  kind TEXT NOT NULL CHECK(kind IN ('circle','neighbours')),
+  title TEXT NOT NULL,                           -- 圈名（<= 40 字）
+  intro TEXT NOT NULL DEFAULT '',                -- 策展导语（<= 200 字）
+  visibility TEXT NOT NULL DEFAULT 'private'
+    CHECK(visibility IN ('private','pending_public','public')), -- 公开展示必须先经审核员审核通过！
+  updated INTEGER NOT NULL,
+  reviewed INTEGER
+) STRICT;
+CREATE INDEX IF NOT EXISTS collections_owner ON collections(owner, kind);
+CREATE INDEX IF NOT EXISTS collections_public ON collections(visibility, reviewed);
 
-### 模块 M4：一步快投工作台与作者主权中心（Link-First Studio & Creator Sovereignty）
-- **核心能力**：
-  - **两步渐进式投稿（借鉴并超越 W3Cay）**：
-    - *极简读者代荐*：只需填 `公开 HTTPS URL` + `一句打开后最该试什么`（自动或由编辑补齐语言、设备、分类元数据），把推荐门槛降到 30 秒！
-    - *标准作者自荐*：完整填写标题、适用设备（桌面/手机/通用）、核心验证步骤与预期输出，实时预览纸质卡片效果。
-  - **双通道原站认领**：
-    1. 现有 `HTTPS 同目录 webshow-verification.txt` 精确校验（适用于子目录托管如 GitHub Pages 项目页）；
-    2. 新增规划（Phase 2）：根域名站点可选 `.well-known/webshow.txt` 校验，免污染站点根目录。
-  - **作者 CI 自动发版通知与无侵入洞察**：作品级独立 Bearer Webhook（`POST /api/hooks/<id>`），幂等去重；向已认领维护人展示近 30 天按日聚合的站内点击出站数与收藏数（不收集访客 IP/指纹）。
+CREATE TABLE IF NOT EXISTS collection_items (
+  collection TEXT NOT NULL REFERENCES collections ON DELETE CASCADE,
+  pos INTEGER NOT NULL CHECK(pos >= 0 AND pos < 24),
+  target_url TEXT NOT NULL,                      -- 标准化的已收录 HTTPS 原站 URL（必须在当前有效目录或 active works 中）
+  note TEXT NOT NULL DEFAULT '',                 -- 策展人/站长写的单站一句话私房推荐语（<= 140 字）
+  PRIMARY KEY(collection, pos),
+  UNIQUE(collection, target_url)
+) STRICT;
+```
+- **安全合规铁律**：
+  1. `collection_items.target_url` **只允许添加当前 WebShow 已在架（`active works` 或未过期公开 `directory`）的站点**，严禁用户借圈子夹带未经核验的外部私链！
+  2. `visibility = 'private'` 时仅创建者本人在云端跨设备自用（或通过纯静态公开目录参数生成本机分享链接，不含未审自定义文案）；只有经非本人审核员审核通过转为 `'public'` 后，其自定义圈名、导语与单站推荐语才会对其他访客公开展示（100% 符合 ICP 先审后发要求）。
 
-### 模块 M5：活体巡检引擎与 AI 辅助交叉审核台（Living Probe & AI-Assisted Review Desk）
-- **核心能力**：
-  - **多级巡检防线**：
-    1. 线上轻量巡检（每 12 小时受限子进程检查 HTTPS 可达性、禁止私网跳转、核对约定特征文本与正文摘要哈希变化，连续 3 次异常或满 90 天自动暂停）；
-    2. 离线双线深度巡检（Python + 受控无头浏览器批量刷新大陆直连/代理标签与 SPA 渲染可用性）。
-  - **AI 辅助复审摘要（Phase 3 重点 · 自动化预审场景）**：
-    - 当线上巡检发现已收录外站正文摘要变化，或作者推送新版本 Webhook 时，由后台离线任务调用轻量大模型接口比对新旧文本快照，自动生成《变更摘要、疑似失效风险点与人工复测建议》呈现在审核台，将人工复审单站耗时从 5 分钟压缩到 45 秒！**最终上架/恢复决定权 100% 保留在非本人审核员手中。**
+### 2.3 免登录「好站线索投递箱」隔离缓冲表（`nominations`）
+```sql
+CREATE TABLE IF NOT EXISTS nominations (
+  id INTEGER PRIMARY KEY,
+  url TEXT NOT NULL UNIQUE,                      -- 经 externalURL() 严格校验清洗的公开 HTTPS 地址
+  title TEXT NOT NULL DEFAULT '',                -- 选填站名（<= 60 字）
+  pitch TEXT NOT NULL,                           -- 必填：进去先试哪一步 / 推荐看点（<= 200 字）
+  campus_hint TEXT NOT NULL DEFAULT '',          -- 选填：若是大学圈同学网站，备注学校线索（<= 40 字）
+  submitted_at INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','promoted','dismissed')),
+  handled_by INTEGER REFERENCES users,
+  handled_at INTEGER
+) STRICT;
+CREATE INDEX IF NOT EXISTS nominations_status ON nominations(status, id);
+```
+- **防滥用设计**：仅允许 `POST /api/nominations` 写入（严格按客户端 IP 限流：`每小时最多 5 条`，全表 `status='pending'` 未处理上限 `500` 条防塞爆磁盘），**没有任何面向游客或普通会员的读取接口**，彻底杜绝被用作暗链留言板；审核员在审核台看到线索后，可点「采纳并补全为待审作品」或「忽略」。
 
-### 模块 M6：轻社交与站长互荐图谱（Friends & Webmaster Neighbours）
-- **核心能力**：
-  - **朋友与新作提醒**：账号版支持用户名 / `@GitHub` 找同学、双向关注成朋友、作者自荐首次过审自动向粉丝发站内新作通知；公开版保留基于 GitHub 真实关注关系的 `community.html`。
-  - **站长带路（Wander 式互荐清单 · Phase 3）**：每位已认领至少 1 件作品的创作者，可在个人主页维护一份「我常逛的独立网页清单（3–12 站 + 一句话私房推荐语）」。读者看完一件作品后，可顺着作者的私房书单跳往下一站，形成去中心化的创作者引流飞轮！
-
-### 模块 M7：「刷到即玩」受控微网页沙盒（Playable Mini-Slice Sandbox · Phase 4 旗舰）
-- **核心能力**：落地长期提案 #6，允许已认领作者自愿上传或托管一个**单步微体验包**（纯静态 HTML/JS/CSS/WebGL，无外部网络权限）：
-  - **极致安全隔离**：必须通过独立沙盒源（如 `sandbox.<domain>`）或严格 `CSP: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:` + `<iframe sandbox="allow-scripts">` 运行，零 Cookie、零 Storage、零外网 `fetch`。
-  - **严格性能预算**：压缩体积 ≤ 300 KB，首帧可交互 ≤ 800 ms；卡片滑入时仅显示静态封面，点击「亲手试一下」才挂载沙箱并移交触摸手势；一旦滑走立即彻底卸载 iframe 释放 GPU/内存；任何加载超时自动优雅降级为「打开原站 ↗」按钮。
-
-### 模块 M8：动静一体发布、正式域名切流与单机高可靠运维（Ops & Edge Delivery）
-- **核心能力**：
-  - 阿里云 ECS 正式域名 ICP 备案通过后的无缝切流（`deploy/Caddyfile.public` 自动签发 TLS，关闭临时隧道端口，严格校验 `WEBSHOW_LIVE_ORIGIN`）。
-  - 每日 `03:35` 在线 SQLite 快照 + 外键/完整性自检 + 开发机一键异机加密拉取备份（`node scripts/connect.mjs user@host backup`）。
+### 2.4 选刊期号（Editorial Issues）数据规范
+- **静态端（`showcase/picks.js` + `showcase/issues.js` 或内置于 `picks.js`）**：
+  为避免无谓增加四方静态目录文件数，直接在 `showcase/picks.js` 顶部同时定义 `const editorialIssues = [{ id: 'vol-01', title: '创刊号 · 亲手试一试', published: '2026-12-28', lead: '...' }, { id: 'vol-02', title: '第二期 · 课本上没法拖动的那张图', ... }]`，并为每条 `pick` 增加可选字段 `issue: 'vol-01'`（未标注默认归入 `'vol-01'`），零新增静态文件即可支持按期号切换、归档与 `#issue=vol-02` 独立分享！
+- **动态端（`live/`）**：`works.data` JSON 对象支持可选字段 `issue`（由审核员或管理员在编入期号选刊时打标，供 `export-showcase-picks.mjs` 按期号导出）。
 
 ---
 
-## 四、 核心数据契约与接口演进规范（Data & API Contracts）
+## 第三章：服务端新增与升级 API 契约总表（`live/api.mjs`）
 
-任何模块扩展必须遵守**「只增不毁（Additive Schema Evolution）」**原则，确保旧快照可恢复、可执行程序回滚不炸库：
+所有写接口（`POST`）一律继承现有 `Origin === origin`、`X-Webshow: 1`、`Sec-Fetch-Site: same-origin`、`readJSON`（`<= 16 KiB`）及登录态 `X-Webshow-Csrf` 强制校验：
 
-1. **SQLite 数据库演进铁律（`live/db.mjs`）**：
-   - `SCHEMA` 版本号变更必须配套幂等迁移脚本与回滚演练记录；优先采用像 `socialSchema` 一样的 `CREATE TABLE IF NOT EXISTS` 附加表或兼容新列设计。
-   - 所有写操作必须包裹在同步事务 `atomic(db, () => { ... })` 内（严禁在事务回调中混入 `async/await`！）。
-2. **跨端统一作品标识与 URL 规范**：
-   - 外部原站一律经 `externalURL()` 标准化：强制 `https:`、默认 443 端口、禁止账密/查询串敏感令牌、禁止私网与保留网段。
-   - 静态选刊作品 ID 格式锁定 `^[a-z][a-z0-9-]*$`，目录自动映射 ID 格式锁定 `'dir-' + digest(normalizedUrl)`，严禁随意变更哈希算法导致历史评论断链。
-3. **前端零外联隐私契约**：
-   - 无论静态版还是账号版，浏览列表、筛选、切卡期间**严禁向任何第三方域名发起哪怕 1 个字节的预连接、图片加载、字体加载或埋点请求**（`test/showcase.test.mjs` 会拦截一切 `https?:` 请求并直接判负！）。
+| 接口路径 | 方法 | 最低角色 | 限流策略 | 请求体 / 参数契约 | 返回值与核心业务逻辑 |
+| :--- | :---: | :---: | :--- | :--- | :--- |
+| `/api/works/:id/save` | `POST` | `member` | 常规写限流 | `{ on: boolean }` | **升级**：支持 `dir-<hash>` 目录与选刊条目云收藏；`mergeDirectory` 同步迁移 `reactions` |
+| `/api/saves/import` | `POST` | `member` | `6次 / 10分钟` | `{ urls: string[] }` (上限 200 条) | 将本机浏览器 `localStorage` 收藏的合法在架原站 URL 批量映射为正式 `work.id` 或 `dir-<hash>` 合并入云端收藏 |
+| `/api/nominations` | `POST` | `guest` (免登录) | **`5次 / 小时 / IP`** | `{ url, title?, pitch, campusHint? }` | 校验 `externalURL`、排除已收录 `works` 后写入 `nominations` 隔离池，返回 `{ ok: true }` |
+| `/api/review/nominations/:id` | `POST` | `reviewer` | 常规写限流 | `{ action: 'dismiss' \| 'promote', ...workDetails }` | 审核员忽略线索，或补全核验任务转化为正式作品草稿/待复审项 |
+| `/api/users/:name` | `GET` | `guest` | 常规读限流 | URL 路径用户名 | 返回公开创作者主页：用户名、已绑定 GitHub、已过审 `bio`、在架自荐/已认领作品列表、已过审公开圈子及「站长邻站书单」 |
+| `/api/profile` | `POST` | `member` | `10次 / 10分钟` | `{ bio, campus?, featuredWork? }` | 更新本人代表作；若 `bio` 有非空变更则写入 `pending_bio` 进入审核队列（清空简介可立即生效） |
+| `/api/invites/member` | `POST` | `member` (有配额) | `5次 / 小时` | `{}` | 扣减 `creator_profiles.invite_quota` 1 点，调用 `issueInvite(db, 'member', user.id)` 签发 7 天单次会员邀请码 |
+| `/api/collections` | `GET` | `guest` / `member` | 常规读限流 | `?mine=1` 或 `?id=<id>` 或 `?public=1` | 查本人全部圈子、单个已公开圈子详情或精选公开圈子广场列表 |
+| `/api/collections` | `POST` | `member` | `20次 / 10分钟` | `{ id?, kind, title, intro, items: [{url, note}], requestPublic: boolean }` | 创建/更新个人主题圈子（上限 20 个圈子，每圈 <=24 站）或站长邻站书单（需至少 1 件已认领在架作品，<=12 站）；申公则置 `pending_public` |
+| `/api/collections/:id/delete` | `POST` | `member` | 常规写限流 | `{}` | 仅限创建者本人或管理员删除指定圈子 |
+| `/api/review/collections/:id` | `POST` | `reviewer` | 常规写限流 | `{ decision: 'approve' \| 'reject', reason? }` | 非本人审核员审核公开圈子/站长书单或创作者简介（`POST /api/review/profiles/:userId`） |
+| `/api/works/:id/renew` | `POST` | 已认领 `author` | `10次 / 小时` | `{ note }` | 距到期不足 21 天时，已认领作者确认原站核心任务未变并提交快速续期复核请求，高亮进入审核台临期队列 |
 
 ---
 
-## 五、 未来六个月（24 周）四阶段实施路线图
+## 第四章：十大功能史诗（`E1`–`E10`）与 30 项原子功能施工清单（供 `R1` 拆单专用）
 
-| 阶段 | 时间周期 | 阶段战略主题 | 核心交付物（Deliverables） | 阶段硬性验收门禁（Exit Criteria） |
-| :--- | :--- | :--- | :--- | :--- |
-| **Phase 1**<br>固本收敛与备案上线 | **第 1–3 周**<br>*(2027.01)* | **终结架构耦合、正式域名公网上线、首屏秒开** | 1. 落地 `R0 / R1 / R2` 角色权限宪章与 `npm run verify:gate` 自动门禁脚本<br>2. 消除 `live/server.mjs` 正则改 HTML 耦合，建立显式挂载插槽<br>3. 网站库首屏种子包与分片懒加载改造（首包从 2.3MB 降至 <200KB）<br>4. 阿里云 ECS 正式域名 ICP 备案切流与移动真机（iOS Safari / 安卓微信及 Chrome）往返实测修复 | - 全量自动化测试 100% 通过<br>- 4G 弱网模拟下连续逛首屏可交互 < 1.2s，主线程长任务 < 40ms<br>- 正式 HTTPS 域名稳定运行满 7 天，异机备份恢复演练 100% 成功 |
-| **Phase 2**<br>供给破局与高校飞轮 | **第 4–8 周**<br>*(2027.02)* | **极简投稿、动静自动出刊、30 校大学圈扩张** | 1. 「30 秒一步链接快投」与审核员补全工作流<br>2. `.well-known/webshow.txt` 根域名认领支持<br>3. `live -> showcase` 脱敏静态选刊自动导出脚本<br>4. 大学圈半自动友链线索挖掘工具 + 扩充至 **30 所高校 / 200+ 核验个人站**，推出第二期主题选刊《课本上没法拖动的那张图》 | - 至少 15 位外部真实独立作者完成作品上架或目录认领<br>- 大学圈覆盖 30 校且零失效死链<br>- 公开版静态发布实现一键构建核验，人工出刊耗时降低 70% |
-| **Phase 3**<br>互荐网络与 AI 辅审 | **第 9–16 周**<br>*(2027.03–04)* | **Wander 站长互荐图谱、自动化 AI 辅助变更复审** | 1. 已认领作者主页「私房推荐邻站清单（Neighbours）」及沿推荐链连续逛能力<br>2. 离线/后台 **AI 变更差异预审器**（新旧快照 Diff 风险提示供审核员一键核对）<br>3. 个人策展圈子云端同步与公开精选圈子广场<br>4. 网站库规模按高信噪比标准扩充至 **25,000+ 活跃独立站**（中文站突破 3,500+） | - 沿站长互荐打开第 2 个原站的转化率 ≥ 25%<br>- AI 预审覆盖 100% 版本更新，人工单次复审耗时 < 1 分钟，误暂停率 < 3%<br>- 7 日自然读者复访率达 ≥ 18% |
-| **Phase 4**<br>微试玩沙盒与生态闭环 | **第 17–24 周**<br>*(2027.05–06)* | **「刷到即玩」微网页开放协议与首轮生态合作** | 1. 落地 **Playable Mini-Slice 受控沙箱协议**（独立隔离沙盒、300KB 预算、滑走即销毁释放内存）及首批 10 件外部作者微试玩作品<br>2. 与 2–3 门高校公开课 / 独立开发黑客松推出联合策展专题展厅<br>3. 评估并内测独立站长 Pro 跨区可用性告警与隐私洞察周报 | - 首批 10 件微试玩作品在主流千元安卓/iPhone 真机连续滑动 30 次零崩溃、零内存泄漏<br>- 微试玩后点击「去原站探索完整版」转化率显著高于纯静态卡 |
+> **`R1` 拆单指引**：以下 30 个功能点（`F1.1` ~ `F10.2`）构成 WebShow 完整产品蓝图。其中 **12 个基础/先导项已建好 `TODO-001` ~ `TODO-012`**；剩余 **18 个进阶核心功能项** 已在此锁死数据契约与涉及文件范围，**`R1` 可按阶段批次依次为它们编写 `TODO-013` ~ `TODO-030` 详细实施方案**，再分发给 `R2` 并行落地！
+
+---
+
+### 史诗 E1：双模架构收敛与跨端无缝桥接（Architecture Convergence）
+| 功能编号 | 功能名称 | 最低权限 | 涉及核心文件范围 | 现存待办映射 / 前置依赖 | 核心实现与验收要求 |
+| :--- | :--- | :---: | :--- | :--- | :--- |
+| **F1.1** | 在途目录启动加速与评论免重载分支收口 | `R1` | `showcase/comments.js`, `community.js`, `library/library.js` 等 | **已建 [`TODO-001`](../todo/TODO-001.md)** | 验证同源父窗口传参安全与 90 天过期一致性后合入 `main` |
+| **F1.2** | 显式 HTML 插槽协议取代 `live/server.mjs` 正则替换 | `R1` | `live/server.mjs`, `showcase/index.html`, `showcase/library/index.html`, `live/public/directory.js` | **已建 [`TODO-002`](../todo/TODO-002.md)**（依赖 F1.1） | 成对注释锚点转换，缺失锚点启动即抛错，零静默失效 |
+| **F1.3** | 动态规范分享基址适配（消除硬编码 GitHub Pages 链接） | `R2` | `showcase/app.js`, `showcase/library/library.js`, `showcase/library/circles.js`, `live/public/directory.js` | **待 `R1` 编拟待办**（依赖 F1.2） | 静态环境保持 `sherlock-miller.github.io` 分享链接；在正式服 `/showcase/*` 下通过 `directory.js` 注入的同源基址生成正式服分享链接，附双环境测试 |
+
+---
+
+### 史诗 E2：纸质选刊期号化与动静同源出版（Paper Editorial & Issues）
+| 功能编号 | 功能名称 | 最低权限 | 涉及核心文件范围 | 现存待办映射 / 前置依赖 | 核心实现与验收要求 |
+| :--- | :--- | :---: | :--- | :--- | :--- |
+| **F2.1** | 第二期主题选刊《课本上没法拖动的那张图》首批 6 件作品与矢量题图 | `R2` | `showcase/picks.js`, `showcase/prints.js`, `docs/field-notes.md` | **已建 [`TODO-005`](../todo/TODO-005.md)** | 6 件实测纯 HTTPS 无查询串交互作品 + 本地原创 SVG 题图 + 核验表 |
+| **F2.2** | 选刊「期号归档系统（`Vol.01 / Vol.02...`）」与单期分享视图 | `R2` | `showcase/picks.js`, `showcase/app.js`, `showcase/style.css`, `showcase/index.html`, `test/showcase.test.mjs` | **待 `R1` 编拟待办**（依赖 F1.2, F2.1） | 支持切换「全部选刊 / Vol.01 创刊号 / Vol.02 数理交互特辑」，展示单期卷首语，支持 `#issue=vol-02` 锚点直达与 320px 无溢出 |
+| **F2.3** | `live` 正式库到 `showcase` 公开选刊的只读脱敏导出器 | `R2` | `scripts/export-showcase-picks.mjs`, `test/export-showcase.test.mjs` | **已建 [`TODO-010`](../todo/TODO-010.md)** | `{ readOnly: true }` 读取有效在架外站，严格白名单投影剥离一切账号与统计隐私 |
+
+---
+
+### 史诗 E3：连续逛沉浸流与万站检索秒开引擎（Flow & Sharded Directory）
+| 功能编号 | 功能名称 | 最低权限 | 涉及核心文件范围 | 现存待办映射 / 前置依赖 | 核心实现与验收要求 |
+| :--- | :--- | :---: | :--- | :--- | :--- |
+| **F3.1** | 连续逛移动端原站往返历史栈恢复与窄屏防误触加固 | `R2` | `showcase/library/stream.js`, `showcase/library/stream.css`, `test/library.test.mjs` | **已建 [`TODO-004`](../todo/TODO-004.md)** | `sessionStorage` 持久化最近 24 条 `trail` 回看栈，处理 `pageshow` `bfcache`，长文本内部滚动不误触换卡 |
+| **F3.2** | 网站库「首屏 600 种子秒开 + 后台空闲时间切片水合」 | `R1` | `showcase/library/library.js`, `showcase/library/stream.js`, `scripts/library/export_sites.py`, `test/library.test.mjs` | **已建 [`TODO-007`](../todo/TODO-007.md)**（依赖 F1.1, F3.1） | 首屏同步阻塞 < 25ms，搜索或切换筛选时自动冲刷剩余分批保证计数 100% 精确 |
+| **F3.3** | 连续逛首次冷启动「3 站微引导条」与键盘/手势快捷键速查面板 | `R2` | `showcase/library/stream.js`, `showcase/library/stream.css`, `test/library.test.mjs` | **待 `R1` 编拟待办**（依赖 F3.2） | 新访客首次进入 `#flow=1` 以极克制的纸质角标提示“上滑换站 · 点进原站试一步”，刷满 3 站温和提示收藏或调语言偏好，绝不弹窗遮挡 |
+
+---
+
+### 史诗 E4：跨端统一云收藏与零锁定书签导出（Unified Bookmarks & Zero Lock-in）
+| 功能编号 | 功能名称 | 最低权限 | 涉及核心文件范围 | 现存待办映射 / 前置依赖 | 核心实现与验收要求 |
+| :--- | :--- | :---: | :--- | :--- | :--- |
+| **F4.1** | 收藏夹标准浏览器书签 HTML（Netscape 格式）与 JSON 双导出 | `R2` | `showcase/library/library.js`, `live/public/discovery.js`, `test/library.test.mjs` | **已建 [`TODO-012`](../todo/TODO-012.md)**（依赖 F3.2） | 严格 HTML 实体转义防存储型 XSS，可直接导入 Chrome/Edge/Firefox/Safari |
+| **F4.2** | 后端支持 `dir-*` 目录/选刊云收藏及作品转正自动迁移（ADR-03） | `R1` | `live/community.mjs`, `live/directory.mjs`, `live/api.mjs`, `test/live-circle.test.mjs` | **待 `R1` 编拟待办** | 开放 `dir-*` 的 `save` 操作，`mergeDirectory()` 无缝迁移 `reactions`；新增 `POST /api/saves/import` 批量导入校验 |
+| **F4.3** | 正式服前端跨视图统一收藏夹与「一键同步本机浏览器收藏」交互 | `R2` | `live/public/directory.js`, `live/public/discovery.js`, `live/public/main.css`, `test/live-browser.test.mjs` | **待 `R1` 编拟待办**（依赖 F1.2, F4.2） | 登录用户在 `/showcase/*` 点收藏直接双向同步云端账号，并在「收藏」页统一展示正式作品与目录收藏、提示合并本机游客收藏 |
+
+---
+
+### 史诗 E5：大学圈扩张与离线友链线索管线（Campus Webrings）
+| 功能编号 | 功能名称 | 最低权限 | 涉及核心文件范围 | 现存待办映射 / 前置依赖 | 核心实现与验收要求 |
+| :--- | :--- | :---: | :--- | :--- | :--- |
+| **F5.1** | 大学圈第二批 6 所重点高校个人站实测扩充（达 15 校） | `R2` | `showcase/library/campuses.js`, `showcase/library/circles.js`, `docs/circles.md` | **已建 [`TODO-003`](../todo/TODO-003.md)** | 每站真实 HTTPS 核实、附公开学校依据 `evidence`、与 `sites.js` 域名严格互斥 |
+| **F5.2** | 离线高校友链图谱半自动线索挖掘器 `discover_campuses.py` | `R2` | `scripts/library/discover_campuses.py`, `scripts/library/test_library.py` | **已建 [`TODO-006`](../todo/TODO-006.md)** | 沿已收录学生站友链页安全抓取未入库独立域名与学校线索，输出至 `.verification/` |
+| **F5.3** | 大学圈第三批扩充（迈向 30 所高校里程碑）与校际联合索引优化 | `R2` | `showcase/library/campuses.js`, `showcase/library/circles.js`, `showcase/library/circles.css`, `docs/circles.md` | **待 `R1` 编拟待办**（依赖 F5.1, F5.2） | 利用 F5.2 挖掘线索经逐站人工/实测核验扩充至 25–30 所高校，增加按城市/学科标签快速定位高校能力 |
+
+---
+
+### 史诗 E6：三级低摩擦投稿漏斗与双通道主权认领（Submission Funnel & Claim）
+| 功能编号 | 功能名称 | 最低权限 | 涉及核心文件范围 | 现存待办映射 / 前置依赖 | 核心实现与验收要求 |
+| :--- | :--- | :---: | :--- | :--- | :--- |
+| **F6.1** | 账号版「30 秒一步链接快投（读者代荐极简模式）」界面升级 | `R2` | `live/public/studio.js`, `live/public/main.css`, `test/live-browser.test.mjs` | **已建 [`TODO-008`](../todo/TODO-008.md)** | 读者推荐默认仅需核心 4 项，可选元数据折叠智能预设，100% 兼容后端强校验 |
+| **F6.2** | 根域名 `/.well-known/webshow.txt` 作者认领双通道与子目录防越权 | `R1` | `live/probe.mjs`, `live/works.mjs`, `live/public/studio.js`, `test/live-boundaries.test.mjs`, `docs/live-guide.md` | **已建 [`TODO-009`](../todo/TODO-009.md)**（依赖 F6.1） | 仅根路径入口允许 `.well-known` 认领，严防 GitHub Pages 等共享域名子目录互相越权认领 |
+| **F6.3** | 免登录「好站线索投递箱（`nominations`）」后端隔离池与前端轻量入口 | `R1`/`R2` | 后端 `live/db.mjs`, `live/works.mjs`, `live/api.mjs` (`R1`)；前端 `live/public/discovery.js`, `review.js` (`R2`) | **待 `R1` 拆分为后端/前端两单** | 严格 IP 限流 `5次/小时`、零公开读取接口防垃圾暗链；审核员在审核台可一键将优质线索转为正式待审稿 |
+
+---
+
+### 史诗 E7：创作者主页、云同步策展圈与「站长带路」互荐图谱（Creator Network & Neighbours）
+| 功能编号 | 功能名称 | 最低权限 | 涉及核心文件范围 | 现存待办映射 / 前置依赖 | 核心实现与验收要求 |
+| :--- | :--- | :---: | :--- | :--- | :--- |
+| **F7.1** | 创作者资料表（`creator_profiles`）、简介先审后发与创作者裂变邀请配额后端 | `R1` | `live/db.mjs`, `live/community.mjs`, `live/works.mjs`, `live/api.mjs`, `test/live.test.mjs` | **待 `R1` 编拟待办** | 首次自荐过审或认领成功自动获 3 枚会员邀请配额；`GET /api/users/:name` 与简介交叉审核闭环 |
+| **F7.2** | 云同步个人圈子与「站长邻站书单（`collections`）」后端与先审后发契约 | `R1` | `live/db.mjs`, `live/community.mjs`, `live/api.mjs`, `test/live-circle.test.mjs` | **待 `R1` 编拟待办**（依赖 F7.1） | 仅允许收录在架有效站点；`neighbours` 仅限已认领作者创建；申请公开必须经非本人审核员批准 |
+| **F7.3** | 正式服创作者个人主页 UI、「站长带路」连续逛入口与同行邀请发码面板 | `R2` | `live/public/circle.js`, `live/public/discovery.js`, `live/public/review.js`, `live/public/main.css`, `test/live-browser.test.mjs` | **待 `R1` 编拟待办**（依赖 F7.2） | 作品卡支持点击作者进入主页、一键顺着站长私房书单逛下一站、创作者自助生成校友/同行邀请码 |
+
+---
+
+### 史诗 E8：活体巡检减负、AI 变更复审简报与 75 天临期续期闭环（Anti-Rot & Review Desk）
+| 功能编号 | 功能名称 | 最低权限 | 涉及核心文件范围 | 现存待办映射 / 前置依赖 | 核心实现与验收要求 |
+| :--- | :--- | :---: | :--- | :--- | :--- |
+| **F8.1** | 外站版本变更差异对比与防注入复审简报生成器 `review-diff-brief.mjs` | `R2` | `scripts/review-diff-brief.mjs`, `test/review-diff-brief.test.mjs` | **已建 [`TODO-011`](../todo/TODO-011.md)** | 纯本地提取可见文本与交互控件增减风险信号，可选大模型接口带防 Prompt Injection 隔离护栏 |
+| **F8.2** | 75 天临期预警队列、作者到期提醒通知与一键申请快速续期工作流 | `R1`/`R2` | `live/checks.mjs`, `live/works.mjs`, `live/api.mjs`, `live/public/review.js`, `live/public/studio.js` | **待 `R1` 编拟待办** | 距 90 天大限剩余 15 天自动发一次温和站内提醒（不重复骚扰），审核台单列「临期复核」分组防好站无声掉线 |
+| **F8.3** | 审核台集成差异简报视图与标准化双项核验快捷批注 | `R2` | `live/public/review.js`, `live/public/main.css`, `test/live-browser.test.mjs` | **待 `R1` 编拟待办**（依赖 F8.1, F8.2） | 在审核台直观展示巡检摘要变化状态、约定文字命中结果与上次核验步骤对照，单站复审提速至 45 秒内 |
+
+---
+
+### 史诗 E9：阿里云正式备案域名上线、合规加固与运维可观测性（Production Launch & Compliance）
+| 功能编号 | 功能名称 | 最低权限 | 涉及核心文件范围 | 现存待办映射 / 前置依赖 | 核心实现与验收要求 |
+| :--- | :--- | :---: | :--- | :--- | :--- |
+| **F9.1** | ICP 备案页脚规范展示、侵权撤下说明页与外站跳转安全提示打磨 | `R2` | `live/public/index.html`, `live/public/app.js`, `live/public/main.css`, `docs/deployment.md` | **待 `R1` 编拟待办** | 优雅呈现 `WEBSHOW_FOOTER`（ICP 备案号）与举报/撤下指引，保持纸质选刊页脚排版质感 |
+| **F9.2** | `webshow-admin` 运维健康巡检增强（临期积压、待审队列与备份时效告警摘要） | `R1` | `live/admin.mjs`, `scripts/connect.mjs`, `test/live-boundaries.test.mjs` | **待 `R1` 编拟待办** | `webshow-admin status` 输出待审投稿/评论积压数、最近成功快照年龄与巡检异常站点数，方便主理人每日 5 秒巡检 |
+
+---
+
+### 史诗 E10（Phase 4 远期旗舰）：「刷到即玩」受控微网页隔离沙箱（Playable Mini-Slice）
+| 功能编号 | 功能名称 | 最低权限 | 涉及核心文件范围 | 现存待办映射 / 前置依赖 | 核心实现与验收要求 |
+| :--- | :--- | :---: | :--- | :--- | :--- |
+| **F10.1** | 微试玩包静态校验器与跨源无权限沙箱安全协议原型 | `R0`/`R1` | 独立工具脚本 `scripts/verify-playable-slice.mjs` + 专项安全测试 | **Phase 4 启动前由 `R0` 专项评审后拆单** | 强制总包 `<= 300 KB`、零外网请求、独立沙盒 Origin（禁止与主站共享 Cookie/Storage），滑走 100% 释放 WebGL/内存 |
+| **F10.2** | 选刊与发现卡片「点击试玩一步 ⇄ 退出归还滑动手势」交互容器 | `R1`/`R2` | `showcase/app.js`, `live/public/discovery.js` 等 | **依赖 F10.1 安全评审通过** | 默认静态矢量题图零开销，点击激活单实例沙箱，超 1.5s 未就绪自动无感降级为「打开原站 ↗」 |
+
+---
+
+## 第五章：四阶段里程碑排期与 `R1` 编写待办方案五条铁律
+
+### 5.1 四阶段推进路线（按优先级严格有序推进）
+1. **第一阶段 · 架构收口与体验贯通（当前立即启动）**：完成 `E1`（F1.1~F1.3）、`E3`（F3.1~F3.2）、`E4`（F4.1~F4.3）、`E5`（F5.1~F5.2），彻底打通动静双端插槽、首屏秒开与统一云收藏，正式切入备案域名。
+2. **第二阶段 · 供给漏斗与期号出刊**：完成 `E2`（F2.1~F2.3）、`E6`（F6.1~F6.3）、`E9`（F9.1~F9.2），上线《Vol.02 课本上没法拖动的那张图》、30 秒快投、游客线索箱与 `.well-known` 认领。
+3. **第三阶段 · 创作者互荐网络与智能巡检**：完成 `E7`（F7.1~F7.3）、`E8`（F8.1~F8.3）、`E5`（F5.3 扩至 30 校），上线创作者主页、「站长带路」邻站书单、同行邀请裂变与 75 天临期续期闭环。
+4. **第四阶段 · 微试玩沙盒生态试点**：完成 `E10`（F10.1~F10.2）及高校课程/黑客松联合专题选刊。
+
+### 5.2 `R1` 拆解编写新待办实施方案（`docs/todo/TODO-XXX.md`）的五条黄金铁律
+当主理人唤醒 `R1` 要求为上述尚未建单的功能（如 `F1.3`、`F2.2`、`F4.2`、`F4.3`、`F7.1`...）编写具体待办方案时，`R1` **必须做到**：
+1. **先读源码再落笔**：`R1` 必须先亲自打开该功能涉及的目标源码文件核对真实函数名、变量名与行号，把**精确的函数改动位置、边界情况、数据库字段名**直接写进 `TODO-XXX.md` 的「分步详细实施方案」中，不把架构猜测留给 `R2`！
+2. **单任务最小白名单（1～4 个文件）**：凡涉及既改 `L0/L1` 后端数据库/接口、又改 `L2` 大量前端 UI 的复合功能（如 `F6.3`、`F7.1~F7.3`、`F8.2~F8.3`），**必须拆分为「后端契约单（`min_role: R1`）」与「前端交互单（`min_role: R2`）」两张独立待办**！
+3. **同批次 `READY` 待办白名单正交化**：每次新放入 `docs/todo/INDEX.md` 标为 `READY` 供多个 `R2` 同时认领的待办，尽可能确保它们的 `allow` 文件集合互不重叠；若存在先后依赖，必须在 `INDEX.md` 标为 `BLOCKED (等待待办 X 合入)`，待前置单合入 `main` 后再由 `R1` 翻转为 `READY`！
+4. **严格遵守 `_TEMPLATE.md` Frontmatter 机器可读头**：确保 `id`、`slug`、`min_role`、`branch`、`allow`、`verify` 格式 100% 规范，使 `npm run verify:gate -- --role R2 --todo <N>` 能自动加载锁死。
+5. **每单必配自动化测试验收项**：任何功能待办必须在 `allow` 中包含对应的 `test/*.test.mjs`（或新增专项测试文件），明确写出必须新增的断言场景，并重申“只增不删既有断言”。

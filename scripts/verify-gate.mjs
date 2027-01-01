@@ -147,13 +147,21 @@ if (todoArg) {
   try {
     todoSpec = parseTodoSpec(todoArg)
     const minRole = (todoSpec.min_role || 'R2').toUpperCase()
+    const status = (todoSpec.status || 'READY').toUpperCase()
     if (role && ROLE_RANK[role] > ROLE_RANK[minRole]) {
       fail(
         'INSUFFICIENT_CLEARANCE',
         `Todo #${todoSpec.id} (${todoSpec.file}) requires minimum role '${minRole}', but current session role is '${role}'.`
       )
+    } else if (role === 'R2' && status !== 'READY') {
+      fail(
+        'TODO_NOT_READY',
+        `Todo #${todoSpec.id} (${todoSpec.file}) has status '${status}' instead of 'READY'. Select a READY todo or wait for R1 to unlock its upstream dependencies.`
+      )
     } else {
-      ok(`Loaded Todo #${todoSpec.id} spec (${todoSpec.file}, min_role=${minRole}, allow=${todoSpec.allow.length} file(s))`)
+      ok(
+        `Loaded Todo #${todoSpec.id} spec (${todoSpec.file}, status=${status}, min_role=${minRole}, allow=${todoSpec.allow.length} file(s))`
+      )
     }
   } catch (error) {
     fail('TODO_SPEC_ERROR', error.message)

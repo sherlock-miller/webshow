@@ -2,7 +2,7 @@
 id: 7
 slug: library-progressive-boot
 title: 网站库「首屏种子优先起播 + 后台空闲渐进水合」秒开改造
-status: READY
+status: PLANNED
 min_role: R1
 branch: task/todo-007-library-progressive-boot
 allow:

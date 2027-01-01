@@ -1,36 +1,56 @@
-# WebShow 待办任务总看板 (Todo Master Index)
+# WebShow 待办任务总看板与功能拆单追踪表 (Todo Master Index)
 
-> **权限与更新规则**：
-> 1. **`R2`（专项研发执行权限）**：对本目录所有文件**只读**。收到“继续项目开发 → `R2`”后，读取下表中 `状态 = READY` 且 `最低权限 = R2` 的条目（同时用 `git branch --list "task/*"` 检查是否已有在途分支），向主理人展示并询问执行哪个编号。
-> 2. **`R1`（主审合并与核心攻坚权限）**：可认领 `最低权限 = R1` 的核心待办；**负责在将任何已完成分支合入 `main` 时，将对应待办状态更新为 `DONE`（并填入合入 commit 短哈希）**。
-> 3. **`R0`（总架构与规划权限）**：负责按 [`_TEMPLATE.md`](./_TEMPLATE.md) 规范编写新功能详细实施方案并追加编号待办。
-
----
-
-## 当前待办列表（按编号指派，如：“待办 3”）
-
-| 待办编号 | 状态 | 最低权限 | 并行批次与依赖说明 | 任务标题与实施方案链接 | 允许修改文件范围（摘要） |
-| :--- | :---: | :---: | :--- | :--- | :--- |
-| **待办 1** | `READY` | **`R1`** | **批次 0**（优先收口既有在途分支） | [`TODO-001` · 审查并合入在途性能优化分支 `optimize/2027-01-review`](./TODO-001.md) | 合入审查 `showcase/comments.js`、`community.js`、`library/library.js` 等 6 文件 |
-| **待办 2** | `READY` | **`R1`** | **批次 1 · 独立可并行** | [`TODO-002` · 建立显式 HTML 插槽契约，消除 `live/server.mjs` 正则替换耦合](./TODO-002.md) | `live/server.mjs`、`showcase/index.html`、`showcase/library/index.html`、`live/public/directory.js`、`test/live-browser.test.mjs` |
-| **待办 3** | `READY` | **`R2`** | **批次 1 · 独立可并行**（与待办 2/4/5/6/8/10/11 零文件冲突） | [`TODO-003` · 大学圈第二批高校个人站线索核验与扩充（新增 6 所高校）](./TODO-003.md) | `showcase/library/campuses.js`、`showcase/library/circles.js`、`docs/circles.md` |
-| **待办 4** | `READY` | **`R2`** | **批次 1 · 独立可并行**（与待办 2/3/5/6/8/10/11 零文件冲突） | [`TODO-004` · 连续逛（Flow Mode）移动端原站往返状态恢复与触屏防误触加固](./TODO-004.md) | `showcase/library/stream.js`、`showcase/library/stream.css`、`test/library.test.mjs` |
-| **待办 5** | `READY` | **`R2`** | **批次 1 · 独立可并行**（与待办 2/3/4/6/8/10/11 零文件冲突） | [`TODO-005` · 第二期主题选刊《课本上没法拖动的那张图》6 件交互作品与矢量题图](./TODO-005.md) | `showcase/picks.js`、`showcase/prints.js`、`docs/field-notes.md` |
-| **待办 6** | `READY` | **`R2`** | **批次 1 · 独立可并行**（与待办 2/3/4/5/8/10/11 零文件冲突） | [`TODO-006` · 离线高校友链图谱半自动线索挖掘脚本（`discover_campuses.py`）](./TODO-006.md) | `scripts/library/discover_campuses.py`、`scripts/library/test_library.py` |
-| **待办 7** | `READY` | **`R1`** | **批次 2**（建议在 **待办 1、待办 4** 合入后执行） | [`TODO-007` · 网站库「首屏种子优先起播 + 后台空闲渐进水合」秒开改造](./TODO-007.md) | `showcase/library/library.js`、`showcase/library/stream.js`、`scripts/library/export_sites.py`、`test/library.test.mjs` |
-| **待办 8** | `READY` | **`R2`** | **批次 1/2 · 独立可并行**（与静态版全部待办零冲突） | [`TODO-008` · 账号版「30 秒一步链接快投（读者代荐极简模式）」交互升级](./TODO-008.md) | `live/public/studio.js`、`live/public/main.css`、`test/live-browser.test.mjs` |
-| **待办 9** | `READY` | **`R1`** | **批次 2**（建议在 **待办 8** 合入后执行；涉及 `L0` 探测边界） | [`TODO-009` · 根域名 `.well-known/webshow.txt` 作者认领双通道与防越权校验](./TODO-009.md) | `live/probe.mjs`、`live/works.mjs`、`live/public/studio.js`、`test/live-boundaries.test.mjs`、`docs/live-guide.md` |
-| **待办 10** | `READY` | **`R2`** | **批次 1/2 · 独立可并行**（纯新增独立导出工具与测试，零冲突） | [`TODO-010` · `live` 审核库到 `showcase` 公开选刊的只读脱敏导出工具](./TODO-010.md) | `scripts/export-showcase-picks.mjs`、`test/export-showcase.test.mjs` |
-| **待办 11** | `READY` | **`R2`** | **批次 1/2 · 独立可并行**（纯新增独立巡检简报工具与测试，零冲突） | [`TODO-011` · 外站版本变更差异对比与复审简报生成器（`review-diff-brief.mjs`）](./TODO-011.md) | `scripts/review-diff-brief.mjs`、`test/review-diff-brief.test.mjs` |
-| **待办 12** | `READY` | **`R2`** | **批次 3**（建议在 **待办 1、待办 4、待办 7** 合入后执行） | [`TODO-012` · 收藏夹跨格式零锁定导出（标准浏览器书签 HTML + JSON）](./TODO-012.md) | `showcase/library/library.js`、`live/public/discovery.js`、`test/library.test.mjs` |
+> **权限与协同流转铁律**：
+> 1. **`R2`（专项研发执行权限）**：对 `docs/todo/**` **严格只读**。仅可认领状态为 **`READY`** 且最低权限为 **`R2`** 的待办（所有同时处于 `READY` 状态的 `R2` 待办已由 `R0/R1` 确保修改文件白名单 **100% 零交集**，多开并发绝不冲突！）。
+> 2. **`R1`（主审合并与方案拆解权限）**：
+>    - **编写新功能待办实施方案**：参照 [`docs/blueprint/01-product-strategy.md`](../blueprint/01-product-strategy.md)（产品说明书）与 [`docs/blueprint/02-architecture-and-roadmap.md`](../blueprint/02-architecture-and-roadmap.md) 第四章的 **30 项功能清单（`F1.1`~`F10.2`）**，按第五章“五条拆单铁律”将下方【待 `R1` 拆解功能池】中的模块编写为新的 `TODO-013.md`、`TODO-014.md`...；
+>    - **验收合并与状态流转**：验收合入某待办分支进 `main` 后，将其状态改为 `DONE`，并将依赖它的下游 `PLANNED` 待办翻转为 `READY`；
+>    - **核心攻坚**：执行状态为 `READY` 且最低权限为 `R1` 的核心底座待办。
+> 3. **`R0`（总架构与规划权限）**：统筹跨阶段产品方向、架构演进与疑难阻塞仲裁。
 
 ---
 
-## 高并发指派速查（当前可立即同时开启 7 个 `R2` 终端互不干扰！）
-在**批次 1** 阶段，以下 **6 项 `R2` 待办** 的修改文件集合**完全正交、零重叠**，主理人可同时在多个客户端分别指派：
-- **待办 3**（大学圈扩充）
-- **待办 4**（连续逛移动端往返与防误触）
-- **待办 5**（第二期互动选刊与题图）
-- **待办 6**（Python 友链线索挖掘器）
-- **待办 8**（账号版一步链接快投界面）
-- **待办 10**（动静一体脱敏导出工具） / **待办 11**（外站变更复审简报工具）
+## 一、 已编拟实施方案的编号待办队列（`TODO-001` ~ `TODO-012`）
+
+- 状态说明：**`READY`** = 当前立即可认领执行（同批 `R2` 的 `READY` 项文件白名单完全互斥）；**`PLANNED`** = 方案已就绪，待前置依赖合入 `main` 后由 `R1` 翻转为 `READY`；**`DONE`** = 已验收合入 `main`。
+
+| 待办编号 | 当前状态 | 最低权限 | 归属功能号 | 任务标题与实施方案链接 | 允许修改文件白名单（`allow`） | 前置依赖 |
+| :--- | :---: | :---: | :---: | :--- | :--- | :--- |
+| **待办 1** | **`READY`** | **`R1`** | `F1.1` | [`TODO-001` · 审查并合入在途性能优化分支 `optimize/2027-01-review`](./TODO-001.md) | `showcase/comments.js`, `community.js`, `library/circles.js`, `library/library.js`, `test/public-circle.test.mjs`, `docs/progress.md` | 无（最高优收口） |
+| **待办 2** | **`READY`** | **`R1`** | `F1.2` | [`TODO-002` · 建立显式 HTML 插槽契约，消除 `live/server.mjs` 正则替换耦合](./TODO-002.md) | `live/server.mjs`, `live/public/directory.js`, `showcase/index.html`, `showcase/library/index.html`, `test/live-browser.test.mjs` | 建议先合入待办 1 |
+| **待办 3** | **`READY`** | **`R2`** | `F5.1` | [`TODO-003` · 大学圈第二批高校个人站线索核验与扩充（新增 6 所高校）](./TODO-003.md) | `showcase/library/campuses.js`, `showcase/library/circles.js`, `docs/circles.md` | **无（立即可并行）** |
+| **待办 4** | **`READY`** | **`R2`** | `F3.1` | [`TODO-004` · 连续逛（Flow Mode）移动端原站往返状态恢复与触屏防误触加固](./TODO-004.md) | `showcase/library/stream.js`, `showcase/library/stream.css`, `test/library.test.mjs` | **无（立即可并行）** |
+| **待办 5** | **`READY`** | **`R2`** | `F2.1` | [`TODO-005` · 第二期主题选刊《课本上没法拖动的那张图》6 件交互作品与矢量题图](./TODO-005.md) | `showcase/picks.js`, `showcase/prints.js`, `docs/field-notes.md` | **无（立即可并行）** |
+| **待办 6** | **`READY`** | **`R2`** | `F5.2` | [`TODO-006` · 离线高校友链图谱半自动线索挖掘脚本（`discover_campuses.py`）](./TODO-006.md) | `scripts/library/discover_campuses.py`, `scripts/library/test_library.py` | **无（立即可并行）** |
+| **待办 7** | `PLANNED` | **`R1`** | `F3.2` | [`TODO-007` · 网站库「首屏种子优先起播 + 后台空闲渐进水合」秒开改造](./TODO-007.md) | `showcase/library/library.js`, `showcase/library/stream.js`, `scripts/library/export_sites.py`, `test/library.test.mjs` | 等待 **待办 1、4** 合入 |
+| **待办 8** | **`READY`** | **`R2`** | `F6.1` | [`TODO-008` · 账号版「30 秒一步链接快投（读者代荐极简模式）」交互升级](./TODO-008.md) | `live/public/studio.js`, `live/public/main.css`, `test/live-browser.test.mjs` | **无（立即可并行）** |
+| **待办 9** | `PLANNED` | **`R1`** | `F6.2` | [`TODO-009` · 根域名 `.well-known/webshow.txt` 作者认领双通道与防越权校验](./TODO-009.md) | `live/probe.mjs`, `live/works.mjs`, `live/public/studio.js`, `test/live-boundaries.test.mjs`, `docs/live-guide.md` | 等待 **待办 8** 合入 |
+| **待办 10** | **`READY`** | **`R2`** | `F2.3` | [`TODO-010` · `live` 审核库到 `showcase` 公开选刊的只读脱敏导出工具](./TODO-010.md) | `scripts/export-showcase-picks.mjs`, `test/export-showcase.test.mjs` | **无（立即可并行）** |
+| **待办 11** | **`READY`** | **`R2`** | `F8.1` | [`TODO-011` · 外站版本变更差异对比与复审简报生成器（`review-diff-brief.mjs`）](./TODO-011.md) | `scripts/review-diff-brief.mjs`, `test/review-diff-brief.test.mjs` | **无（立即可并行）** |
+| **待办 12** | `PLANNED` | **`R2`** | `F4.1` | [`TODO-012` · 收藏夹跨格式零锁定导出（标准浏览器书签 HTML + JSON）](./TODO-012.md) | `showcase/library/library.js`, `live/public/discovery.js`, `test/library.test.mjs` | 等待 **待办 1、4、7** 合入 |
+
+> **零冲突验证结论**：上方当前标为 **`READY`** 的 **7 个 `R2` 待办（待办 3、4、5、6、8、10、11）** 所涉及的 `allow` 文件白名单交集为空集（`∅`），主理人可随时多开 7 个 `R2` 终端同时执行而不会产生一行合并冲突！
+
+---
+
+## 二、 待 `R1` 依次拆解编写 `TODO-013+` 实施方案的功能规划池
+
+以下功能模块已在 [`01-product-strategy.md`](../blueprint/01-product-strategy.md) 与 [`02-architecture-and-roadmap.md`](../blueprint/02-architecture-and-roadmap.md) 第四章定好完整产品逻辑、数据库表结构与 API 契约。主理人唤醒 **`R1`** 后，可指示 `R1` 按下列推荐顺序逐批读取对应源码、拆解生成 `TODO-013.md` ~ `TODO-030.md`：
+
+| 功能编号 | 所属史诗 | 功能模块名称 | 建议拆单颗粒度与目标权限 | 前置条件 |
+| :--- | :--- | :--- | :--- | :--- |
+| **`F4.2`** | E4 统一云收藏 | 后端开放 `dir-*` 目录/选刊云收藏、`mergeDirectory` 迁移收藏与 `/api/saves/import` | 1 单（`min_role: R1`） | 立即可由 `R1` 编拟 |
+| **`F4.3`** | E4 统一云收藏 | 正式服前端跨视图统一收藏夹与一键导入合并本机游客收藏 UI | 1 单（`min_role: R2`） | 依赖 `待办 2` + `F4.2` |
+| **`F1.3`** | E1 架构收敛 | 动态规范分享基址适配（消除硬编码 `sherlock-miller.github.io` 分享链接） | 1 单（`min_role: R2`） | 依赖 `待办 1、2、7` |
+| **`F2.2`** | E2 期号选刊 | 选刊「期号归档系统（`Vol.01 / Vol.02...`）」卷首语与 `#issue=` 单期分享视图 | 1 单（`min_role: R2`） | 依赖 `待办 2、5` |
+| **`F3.3`** | E3 连续逛引擎 | 连续逛首次冷启动「3 站微引导角标」与键盘/手势速查面板 | 1 单（`min_role: R2`） | 依赖 `待办 4、7` |
+| **`F9.1`** | E9 备案上线 | 正式服 ICP 备案号页脚规范展示、撤下指引与外站跳转提示打磨 | 1 单（`min_role: R2`） | 立即可由 `R1` 编拟 |
+| **`F9.2`** | E9 备案上线 | `webshow-admin status` 运维健康巡检增强（待审积压、临期数、快照年龄摘要） | 1 单（`min_role: R1`） | 立即可由 `R1` 编拟 |
+| **`F6.3`** | E6 投稿漏斗 | 免登录「好站线索投递箱（`nominations`）」隔离缓冲池与审核台一键转待审稿 | 拆 2 单：后端契约(`R1`) + 前端入口与审核台(`R2`) | 立即可由 `R1` 编拟 |
+| **`F7.1`** | E7 创作者网络 | `creator_profiles` 表、简介先审后发、`GET /api/users/:name` 与活跃作者 3 枚同行邀请配额后端 | 1 单（`min_role: R1`） | 建议在 `F6.3` 后端之后 |
+| **`F7.2`** | E7 创作者网络 | `collections` & `collection_items` 云同步个人圈子与「站长邻站书单（Neighbours）」后端 | 1 单（`min_role: R1`） | 依赖 `F7.1` |
+| **`F7.3`** | E7 创作者网络 | 创作者个人主页 UI、「顺着站长书单连续逛」入口与同行邀请码自助签发面板 | 拆 1~2 单（`min_role: R2`） | 依赖 `F7.2` |
+| **`F8.2`** | E8 智能巡检 | 75 天临期预警队列、作者温和到期站内通知与一键确认申请续期后端/前端 | 拆 2 单：后端调度(`R1`) + 前端工作台(`R2`) | 建议在 `待办 8` 合入后 |
+| **`F8.3`** | E8 智能巡检 | 审核台集成 `review-diff-brief` 变更差异简报视图与标准化双项核验快捷批注 | 1 单（`min_role: R2`） | 依赖 `待办 11` + `F8.2` |
+| **`F5.3`** | E5 大学圈扩张 | 基于 `discover_campuses.py` 线索核验扩充第三批高校（达 30 所高校里程碑）及检索优化 | 可按批次拆多张 `R2` 数据核验单 | 依赖 `待办 3、6` |
+| **`F10.1~2`** | E10 微试玩沙盒 | 「刷到即玩」300KB 跨源无权限隔离微网页沙箱协议与卡片挂载销毁容器 | Phase 4 启动时由 `R0` 安全评审后拆单 | Phase 1~3 核心稳定后 |

@@ -2,7 +2,7 @@
 id: 9
 slug: wellknown-claim
 title: 根域名 .well-known/webshow.txt 作者认领双通道与防越权校验
-status: READY
+status: PLANNED
 min_role: R1
 branch: task/todo-009-wellknown-claim
 allow:
