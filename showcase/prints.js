@@ -189,6 +189,54 @@ function printFor(id, prefix) {
     grid() {
       return rect(0,0,720,440,'#ece6c6')+group('rotate(-12 360 220)',repeat(20,i=>rect(37+i%5*139,-44+Math.floor(i/5)*138,130,129,[blue,pink,ink,gold,'#559dc1',ink][i%6],4)))
     },
+    astar() {
+      return rect(0,0,720,440,'#232a52')+
+        repeat(10,i=>line('M'+(60+i*60)+' 20V420M20 '+(40+i*40)+'H700','#39407a',1))+
+        repeat(8,i=>rect([40,240,440,40,180,280,460,600][i],[60,60,40,220,140,330,300,220][i],120,80,'#4b5397',6))+
+        line('M100 360L220 360L220 260L400 260L400 140L580 140L580 80',gold,9,'stroke-linecap="round" stroke-linejoin="round"')+
+        dot(100,360,18,pink)+dot(100,360,7,ink)+
+        line('M562 62L598 98M598 62L562 98',cream,9,'stroke-linecap="round"')
+    },
+    polygons() {
+      const shape = (x,y,kind) => kind
+        ? '<path d="M'+x+' '+(y+20)+'L'+(x+22)+' '+(y-18)+'L'+(x+44)+' '+(y+20)+'Z" fill="'+gold+'" stroke="'+ink+'" stroke-width="3"/>'
+        : rect(x,y-18,44,36,blue,6)
+      const kinds = [0,0,0,1,1,1,1,1,0,0,0,0,1,1,1,1,0,0,0,1,1,1,1,0,0,0,1,1,1,1,0,0]
+      return rect(0,0,720,440,cream)+
+        repeat(32,i=>shape(74+(i%8)*74+(Math.floor(i/8)%2)*12,86+Math.floor(i/8)*90,kinds[i]))
+    },
+    sound() {
+      const wave = repeat(55,i=>'L'+(90+i*10)+' '+(352+26*Math.sin(i*.42)+9*Math.sin(i*1.3)).toFixed(1))
+      return rect(0,0,720,440,'#153f3f')+
+        line('M110 50H610V290H110Z',cream,4)+
+        repeat(42,i=>dot(140+(i*53)%440,78+(i*37)%190,4.5,[lime,cream,gold,pink][i%4],'opacity=".85"'))+
+        line('M90 352'+wave,lime,5)
+    },
+    eigen() {
+      return rect(0,0,720,440,cream)+
+        repeat(8,i=>line('M120 '+(80+i*40)+'H600M'+(180+i*60)+' 40V400','#e6d3a3',2))+
+        line('M120 40V400M120 360H600',ink,4)+
+        line('M120 360L600 80',pink,3,'stroke-dasharray="10 9"')+
+        line('M120 360L270 240',blue,9,'stroke-linecap="round"')+dot(270,240,11,blue)+
+        line('M120 360L330 320',lime,9,'stroke-linecap="round"')+dot(330,320,11,lime)+
+        line('M120 360L450 167',pink,9,'stroke-linecap="round"')+dot(450,167,14,pink)+
+        dot(570,97,13,gold)
+    },
+    desmos() {
+      const curve = repeat(41,i=>{const x=-6+i*.3;return (i?'L':'M')+(360+x*50)+' '+(400-x*x*9).toFixed(1)})
+      return rect(0,0,720,440,'#f7f3e8')+
+        repeat(13,i=>line('M'+(60+i*50)+' 20V420M20 '+(40+i*30)+'H700','#e2dcc8',2))+
+        line('M60 400H680M360 20V420',ink,3)+
+        line(curve,pink,7,'stroke-linecap="round"')+
+        dot(360,400,10,ink)
+    },
+    ripple() {
+      return rect(0,0,720,440,'#0e5a61')+
+        repeat(5,i=>ring(280,70,26+i*30,cream,2)+ring(440,70,26+i*30,cream,2))+
+        rect(40,146,230,16,ink)+rect(310,146,100,16,ink)+rect(450,146,230,16,ink)+
+        repeat(5,i=>ring(300,236,26+i*32,'#9be8dc',2)+ring(420,236,26+i*32,'#9be8dc',2))+
+        dot(280,70,9,gold)+dot(440,70,9,gold)
+    },
   }
   const reading = () => {
     const seed = [...id].reduce((n, c) => n + c.charCodeAt(0), 0)
