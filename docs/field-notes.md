@@ -56,6 +56,21 @@
 - [Things that used to be hard and are now easy](https://jvns.ca/blog/2022/02/20/things-that-used-to-be-hard-and-are-now-easy/) · Julia Evans。读开头的谈话，找出作者想听的一类技术演讲。
 - [About Project Gutenberg](https://www.gutenberg.org/about/) · Project Gutenberg。找到 Michael Hart 的名字和文中提到的年份。
 
+## 第二期 · 课本上没法拖动的那张图 · 2027 年 1 月 1 日
+
+以下六件作品在桌面 Chrome 独立会话中逐个实测，全程未登录，网址均为纯 https 且不含查询参数。题图由本站绘制。
+
+| 原站与署名 | 本次实际观察 |
+| --- | --- |
+| [Introduction to the A* Algorithm](https://www.redblobgames.com/pathfinding/a-star/introduction.html) · Amit Patel / Red Blob Games | 把开头地图上的红色起点从左侧拖到中上部，紫色最短路径随即重新绕开墙壁。 |
+| [Parable of the Polygons](https://ncase.me/polygons/) · Vi Hart + Nicky Case | 在带 SEGREGATION 曲线的自动模拟里点红色开始按钮，隔离度读数从 0% 升到 50%。首页顶部有中文入口，点击后跳到 http://ncase.me/polygons-zh/ 并显示中文正文，未作为卡片链接收录。 |
+| [Sound](https://ciechanow.ski/sound/) · Bartosz Ciechanowski | 在「把盒子改大」一节把图下方的滑块从左端拖到右端，盒子明显变大，同样多的分子变稀；在盒子内部拖动可旋转视角。文章带声音，本次未记录音频。 |
+| [Eigenvectors and Eigenvalues Explained Visually](https://setosa.io/ev/eigenvectors-and-eigenvalues/) · Victor Powell + Lewis Lehe | 拖动红色的点 v，读数从 v = (2.00, 3.00)、Av = (3.50, 4.00) 变为 v = (3.17, 4.04)、Av = (5.19, 5.63)。 |
+| [Desmos Graphing Calculator](https://www.desmos.com/calculator) · Desmos | 在第一行输入 y=x^2 并回车，坐标系出现抛物线。浏览器为中文时界面是中文，切换到英文环境后页面标题为 Graphing Calculator。未登录，未保存图表。 |
+| [Ripple Tank Simulation](https://www.falstad.com/ripple/) · Paul Falstad | 在右上角 Example 菜单里选 Double Slit，水面出现两道缝后的干涉条纹。 |
+
+只记录上述动手步骤。未在手机真机上测试，未逐页读完长文，未测试下载、评论区和第三方外链；原站可随时更新。
+
 ## 收录与退出
 
 公开选刊与单机版资料库分开管理。这里不提供站内账号和自动认领，不会把这些条目直接写进任何人的单机版。我们不收取推荐费。本页未接入站外统计脚本，托管方及读者主动访问的第三方网站各有自己的数据处理规则。
