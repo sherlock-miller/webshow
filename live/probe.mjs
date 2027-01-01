@@ -76,6 +76,19 @@ export function verificationURL(url) {
   return new URL('webshow-verification.txt', url).href
 }
 
+export function verificationCandidates(url) {
+  const dirUrl = verificationURL(url)
+  const parsed = new URL(dirUrl)
+  if (parsed.pathname === '/webshow-verification.txt') {
+    return [dirUrl, parsed.origin + '/.well-known/webshow.txt']
+  }
+  return [dirUrl]
+}
+
+function isVerificationTarget(url) {
+  return url.href === verificationURL(url) || url.href === url.origin + '/.well-known/webshow.txt'
+}
+
 async function resolveAddress(hostname) {
   const answers = await lookup(hostname, { family: 4, all: true })
   const addresses = answers.map((answer) => answer.address)
@@ -162,7 +175,7 @@ export function inspectResponse(response, { proof, assertion }) {
 
 export async function probe(job) {
   const url = externalURL(job.url)
-  if (!url || (job.proof && url.href !== verificationURL(url)))
+  if (!url || (job.proof && !isVerificationTarget(url)))
     return { ok: false, blocked: true, reason: '地址不受支持' }
   try {
     const ip = await resolveAddress(url.hostname)

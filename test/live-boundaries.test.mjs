@@ -1,7 +1,14 @@
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
 import { fixture, example, approve } from './live-helper.mjs'
-import { externalURL, publicAddress, verificationURL, inspectResponse } from '../live/probe.mjs'
+import {
+  externalURL,
+  publicAddress,
+  verificationURL,
+  verificationCandidates,
+  inspectResponse,
+  probe,
+} from '../live/probe.mjs'
 import { isolatedProbe, createChecks } from '../live/checks.mjs'
 import { configFromEnv } from '../live/server.mjs'
 import { limiter } from '../live/api.mjs'
@@ -70,6 +77,124 @@ test('外站范围 · 限制目标与响应，目录验证精确匹配，不把�
   assert(!inspectResponse({ code: 200, body: '<script>abc</script>' }, { assertion: 'abc' }).ok)
   assert(inspectResponse({ code: 200, body: '<b>HELLO</b> World' }, { assertion: 'HELLO World' }).ok)
   assert.equal((await isolatedProbe({ url: 'invalid' })).blocked, true)
+  assert.deepEqual(verificationCandidates('https://example-author.org/'), [
+    'https://example-author.org/webshow-verification.txt',
+    'https://example-author.org/.well-known/webshow.txt',
+  ])
+  assert.deepEqual(verificationCandidates('https://example-author.org/index.html?a=1#h'), [
+    'https://example-author.org/webshow-verification.txt',
+    'https://example-author.org/.well-known/webshow.txt',
+  ])
+  assert.deepEqual(verificationCandidates('https://pages.edu.cn/lab-a/index.html'), [
+    'https://pages.edu.cn/lab-a/webshow-verification.txt',
+  ])
+  assert.deepEqual(verificationCandidates('https://pages.edu.cn/lab-a/'), [
+    'https://pages.edu.cn/lab-a/webshow-verification.txt',
+  ])
+  assert.equal(
+    (await probe({ url: 'https://pages.edu.cn/lab-a/.well-known/webshow.txt', proof })).blocked,
+    true
+  )
+  assert.equal(
+    (await probe({ url: 'https://example-author.org/.well-known/webshow.txt?a=1', proof })).blocked,
+    true
+  )
+  assert.equal((await probe({ url: 'https://example-author.org/other.txt', proof })).blocked, true)
+})
+
+test('目录认领双通道 · 根层级支持 .well-known/webshow.txt，子目录严禁越权且拒绝跳转与非纯文本', async (t) => {
+  const probed = []
+  const responses = new Map()
+  const { account } = await fixture(t, {
+    probe: async (job) => {
+      probed.push(job.url)
+      const res = responses.get(job.url)
+      return inspectResponse(res ?? { code: 404, type: 'text/plain', body: '' }, job)
+    },
+  })
+  const author = await account('根域作者')
+  const staff = await account('认领审校', 'admin')
+
+  // 1. 根域名入口 / 可经 /.well-known/webshow.txt 完成认领；301/302 与 text/html 均拒绝
+  const rootSite = await author('studio', { ...example, url: 'https://example-author.org/' })
+  const rootBase = 'works/' + rootSite.id + '/'
+  await staff(rootBase + 'review', { ...(await author('studio')).items[0], ...approve })
+  const rootChallenge = await author(rootBase + 'challenge', {})
+  assert.equal(rootChallenge.url, 'https://example-author.org/webshow-verification.txt')
+  assert.deepEqual(rootChallenge.urls, [
+    'https://example-author.org/webshow-verification.txt',
+    'https://example-author.org/.well-known/webshow.txt',
+  ])
+
+  responses.set('https://example-author.org/.well-known/webshow.txt', {
+    code: 302,
+    type: 'text/plain',
+    body: rootChallenge.proof,
+  })
+  await author(rootBase + 'verify', {}, 422)
+
+  responses.set('https://example-author.org/.well-known/webshow.txt', {
+    code: 200,
+    type: 'text/html',
+    body: rootChallenge.proof,
+  })
+  await author(rootBase + 'verify', {}, 422)
+
+  responses.set('https://example-author.org/.well-known/webshow.txt', {
+    code: 200,
+    type: 'text/plain',
+    body: rootChallenge.proof + '\n',
+  })
+  assert.equal((await author(rootBase + 'verify', {})).granted, true)
+
+  // 2. 根域名单文件入口 /index.html 同样支持 /.well-known/webshow.txt
+  const indexSite = await author('studio', {
+    ...example,
+    name: '根页索引',
+    url: 'https://index-author.org/index.html',
+  })
+  const indexBase = 'works/' + indexSite.id + '/'
+  const indexItem = (await author('studio')).items.find((item) => item.id === indexSite.id)
+  await staff(indexBase + 'review', { ...indexItem, ...approve })
+  const indexChallenge = await author(indexBase + 'challenge', {})
+  assert.deepEqual(indexChallenge.urls, [
+    'https://index-author.org/webshow-verification.txt',
+    'https://index-author.org/.well-known/webshow.txt',
+  ])
+  responses.set('https://index-author.org/.well-known/webshow.txt', {
+    code: 200,
+    type: 'text/plain',
+    body: indexChallenge.proof,
+  })
+  assert.equal((await author(indexBase + 'verify', {})).granted, true)
+
+  // 3. 子目录作品严禁使用根域名 /.well-known/webshow.txt 越权认领
+  const subSite = await author('studio', {
+    ...example,
+    name: '子目录实验',
+    url: 'https://pages.edu.cn/lab-a/index.html',
+  })
+  const subBase = 'works/' + subSite.id + '/'
+  const subItem = (await author('studio')).items.find((item) => item.id === subSite.id)
+  await staff(subBase + 'review', { ...subItem, ...approve })
+  const subChallenge = await author(subBase + 'challenge', {})
+  assert.deepEqual(subChallenge.urls, ['https://pages.edu.cn/lab-a/webshow-verification.txt'])
+
+  probed.length = 0
+  responses.set('https://pages.edu.cn/.well-known/webshow.txt', {
+    code: 200,
+    type: 'text/plain',
+    body: subChallenge.proof,
+  })
+  await author(subBase + 'verify', {}, 422)
+  assert.deepEqual(probed, ['https://pages.edu.cn/lab-a/webshow-verification.txt'])
+
+  responses.set('https://pages.edu.cn/lab-a/webshow-verification.txt', {
+    code: 200,
+    type: 'text/plain',
+    body: subChallenge.proof,
+  })
+  assert.equal((await author(subBase + 'verify', {})).granted, true)
 })
 
 test('正式服务 · 时间回退时阻止会话和分发，校时后恢复', async (t) => {
