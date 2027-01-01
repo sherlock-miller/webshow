@@ -23,7 +23,19 @@ const themes = {
 
 const size = 24
 const storageKey = 'webshow-library-saves-v1'
-const base = 'https://sherlock-miller.github.io/webshow/library/'
+const defaultBase = 'https://sherlock-miller.github.io/webshow/library/'
+function shareBase() {
+  const custom = window.webshowShareBase
+  if (typeof custom === 'string') {
+    try {
+      const url = new URL(custom)
+      if ((url.protocol === 'https:' || url.protocol === 'http:') && url.origin === location.origin && !url.search && !url.hash) {
+        return url.href
+      }
+    } catch {}
+  }
+  return defaultBase
+}
 // Directory counts are nonnegative integers. Avoid cold Intl initialization on the first card.
 const format = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g,',')
 const normalize = s => s.normalize('NFKC').toLowerCase().trim()
@@ -574,9 +586,7 @@ function warmTerms() {
   idle(step)
 }
 async function shareLink(hash,title,label) {
-  const local=['localhost','127.0.0.1','[::1]'].includes(location.hostname)
-  const here=local || document.querySelector('script[src="/directory.js"]')
-  const url=(here ? location.origin+location.pathname : base)+hash
+  const url=shareBase()+hash
   if (navigator.share) {
     try { await navigator.share({url,title:title+' · Webshow'}); return }
     catch(error) { if(error.name==='AbortError') return }

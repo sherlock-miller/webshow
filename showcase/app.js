@@ -1,7 +1,19 @@
 'use strict'
 const $ = id => document.getElementById(id)
 const key = 'webshow-editorial-saves-v1'
-const base = 'https://sherlock-miller.github.io/webshow/'
+const defaultBase = 'https://sherlock-miller.github.io/webshow/'
+function shareBase() {
+  const custom = window.webshowShareBase
+  if (typeof custom === 'string') {
+    try {
+      const url = new URL(custom)
+      if ((url.protocol === 'https:' || url.protocol === 'http:') && url.origin === location.origin && !url.search && !url.hash) {
+        return url.href
+      }
+    } catch {}
+  }
+  return defaultBase
+}
 const serial = n => String(n).padStart(2, '0')
 const saved = new Set()
 try {
@@ -183,7 +195,7 @@ $('save').onclick = () => {
   } catch { notify('浏览器未允许保存，本次更改只在当前页面有效。') }
 }
 $('share').onclick = async () => {
-  const url = base + '#work-' + current.id
+  const url = shareBase() + '#work-' + current.id
   if (navigator.share) {
     try { await navigator.share({ title: current.title + ' · Webshow', url }); return }
     catch (error) { if (error.name === 'AbortError') return }
