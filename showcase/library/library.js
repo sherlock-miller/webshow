@@ -26,8 +26,20 @@ const storageKey = 'webshow-library-saves-v1'
 const base = 'https://sherlock-miller.github.io/webshow/library/'
 const format = n => n.toLocaleString('en-US')
 const normalize = s => s.normalize('NFKC').toLowerCase().trim()
-const expiryFor = date => Date.parse(date+'T00:00:00+08:00') + 90*86400000
+const expiryFor = date => {
+  // Published dates are always YYYY-MM-DD, which is cheaper to read than Date.parse.
+  const parts = /^(\d{4})-(\d\d)-(\d\d)$/.exec(date)
+  if (parts && +parts[2] >= 1 && +parts[2] <= 12 && +parts[3] >= 1 && +parts[3] <= 31)
+    return Date.UTC(+parts[1], +parts[2] - 1, +parts[3]) - 8 * 3600000 + 90 * 86400000
+  return Date.parse(date + 'T00:00:00+08:00') + 90 * 86400000
+}
 const fresh = site => site.expiry > Date.now()
+// Search terms are only needed once a reader types, so they are built on demand
+// and warmed up while the page is idle.
+function termsOf(site) {
+  return site.terms ??= normalize([site.url, site.title, site.topic, ...site.languages,
+    site.languages.length > 1 ? '多语言' : '', sources[site.source], ...site.tags, site.note].join(' '))
+}
 const byHost = new Map()
 let all = []
 let saved = new Set()
@@ -90,14 +102,24 @@ function readCatalogue() {
     el('browse').hidden = true
     return false
   }
+  // Every published entry is a plain https URL without credentials, port, query
+  // or fragment, so the common shape is matched directly and anything else falls
+  // back to the full parser.
+  const plain = /^https:\/\/([a-z0-9][a-z0-9.-]*\.[a-z]{2,24})(\/[^?#]*)?$/
   function add([url,title,category,lang,source,ref,date,tags,note], campus) {
-    const dest = new URL(url)
-    if (dest.protocol !== 'https:' || dest.username || dest.password || dest.port || dest.search || dest.hash || !Object.hasOwn(themes,category) || !Object.hasOwn(sources,source)) return
-    const host = dest.hostname.replace(/^www\./,'')
+    if (!Object.hasOwn(themes,category) || !Object.hasOwn(sources,source)) return
+    let host
+    const quick = plain.exec(url)
+    if (quick) host = quick[1].replace(/^www\./,'')
+    else {
+      let dest
+      try { dest = new URL(url) } catch { return }
+      if (dest.protocol !== 'https:' || dest.username || dest.password || dest.port || dest.search || dest.hash) return
+      host = dest.hostname.replace(/^www\./,'')
+    }
     const languages = siteLanguage.read(lang)
     const site = {url,title,topic:category,lang:languages[0],languages,source,ref,date,tags,note,host,campus,
-      expiry: expiryFor(date),
-      terms: normalize([url,title,category,...languages,languages.length>1?'多语言':'',sources[source],...tags,note].join(' '))}
+      expiry: expiryFor(date)}
     if (fresh(site)) byHost.set(host,site)
   }
   for (const row of webshowSites) add(row)
@@ -160,7 +182,7 @@ function filter(preferred, target=1, update=true, language=el('lang').value) {
   networkDay = siteNetwork.day()
   const net = el('net').value
   const candidates = pool.filter(s => (!onlySaved || saved.has(s.host)) && (!topic || topic===s.topic) &&
-    (!src || src===s.source) && words.every(w => s.terms.includes(w)))
+    (!src || src===s.source) && words.every(w => termsOf(s).includes(w)))
   languagePool = net ? candidates.filter(s=>siteNetwork.matches(s,net,now)) : candidates
   siteLanguage.options(el('lang'),languagePool,language,true)
   const lang = el('lang').value
@@ -345,6 +367,19 @@ function init() {
   window.addEventListener('pageshow',refresh)
   document.addEventListener('visibilitychange',refresh)
   restore()
+  warmTerms()
+}
+// Build the search terms in small slices while the page is idle, so the first
+// keystroke does not pay for the whole catalogue at once.
+function warmTerms() {
+  const idle = window.requestIdleCallback ? fn => requestIdleCallback(fn,{timeout:500}) : fn => setTimeout(fn,80)
+  let next = 0
+  const step = () => {
+    const end = Math.min(all.length, next + 1200)
+    for (; next < end; next++) if (all[next]) termsOf(all[next])
+    if (next < all.length) idle(step)
+  }
+  idle(step)
 }
 async function shareLink(hash,title,label) {
   const local=['localhost','127.0.0.1','[::1]'].includes(location.hostname)

@@ -26,7 +26,7 @@ async function setup(t) {
   const b = await chromium.launch({channel:process.env.WEBSHOW_BROWSER_CHANNEL || undefined})
   const p = await b.newPage({viewport:{width:360,height:800}})
   p.setDefaultTimeout(12000)
-  const errors = [], reads = []
+  const errors = [], reads = [], files = []
   t.after(async()=>{await b.close();assert.deepEqual(errors,[])})
   p.on('pageerror', e=>errors.push(e.message))
   let mutual = false
@@ -42,6 +42,7 @@ async function setup(t) {
       let file = u.pathname.slice('/webshow/'.length)
       if (!file || file.endsWith('/')) file += 'index.html'
       if (!/^(library\/)?[\w.-]+$/.test(file)) return r.abort()
+      files.push(file)
       const body = await readFile(new URL('../showcase/'+file,import.meta.url))
       const contentType = {js:'text/javascript',css:'text/css',svg:'image/svg+xml',html:'text/html; charset=utf-8'}[file.split('.').pop()]
       return r.fulfill({body,contentType})
@@ -62,7 +63,7 @@ async function setup(t) {
     }
     return r.abort()
   })
-  return {p,reads,back:()=>{mutual=true}}
+  return {p,reads,files,back:()=>{mutual=true}}
 }
 
 test('公网圈子 · 只接受对应 giscus 窗口的授权身份，互关显示、回关刷新与个人网站',async t=>{
@@ -120,4 +121,34 @@ test('公网评论 · 选刊、网站库和大学圈按原站网址严格区分�
     }
     assert.equal(terms.size,2)
   }
+})
+
+test('公网评论 · 内嵌页接收父页面已核验的条目，不再下载整份目录；直接打开仍以目录为准',async t=>{
+  const {p,files}=await setup(t)
+  await p.goto(base+'library/')
+  await p.locator('#open[href]').waitFor()
+  const url = await p.locator('#open').getAttribute('href')
+  const title = await p.locator('#title').innerText()
+  files.length = 0
+  await p.locator('.gh-comments').click()
+  const frame = p.frameLocator('.thread-frame')
+  await frame.locator('#links a').waitFor({state:'attached'})
+  assert.equal(await frame.locator('#links a').getAttribute('href'),url)
+  assert.equal(await frame.locator('#heading').textContent(),title)
+  assert.ok(!files.includes('library/sites.js'),'内嵌页不应重新下载整份目录：'+files.join(','))
+  await p.locator('.gh-thread button').click()
+  await p.goto(base)
+  await p.locator('#visit[href]').waitFor()
+  files.length = 0
+  await p.locator('.gh-comments').click()
+  await p.frameLocator('.thread-frame').locator('#links a').waitFor({state:'attached'})
+  assert.ok(!files.includes('picks.js'),'选刊内嵌页不应重新下载条目表：'+files.join(','))
+  await p.locator('.gh-thread button').click()
+  await p.goto(base+'community.html?site=optical.toys')
+  await p.locator('#links a').waitFor()
+  assert.equal(await p.locator('#links a').getAttribute('href'),'https://optical.toys/')
+  assert.ok(files.includes('library/sites.js'))
+  await p.goto(base+'community.html?site=evil.example&url=https%3A%2F%2Fevil.example%2F&title=%E4%BC%AA%E9%80%A0&checked=2027-01-01')
+  await p.getByText('这条收录已过期或不在目录中。').waitFor()
+  assert.equal(await p.locator('#links a').count(),0)
 })

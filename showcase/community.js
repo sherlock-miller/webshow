@@ -236,16 +236,7 @@
     widget({mapping:'number',term:'7','emit-metadata':'1'})
   } else {
     if (inFrame) document.documentElement.classList.add('embedded')
-    const source = document.createElement('script')
-    source.src = pick ? 'picks.js' : 'library/sites.js'
-    source.onerror = () => { $('status').textContent = '目录加载失败，请刷新。' }
-    source.onload = () => {
-      const matches = url => new URL(url).hostname.replace(/^www\./,'') === host
-      const row = !pick && webshowSites.find(site=>matches(site[0]))
-      const campus = !pick && typeof webshowCampuses !== 'undefined' &&
-        webshowCampuses.flatMap(c=>c.sites).find(site=>matches(site.url))
-      const entry = pick ? picks.find(p=>p.id === pick) :
-        campus || (row && {url:row[0], title:row[1], checked:row[6]})
+    function conversation(entry) {
       const date = entry?.checked
       if (!date || !(Date.now() < Date.parse(date+'T00:00:00+08:00') + 90*86400000)) {
         $('conversation').replaceChildren(node('p','这条收录已过期或不在目录中。'))
@@ -259,6 +250,37 @@
       $('links').append(link('打开原站 ↗',url.href))
       widget({mapping:'specific',term:'Webshow · ' + url.href,strict:'1'})
     }
-    document.head.append(source)
+    // A same-origin parent is one of our own pages, which already verified the
+    // entry. Accepting it avoids loading the whole catalogue inside the frame.
+    // Any other caller still has to match the published directory.
+    function handed() {
+      if (!inFrame) return null
+      try { if (window.parent.location.origin !== location.origin) return null } catch { return null }
+      const checked = params.get('checked')
+      const title = params.get('title')
+      if (!checked || !title || !/^20\d\d-\d\d-\d\d$/.test(checked)) return null
+      try {
+        const url = new URL(params.get('url'))
+        if (url.protocol !== 'https:' || url.username || url.password || url.port || url.search || url.hash) return null
+        if (!pick && url.hostname.replace(/^www\./,'') !== host) return null
+        return {url:url.href, title:title.slice(0,300), checked}
+      } catch { return null }
+    }
+    const entry = handed()
+    if (entry) conversation(entry)
+    else {
+      const source = document.createElement('script')
+      source.src = pick ? 'picks.js' : 'library/sites.js'
+      source.onerror = () => { $('status').textContent = '目录加载失败，请刷新。' }
+      source.onload = () => {
+        const matches = url => new URL(url).hostname.replace(/^www\./,'') === host
+        const row = !pick && webshowSites.find(site=>matches(site[0]))
+        const campus = !pick && typeof webshowCampuses !== 'undefined' &&
+          webshowCampuses.flatMap(c=>c.sites).find(site=>matches(site.url))
+        conversation(pick ? picks.find(p=>p.id === pick) :
+          campus || (row && {url:row[0], title:row[1], checked:row[6]}))
+      }
+      document.head.append(source)
+    }
   }
 })()
