@@ -3,7 +3,7 @@
 > **文档性质**：项目工程落地总施工图（`R0` 总工程师定稿版 v3.0）  
 > **核心用途**：
 > 1. 为整个项目锁死统一的技术架构、数据库表结构演进与前后端 API 契约，防止不同批次开发各自为政；
-> 2. 作为 **`R1`（主审合并与核心攻坚师）** 制定具体待办实施方案（`docs/todo/TODO-XXX.md`）的**直接上位依据**——`R1` 按照本文第四章的 **10 大史诗（`E1`–`E10`）、30 项功能模块（`F1.1`–`F10.2`）** 及其依赖拓扑，逐批拆解生成白名单互不冲突的编号待办交由 **`R2`** 并行执行。
+> 2. 作为 **`R1`（主审合并与核心攻坚师）** 制定具体待办实施方案（`docs/todo/TODO-XXX.md`）的**直接上位依据**——`R1` 按照本文第四章的 **11 大史诗（`E1`–`E11`）、35 项功能模块（`F1.1`–`F11.5`）** 及其依赖拓扑，逐批拆解生成白名单互不冲突的编号待办交由 **`R2`** 并行执行。
 
 ---
 
@@ -18,7 +18,7 @@
 4. **2.36 MB 首屏单包阻塞**：`showcase/library/sites.js`（1.97 MB）+ `network-data.js`（390 KB）全量同步初始化，制约移动端弱网秒开与未来向 5 万–10 万站扩展。
 5. **动态审核库与公开静态选刊断层、冷启动漏斗单一**：`live/` 过审作品无法自动脱敏导出至 `showcase/`；缺少期号归档（`Vol.01/02...`）、游客好站线索投递箱、活跃创作者同行邀请码、创作者主页与 Wander 式「站长带路（邻站书单）」以及 75 天临期续期预警。
 
-### 1.2 目标总体架构图与五大架构决策（ADR-01 ~ ADR-05）
+### 1.2 目标总体架构图与六大架构决策（ADR-01 ~ ADR-06）
 
 ```
 ┌───────────────────────────────────────────────────────────────────────────────┐
@@ -56,6 +56,13 @@
   - 允许登录用户对 `dir-<hash>`（涵盖全部 13,515+ 网站库、大学圈及尚未单独入库 `works` 的公开选刊条目）执行 `save`（收藏）操作：首次收藏时按需在 `works` 表创建轻量目录映射行（`url = '/#comments/' + id`），并在该站点日后通过正式作品审核时，由升级版 `mergeDirectory()` 自动将 `reactions`（收藏记录，采用 `INSERT OR IGNORE` 合并后清理旧键）连同评论一并无缝迁移至正式作品 ID！**零冗余收藏表、100% 外键强一致！**
 - **ADR-04（首屏种子优先 + 时间切片渐进水合）**：保持四方静态目录文件清单稳定，首帧仅同步初始化前 600 条带探索提示种子 + 全部大学圈条目以实现 `< 25ms` 秒开连续逛，后台空闲分批水合全库；遇搜索或深链接自动同步冲刷确保零漏检。
 - **ADR-05（只增不毁 Additive SQLite 演进）**：所有新增业务表均仿照 `socialSchema`，在 `live/db.mjs` 打开可写库时通过 `CREATE TABLE IF NOT EXISTS ... STRICT` 幂等补建，保持 `PRAGMA user_version = 1` 备份快照双向兼容，确保运维紧急回退上一版可执行文件时绝不炸库。
+- **ADR-06（封面资产本地化同源索引与代码仓解耦协议）**：
+  - **严格零外联与防 SVG XSS**：所有原站封面、标志（含原站 SVG Logo）与无头浏览器首屏截图，均由离线管线（`scripts/collect-covers.mjs`，复用既有 `playwright` 零新增 npm 依赖）经 SSRF 公网 IPv4 校验拉取后，在隔离空白沙盒页中光栅化重编码为 **WebP**（`og`/`shot` 统一 `720×400` 严格 `1.8:1`；`logo` 统一 `256×256` 透明底；彻底剥离 EXIF 与潜在脚本），前端仅通过同源 `<img src="...">` 读取，绝不直连外站图片。
+  - **索引与资产分层解耦**：
+    1. 索引文件遵循与 `network-data.js` 相同的静态纯数据风格：`showcase/covers-data.js`（`coversPicks`）与 `showcase/library/covers-data.js`（`coversLibrary`），以及共享渲染模块 `showcase/covers.js`（`siteCover`）。每条映射为紧凑 4 元组 `[kind, file, bg, captured]`（`kind ∈ {'og','logo','shot'}`，`file` 严格匹配 `/^[a-f0-9]{16}\.webp$/`，为规范化 URL 的 SHA-256 前 16 位）。
+    2. **Batch 1（随静态站同源托管，约 20–28 MB）**：选刊 + 大学圈 + 首屏 600 种子直接存于受控目录 `showcase/covers/*.webp`（四方校验锁死该目录只允许 `[a-f0-9]{16}\.webp` 且单图 `<= 120 KiB`），零额外基础设施费用。
+    3. **Batch 2（1.35 万全库扩展，不撑爆 Git 历史）**：`coversLibrary` 支持配置同源扩展基址 `extBase`（如 `/media/covers/`），`live/server.mjs` 支持通过环境变量 `WEBSHOW_COVERS_DIR` 将外部磁盘/独立媒体目录只读映射至 `/media/covers/`（或在 Caddy / CDN 层同源反代对象存储），实现全库覆盖同时保持主代码仓库轻量且前端严格满足 `img-src 'self'`。
+    4. **正式服动态作品封面**：按 `ADR-05` 将元数据存入 `works.data.cover`（无需升库版本），图片实体存放在 `<dataRoot>/covers/<workId>-r<rev>.webp` 并由 `live/server.mjs` 安全路由 `/media/covers/works/<file>` 同源返回；审核员或已认领作者可一键清除/回退封面以满足版权撤下合规。
 
 ---
 
@@ -129,6 +136,37 @@ CREATE INDEX IF NOT EXISTS nominations_status ON nominations(status, id);
   为避免无谓增加四方静态目录文件数，直接在 `showcase/picks.js` 顶部同时定义 `const editorialIssues = [{ id: 'vol-01', title: '创刊号 · 亲手试一试', published: '2026-12-28', lead: '...' }, { id: 'vol-02', title: '第二期 · 课本上没法拖动的那张图', ... }]`，并为每条 `pick` 增加可选字段 `issue: 'vol-01'`（未标注默认归入 `'vol-01'`），零新增静态文件即可支持按期号切换、归档与 `#issue=vol-02` 独立分享！
 - **动态端（`live/`）**：`works.data` JSON 对象支持可选字段 `issue`（由审核员或管理员在编入期号选刊时打标，供 `export-showcase-picks.mjs` 按期号导出）。
 
+### 2.5 网站封面资产索引与动态作品封面数据结构（ADR-06）
+- **静态端封面索引（`showcase/covers-data.js` & `showcase/library/covers-data.js`）**：
+  ```js
+  // showcase/covers-data.js（选刊使用）
+  const coversPicks = {
+    v: 1,
+    base: "covers/",
+    extBase: "",
+    items: {
+      // key 为规范化原站 https URL；值元组：[kind, file, bg, captured]
+      // kind: "og" | "logo" | "shot"；file: "<sha256前16位>.webp"；bg: "#rrggbb"；captured: "YYYY-MM-DD"
+      "https://example.com/": ["og", "a1b2c3d4e5f67890.webp", "#f5f2ea", "2027-01-01"]
+    }
+  }
+  // showcase/library/covers-data.js（网站库、大学圈、连续逛使用）
+  const coversLibrary = { v: 1, base: "../covers/", extBase: "", items: {} }
+  ```
+  - 索引中可为扩展批次条目使用 5 元组 `[kind, file, bg, captured, 1]`（第 5 位 `1` 表示该文件位于 `extBase` 扩展目录而非仓库内 `base` 目录），前端在 `extBase` 未配置时自动跳过并优雅降级，确保 GitHub Pages 与正式服双端零 404！
+- **动态端（`live/` `works.data.cover`）**：
+  ```json
+  {
+    "cover": {
+      "kind": "og",
+      "file": "550e8400-e29b-41d4-a716-446655440000-r1.webp",
+      "bg": "#f5f2ea",
+      "captured": "2027-01-01"
+    }
+  }
+  ```
+  - `works.data.cover` 为可选字段；若为 `null` 或缺失，前端直接回退到原有 CSS 海报。审核员或已认领作者可通过 `POST /api/works/:id/cover/clear` 立即清除该字段并删除 `<dataRoot>/covers/<file>`。
+
 ---
 
 ## 第三章：服务端新增与升级 API 契约总表（`live/api.mjs`）
@@ -149,12 +187,14 @@ CREATE INDEX IF NOT EXISTS nominations_status ON nominations(status, id);
 | `/api/collections/:id/delete` | `POST` | `member` | 常规写限流 | `{}` | 仅限创建者本人或管理员删除指定圈子 |
 | `/api/review/collections/:id` | `POST` | `reviewer` | 常规写限流 | `{ decision: 'approve' \| 'reject', reason? }` | 非本人审核员审核公开圈子/站长书单或创作者简介（`POST /api/review/profiles/:userId`） |
 | `/api/works/:id/renew` | `POST` | 已认领 `author` | `10次 / 小时` | `{ note }` | 距到期不足 21 天时，已认领作者确认原站核心任务未变并提交快速续期复核请求，高亮进入审核台临期队列 |
+| `/api/works/:id/cover/clear` | `POST` | `reviewer` 或已认领 `author` | 常规写限流 | `{ reason? }` | 清除指定作品的 `works.data.cover` 并删除 `<dataRoot>/covers/<file>`，立即回退至本地矢量海报并写入 `history`/`events` 留痕 |
+| `/media/covers/*` | `GET` / `HEAD` | `guest` | 静态只读 | 仅限白名单 `.webp` 文件名 | 同源返回 `<dataRoot>/covers/<file>`（正式服作品封面）或 `WEBSHOW_COVERS_DIR/<file>`（全库扩展封面），强校验无路径穿越、`Content-Type: image/webp`、`nosniff` |
 
 ---
 
-## 第四章：十大功能史诗（`E1`–`E10`）与 30 项原子功能施工清单（供 `R1` 拆单专用）
+## 第四章：十一大功能史诗（`E1`–`E11`）与 35 项原子功能施工清单（供 `R1` 拆单专用）
 
-> **`R1` 拆单指引**：以下 30 个功能点（`F1.1` ~ `F10.2`）构成 WebShow 完整产品蓝图。其中 **12 个基础/先导项已建好 `TODO-001` ~ `TODO-012`**；剩余 **18 个进阶核心功能项** 已在此锁死数据契约与涉及文件范围，**`R1` 可按阶段批次依次为它们编写 `TODO-013` ~ `TODO-030` 详细实施方案**，再分发给 `R2` 并行落地！
+> **`R1` 拆单指引**：以下 35 个功能点（`F1.1` ~ `F11.5`）构成 WebShow 完整产品蓝图。其中 **`TODO-001` ~ `TODO-024`** 已建好详细实施方案；剩余进阶核心功能项已在此锁死数据契约与涉及文件范围，**`R1` 可按阶段批次依次为它们编写后续编号待办**，再分发给 `R2` 并行落地！
 
 ---
 
@@ -243,6 +283,15 @@ CREATE INDEX IF NOT EXISTS nominations_status ON nominations(status, id);
 | :--- | :--- | :---: | :--- | :--- | :--- |
 | **F10.1** | 微试玩包静态校验器与跨源无权限沙箱安全协议原型 | `R0`/`R1` | 独立工具脚本 `scripts/verify-playable-slice.mjs` + 专项安全测试 | **Phase 4 启动前由 `R0` 专项评审后拆单** | 强制总包 `<= 300 KB`、零外网请求、独立沙盒 Origin（禁止与主站共享 Cookie/Storage），滑走 100% 释放 WebGL/内存 |
 | **F10.2** | 选刊与发现卡片「点击试玩一步 ⇄ 退出归还滑动手势」交互容器 | `R1`/`R2` | `showcase/app.js`, `live/public/discovery.js` 等 | **依赖 F10.1 安全评审通过** | 默认静态矢量题图零开销，点击激活单实例沙箱，超 1.5s 未就绪自动无感降级为「打开原站 ↗」 |
+
+### 史诗 E11：原站真实封面/标志优先与无头截图兜底体系（Site Cover & Screenshot Fallback）
+| 功能编号 | 功能名称 | 最低权限 | 涉及核心文件范围 | 现存待办映射 / 前置依赖 | 核心实现与验收要求 |
+| :--- | :--- | :---: | :--- | :--- | :--- |
+| **F11.1** | 离线三阶封面采集与无头截图兜底引擎（`collect-covers.mjs`） | `R2` | `scripts/collect-covers.mjs`, `test/collect-covers.test.mjs` | **已建 [`TODO-020`](../todo/TODO-020.md)**（无前置，立即可并行） | 零新增 npm 依赖（复用 `playwright`），实现 `og:image → 高清 logo 栅格化 → 1280×720 首屏截图` 三阶采集、SSRF 公网校验、WebP 重编码、断点续传与本地单元测试 |
+| **F11.2** | 四方静态封面契约升级、`showcase/covers.js` 共享渲染器与二进制分发底座 | `R1` | `showcase/covers.js`, `showcase/covers-data.js`, `showcase/library/covers-data.js`, `live/directory.mjs`, `live/server.mjs`, `scripts/package-live.mjs`, `scripts/verify-gate.mjs`, `test/showcase.test.mjs`, `test/library.test.mjs` | **已建 [`TODO-021`](../todo/TODO-021.md)**（待办 13、16、17 后由 `R1` 执行） | 打通 `showcase/covers/*.webp` 四方安全白名单与二进制打包分发；实现 `siteCover` 三形态（大图/纸质品牌卡/截图）渲染与 `onerror` 零裂图降级；预留 `WEBSHOW_COVERS_DIR` 全库解耦挂载 |
+| **F11.3** | 公开选刊（`showcase/`）接入原站真实封面与纸质品牌卡展示 | `R2` | `showcase/index.html`, `showcase/app.js`, `showcase/style.css`, `test/showcase.test.mjs` | **已建 [`TODO-022`](../todo/TODO-022.md)**（依赖待办 15、16、21） | 选刊焦点卡与缩略卡优先展示原站封面/品牌卡/截图，`prints.js` 作终极兜底（支持单条 `artMode:'print'` 覆写）；严格保持 `1.8:1` 比例与 320px–1707px 零溢出 |
+| **F11.4** | 网站库、连续逛与大学圈（`showcase/library/`）接入真实封面与品牌卡展示 | `R2` | `showcase/library/index.html`, `showcase/library/library.js`, `showcase/library/library.css`, `showcase/library/stream.js`, `showcase/library/stream.css`, `test/library.test.mjs` | **已建 [`TODO-023`](../todo/TODO-023.md)**（依赖待办 15、17、21；与待办 22 零交集可并行） | 聚焦卡与连续逛首屏接入真实封面/品牌卡/截图，列表条目左侧保留清晰图标/品牌徽章，缺图时无缝回退 `localArt()`，浏览期间第三方外联请求严格为 `0` |
+| **F11.5** | 正式服作品动态封面存储、`/media/covers/works/` 安全路由、发现页渲染与撤下闭环 | `R1` | `live/works.mjs`, `live/api.mjs`, `live/server.mjs`, `live/admin.mjs`, `live/public/discovery.js`, `live/public/main.css`, `test/live-browser.test.mjs`, `test/live-boundaries.test.mjs` | **已建 [`TODO-024`](../todo/TODO-024.md)**（依赖待办 14、18、19、21） | 支持 `<dataRoot>/covers/` 持久化存储与 `webshow-admin` 绑定/清理，`POST /api/works/:id/cover/clear` 审核/作者撤下闭环，正式服发现页外站卡片接入真实封面/品牌卡 |
 
 ---
 

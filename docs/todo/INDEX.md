@@ -3,14 +3,14 @@
 > **权限与协同流转铁律**：
 > 1. **`R2`（专项研发执行权限）**：对 `docs/todo/**` **严格只读**。仅可认领状态为 **`READY`** 且最低权限为 **`R2`** 的待办（所有同时处于 `READY` 状态的 `R2` 待办已由 `R0/R1` 确保修改文件白名单 **100% 零交集**，多开并发绝不冲突！）。
 > 2. **`R1`（主审合并与方案拆解权限）**：
->    - **编写新功能待办实施方案**：参照 [`docs/blueprint/01-product-strategy.md`](../blueprint/01-product-strategy.md)（产品说明书）与 [`docs/blueprint/02-architecture-and-roadmap.md`](../blueprint/02-architecture-and-roadmap.md) 第四章的 **30 项功能清单（`F1.1`~`F10.2`）**，按第五章“五条拆单铁律”将下方【待 `R1` 拆解功能池】中的模块编写为新的 `TODO-013.md`、`TODO-014.md`...；
+>    - **编写新功能待办实施方案**：参照 [`docs/blueprint/01-product-strategy.md`](../blueprint/01-product-strategy.md)（产品说明书）与 [`docs/blueprint/02-architecture-and-roadmap.md`](../blueprint/02-architecture-and-roadmap.md) 第四章的 **35 项功能清单（`F1.1`~`F11.5`）**，按第五章“五条拆单铁律”将下方【待 `R1` 拆解功能池】中的模块编写为新的 `TODO-025.md`、`TODO-026.md`...；
 >    - **验收合并与状态流转**：验收合入某待办分支进 `main` 后，将其状态改为 `DONE`，并将依赖它的下游 `PLANNED` 待办翻转为 `READY`；
 >    - **核心攻坚**：执行状态为 `READY` 且最低权限为 `R1` 的核心底座待办。
 > 3. **`R0`（总架构与规划权限）**：统筹跨阶段产品方向、架构演进与疑难阻塞仲裁。
 
 ---
 
-## 一、 已编拟实施方案的编号待办队列（`TODO-001` ~ `TODO-019`）
+## 一、 已编拟实施方案的编号待办队列（`TODO-001` ~ `TODO-024`）
 
 - 状态说明：**`READY`** = 当前立即可认领执行（同批 `R2` 的 `READY` 项文件白名单完全互斥）；**`PLANNED`** = 方案已就绪，待前置依赖合入 `main` 后由 `R1` 翻转为 `READY`；**`DONE`** = 已验收合入 `main`。
 
@@ -35,14 +35,19 @@
 | **待办 17** | **`READY`** | **`R2`** | `F3.3` | [`TODO-017` · 连续逛首次冷启动「3 站微引导角标」与键盘/手势速查面板](./TODO-017.md) | `showcase/library/stream.js`, `showcase/library/stream.css`, `test/library.test.mjs` | **无（立即可并行）** |
 | **待办 18** | **`READY`** | **`R2`** | `F9.1` | [`TODO-018` · 正式服 ICP 备案号页脚规范展示、撤下指引与外站跳转提示打磨](./TODO-018.md) | `live/public/index.html`, `live/public/account.js`, `live/public/main.css`, `docs/deployment.md`, `test/live-browser.test.mjs` | **无（立即可并行）** |
 | **待办 19** | **`READY`** | **`R1`** | `F9.2` | [`TODO-019` · `webshow-admin status` 运维健康巡检增强（待审积压、临期数、快照年龄摘要）](./TODO-019.md) | `live/admin.mjs`, `test/live-boundaries.test.mjs` | **无（可由 R1 立即执行）** |
+| **待办 20** | **`READY`** | **`R2`** | `F11.1` | [`TODO-020` · 离线三阶封面采集与无头截图兜底引擎（`collect-covers.mjs`）](./TODO-020.md) | `scripts/collect-covers.mjs`, `test/collect-covers.test.mjs` | **无（立即可并行）** |
+| **待办 21** | **`PLANNED`** | **`R1`** | `F11.2` | [`TODO-021` · 四方静态封面契约升级、`showcase/covers.js` 共享渲染器与二进制分发底座](./TODO-021.md) | `showcase/covers.js`, `showcase/covers-data.js`, `showcase/library/covers-data.js`, `live/directory.mjs`, `live/server.mjs`, `scripts/package-live.mjs`, `scripts/verify-gate.mjs`, `test/showcase.test.mjs`, `test/library.test.mjs` | 待办 13、16、17 合入后由 `R1` 执行 |
+| **待办 22** | **`PLANNED`** | **`R2`** | `F11.3` | [`TODO-022` · 公开选刊（`showcase/`）接入原站封面、纸质品牌卡与截图展示](./TODO-022.md) | `showcase/index.html`, `showcase/app.js`, `showcase/style.css`, `test/showcase.test.mjs` | 待办 15、16、21 合入后翻转为 READY（可与待办 23 并行） |
+| **待办 23** | **`PLANNED`** | **`R2`** | `F11.4` | [`TODO-023` · 网站库、连续逛与大学圈（`showcase/library/`）接入真实封面与品牌卡展示](./TODO-023.md) | `showcase/library/index.html`, `showcase/library/library.js`, `showcase/library/library.css`, `showcase/library/stream.js`, `showcase/library/stream.css`, `test/library.test.mjs` | 待办 15、17、21 合入后翻转为 READY（可与待办 22 并行） |
+| **待办 24** | **`PLANNED`** | **`R1`** | `F11.5` | [`TODO-024` · 正式服作品动态封面存储、安全路由、发现页渲染与审核撤下闭环](./TODO-024.md) | `live/works.mjs`, `live/api.mjs`, `live/server.mjs`, `live/admin.mjs`, `live/public/discovery.js`, `live/public/main.css`, `test/live-browser.test.mjs`, `test/live-boundaries.test.mjs` | 待办 14、18、19、21 合入后由 `R1` 执行 |
 
-> **并行检查**：当前处于 `READY` 的 3 个 `R2` 待办（15、17、18）与 2 个 `R1` 待办（13、19）的 `allow` 文件白名单 **100% 两两互斥、零重叠**，支持多开终端并发施工！认领前仍须核对已有任务分支和工作树。
+> **并行检查**：当前处于 `READY` 的 4 个 `R2` 待办（15、17、18、20）与 2 个 `R1` 待办（13、19）的 `allow` 文件白名单 **100% 两两互斥、零重叠**，支持多开终端并发施工！认领前仍须核对已有任务分支和工作树。
 
 ---
 
-## 二、 待 `R1` 依次拆解编写 `TODO-020+` 实施方案的功能规划池
+## 二、 待 `R1` 依次拆解编写 `TODO-025+` 实施方案的功能规划池
 
-以下功能模块已在 [`01-product-strategy.md`](../blueprint/01-product-strategy.md) 与 [`02-architecture-and-roadmap.md`](../blueprint/02-architecture-and-roadmap.md) 第四章定好完整产品逻辑、数据库表结构与 API 契约。主理人唤醒 **`R1`** 后，可指示 `R1` 按下列推荐顺序逐批读取对应源码、拆解生成 `TODO-020.md` ~ `TODO-030.md`：
+以下功能模块已在 [`01-product-strategy.md`](../blueprint/01-product-strategy.md) 与 [`02-architecture-and-roadmap.md`](../blueprint/02-architecture-and-roadmap.md) 第四章定好完整产品逻辑、数据库表结构与 API 契约。主理人唤醒 **`R1`** 后，可指示 `R1` 按下列推荐顺序逐批读取对应源码、拆解生成 `TODO-025.md` ~ `TODO-035.md`：
 
 | 功能编号 | 所属史诗 | 功能模块名称 | 建议拆单颗粒度与目标权限 | 前置条件 |
 | :--- | :--- | :--- | :--- | :--- |
