@@ -262,10 +262,10 @@ test('正式页面 · 两个独立会话完成注册、投稿、审核、互动�
   assert.equal(await author.locator('#review-link').isVisible(), false)
   await nav(author, '投稿')
   await get(author, '新建投稿').click()
+  await author.locator('[name=role]').selectOption('我是作者')
   for (const field of ['url', 'name', 'author', 'description', 'task', 'expected']) {
     await author.locator('#modal [name=' + field + ']').fill(example[field])
   }
-  await author.locator('[name=role]').selectOption('我是作者')
   await author.getByLabel('原站语言').selectOption('中文、英文')
   await author.locator('[name=consent]').check()
   await get(author, '提交审核').click()
@@ -478,4 +478,72 @@ test('正式页面 · 从评论区交朋友，回关、查找同学、查看动�
   await get(a, '关注动态').click()
   assert.equal(await a.locator('.circle-cover').count(), 0)
   assert(await a.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+})
+
+test('正式页面 · 读者用默认快投提交，审核员复核后作品进入发现页', { timeout: 60000 }, async (t) => {
+  const { origin, account } = await fixture(t)
+  const create = await browser(t)
+  async function signedIn(user, width) {
+    const page = await create(width)
+    const [name, value] = user.state.cookie.split('=')
+    await page.context().addCookies([{ name, value, url: origin }])
+    await opened(page, origin)
+    return page
+  }
+  const reader = await signedIn(await account('快投读者'), 320)
+  const reviewer = await signedIn(await account('值班审核员', 'reviewer'), 1280)
+  const title = '棱镜折射演示'
+  const url = 'https://www.prism.school.edu.cn/light/'
+  const author = 'prism.school.edu.cn'
+  const task = '把入射角调到 45°'
+  const expected = '右侧折射角读数随之改变'
+  const description = '适合用可调角度的棱镜实验复习折射。'
+
+  await nav(reader, '投稿')
+  await get(reader, '新建投稿').click()
+  const modal = reader.locator('#modal')
+  const more = modal.locator('details.more-fields')
+  assert.equal(await modal.locator('[name=role]').inputValue(), '我来推荐')
+  assert.equal(await more.getAttribute('open'), null)
+  assert.equal(await modal.locator('[name=author]').isVisible(), false)
+  for (const width of [320, 390, 768, 1440]) {
+    await reader.setViewportSize({ width, height: 860 })
+    assert.equal(await reader.locator('dialog').evaluate((d) => d.scrollWidth <= d.clientWidth), true, '宽度 ' + width)
+  }
+  await reader.setViewportSize({ width: 320, height: 860 })
+  for (const [name, value] of Object.entries({ url, name: title, task, expected, description })) {
+    await modal.locator('[name=' + name + ']').fill(value)
+  }
+  await modal.getByText('查看卡片预览', { exact: true }).click()
+  await visible(modal.getByRole('heading', { name: title }))
+  await visible(modal.getByText(author, { exact: true }))
+  await visible(modal.getByText(task + ' ' + expected, { exact: true }))
+  await modal.locator('[name=consent]').check()
+  assert.equal(await more.getAttribute('open'), null)
+  assert.equal(await modal.locator('[name=author]').isVisible(), false)
+  await get(reader, '提交审核').click()
+  await visible(reader.getByText('待审核', { exact: true }))
+
+  await nav(reviewer, '审核台')
+  const card = reviewer.locator('article').filter({ hasText: title })
+  await visible(card.getByText(author + ' · 科研演示 · 未标注 · 手机与桌面', { exact: false }))
+  await get(card, '审核投稿').click()
+  const review = reviewer.locator('#modal')
+  await visible(review.getByText(author + ' · 未标注 · 手机与桌面 · 无需登录', { exact: true }))
+  await visible(review.getByText(description, { exact: true }))
+  await visible(review.getByText('操作　' + task, { exact: true }))
+  await visible(review.getByText('预期　' + expected, { exact: true }))
+  for (const name of ['content', 'functional']) await review.locator('[name=' + name + ']').check()
+  await review.locator('[name=note]').fill('核对了原站署名及棱镜示例的角度联动。')
+  await get(reviewer, '通过并收录').click()
+  await visible(get(reviewer, '已收录 2'))
+
+  await nav(reader, '发现')
+  await reader.locator('#search').fill(title)
+  await visible(reader.getByRole('heading', { name: title }))
+  assert.equal(await reader.locator('#open').getAttribute('href'), url)
+  await nav(reader, '投稿')
+  await get(reader, '修订重投').click()
+  assert.notEqual(await more.getAttribute('open'), null)
+  assert.equal(await modal.locator('[name=author]').inputValue(), author)
 })
