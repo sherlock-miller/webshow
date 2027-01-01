@@ -23,13 +23,13 @@
 | **待办 5** | **`READY`** | **`R2`** | `F2.1` | [`TODO-005` · 第二期主题选刊《课本上没法拖动的那张图》6 件交互作品与矢量题图](./TODO-005.md) | `showcase/picks.js`, `showcase/prints.js`, `docs/field-notes.md` | **无（立即可并行）** |
 | **待办 6** | **`READY`** | **`R2`** | `F5.2` | [`TODO-006` · 离线高校友链图谱半自动线索挖掘脚本（`discover_campuses.py`）](./TODO-006.md) | `scripts/library/discover_campuses.py`, `scripts/library/test_library.py` | **无（立即可并行）** |
 | **待办 7** | **`DONE`** | **`R1`** | `F3.2` | [`TODO-007` · 网站库「首屏种子优先起播 + 后台空闲渐进水合」秒开改造](./TODO-007.md)（合入 `8d0b42d`） | `showcase/library/library.js`, `showcase/library/stream.js`, `scripts/library/export_sites.py`, `test/library.test.mjs` | 待办 1、4 已合入 |
-| **待办 8** | **`READY`** | **`R2`** | `F6.1` | [`TODO-008` · 账号版「30 秒一步链接快投（读者代荐极简模式）」交互升级](./TODO-008.md) | `live/public/studio.js`, `live/public/main.css`, `test/live-browser.test.mjs` | 无。**R1 已复核方案，R2 可继续**。既有自荐测试仅前移「我是作者」选择步骤，保留全部断言，另增读者快投用例（见方案第 4 节）。 |
-| **待办 9** | `PLANNED` | **`R1`** | `F6.2` | [`TODO-009` · 根域名 `.well-known/webshow.txt` 作者认领双通道与防越权校验](./TODO-009.md) | `live/probe.mjs`, `live/works.mjs`, `live/public/studio.js`, `test/live-boundaries.test.mjs`, `docs/live-guide.md` | 等待 **待办 8** 合入 |
+| **待办 8** | **`DONE`** | **`R2`** | `F6.1` | [`TODO-008` · 账号版「30 秒一步链接快投（读者代荐极简模式）」交互升级](./TODO-008.md)（合入 `614d7cd`） | `live/public/studio.js`, `live/public/main.css`, `test/live-browser.test.mjs` | 无 |
+| **待办 9** | **`READY`** | **`R1`** | `F6.2` | [`TODO-009` · 根域名 `.well-known/webshow.txt` 作者认领双通道与防越权校验](./TODO-009.md) | `live/probe.mjs`, `live/checks.mjs`, `live/public/community.js`, `test/live-boundaries.test.mjs`, `docs/live-guide.md` | 待办 8 已合入，可由 R1 执行 |
 | **待办 10** | **`READY`** | **`R2`** | `F2.3` | [`TODO-010` · `live` 审核库到 `showcase` 公开选刊的只读脱敏导出工具](./TODO-010.md) | `scripts/export-showcase-picks.mjs`, `test/export-showcase.test.mjs` | **无（立即可并行）** |
 | **待办 11** | **`READY`** | **`R2`** | `F8.1` | [`TODO-011` · 外站版本变更差异对比与复审简报生成器（`review-diff-brief.mjs`）](./TODO-011.md) | `scripts/review-diff-brief.mjs`, `test/review-diff-brief.test.mjs` | **无（立即可并行）** |
 | **待办 12** | **`READY`** | **`R2`** | `F4.1` | [`TODO-012` · 收藏夹跨格式零锁定导出（标准浏览器书签 HTML + JSON）](./TODO-012.md) | `showcase/library/library.js`, `live/public/discovery.js`, `test/library.test.mjs` | 待办 1、4、7 已合入，可由 R2 执行 |
 
-> **并行检查**：当前 `READY` 的 7 个 `R2` 待办（3、5、6、8、10、11、12）的 `allow` 文件白名单互不重叠。认领前仍须核对已有任务分支和工作树。
+> **并行检查**：当前 `READY` 的 6 个 `R2` 待办（3、5、6、10、11、12）与 `R1` 待办 9 的 `allow` 文件白名单互不重叠。认领前仍须核对已有任务分支和工作树。
 
 ---
 
@@ -50,7 +50,7 @@
 | **`F7.1`** | E7 创作者网络 | `creator_profiles` 表、简介先审后发、`GET /api/users/:name` 与活跃作者 3 枚同行邀请配额后端 | 1 单（`min_role: R1`） | 建议在 `F6.3` 后端之后 |
 | **`F7.2`** | E7 创作者网络 | `collections` & `collection_items` 云同步个人圈子与「站长邻站书单（Neighbours）」后端 | 1 单（`min_role: R1`） | 依赖 `F7.1` |
 | **`F7.3`** | E7 创作者网络 | 创作者个人主页 UI、「顺着站长书单连续逛」入口与同行邀请码自助签发面板 | 拆 1~2 单（`min_role: R2`） | 依赖 `F7.2` |
-| **`F8.2`** | E8 智能巡检 | 75 天临期预警队列、作者温和到期站内通知与一键确认申请续期后端/前端 | 拆 2 单：后端调度(`R1`) + 前端工作台(`R2`) | 建议在 `待办 8` 合入后 |
+| **`F8.2`** | E8 智能巡检 | 75 天临期预警队列、作者温和到期站内通知与一键确认申请续期后端/前端 | 拆 2 单：后端调度(`R1`) + 前端工作台(`R2`) | 待办 8 已合入，可由 R1 编拟 |
 | **`F8.3`** | E8 智能巡检 | 审核台集成 `review-diff-brief` 变更差异简报视图与标准化双项核验快捷批注 | 1 单（`min_role: R2`） | 依赖 `待办 11` + `F8.2` |
 | **`F5.3`** | E5 大学圈扩张 | 基于 `discover_campuses.py` 线索核验扩充第三批高校（达 30 所高校里程碑）及检索优化 | 可按批次拆多张 `R2` 数据核验单 | 依赖 `待办 3、6` |
 | **`F10.1~2`** | E10 微试玩沙盒 | 「刷到即玩」300KB 跨源无权限隔离微网页沙箱协议与卡片挂载销毁容器 | Phase 4 启动时由 `R0` 安全评审后拆单 | Phase 1~3 核心稳定后 |

@@ -2,7 +2,7 @@
 id: 8
 slug: quick-recommend-ux
 title: 账号版「30 秒一步链接快投（读者代荐极简模式）」交互升级
-status: READY
+status: DONE
 min_role: R2
 branch: task/todo-008-quick-recommend-ux
 allow:
@@ -45,7 +45,7 @@ verify:
 
 ## 4. R1 复核结论与测试修改边界
 
-**方案阻塞已解除，R2 可继续执行。** 旧自荐流程在选择身份前填写署名。快投默认折叠署名后，Playwright 的 `fill()` 会等待该输入框可见并超时。保留默认折叠设计，由选择作者身份的操作触发表单展开。
+**R1 已验收并合入 `main`（`614d7cd`）。** 旧自荐流程在选择身份前填写署名。快投默认折叠署名后，Playwright 的 `fill()` 会等待该输入框可见并超时。保留默认折叠设计，由选择作者身份的操作触发表单展开。
 
 - **既有测试仅允许移动一行**。在 `test/live-browser.test.mjs` 的「正式页面 · 两个独立会话完成注册、投稿、审核、互动与撤回」中，将 `await author.locator('[name=role]').selectOption('我是作者')` 从字段填写循环之后，原样移到 `await get(author, '新建投稿').click()` 之后、循环之前。随后按原顺序填写 `url`、`name`、`author`、`description`、`task`、`expected`，验证切换身份后可直接填写署名。
 - 除上述移行及第 3 节新增的独立用例外，既有用例、共享辅助函数、测试数据、选择器、超时和断言均保持原样。禁止跳过或弱化断言，禁止手动展开补充项、强制填值或通过脚本改写 DOM 来绕过可见性检查。
