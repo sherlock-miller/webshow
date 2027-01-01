@@ -331,6 +331,8 @@ function createStream() {
   }
   el('resetPrefs').onclick = () => {
     for (const set of [liked,hidden,viewed,opened]) set.clear()
+    // Clear the trail before keepTab saves it for enter() to restore.
+    before = []
     language = 'auto'
     persist()
     keepTab()

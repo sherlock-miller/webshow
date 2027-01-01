@@ -718,3 +718,32 @@ test('手机连续逛刷新后保留回看顺序，并同步返回后的收藏',
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth &&
     ['spot','signals','flowNav'].every(id=>el(id).scrollWidth<=el(id).clientWidth)))
 })
+
+test('连续逛只恢复最近 24 张，清除浏览记录后刷新也不能回看，收藏保留',async t=>{
+  const p=await setup(t)
+  await p.setViewportSize({width:390,height:844})
+  await p.goto(index+'#flow=1')
+  const hosts=await p.evaluate(()=>{
+    const visited=[featured.host]
+    for(let i=0;i<28;i++) {
+      el('nextSite').click()
+      visited.push(featured.host)
+    }
+    return visited
+  })
+  const history=()=>p.evaluate(()=>JSON.parse(sessionStorage.getItem('webshow-stream-v1')).trail)
+  await p.reload()
+  assert.deepEqual(await history(),{current:hosts.at(-1),before:hosts.slice(-25,-1)})
+  assert.ok(await p.isEnabled('#backSite'))
+  await p.tap('#bookmark')
+  await p.tap('#tune')
+  await p.tap('#resetPrefs')
+  const cleared=async()=>{
+    assert.ok(await p.isDisabled('#backSite'))
+    assert.deepEqual(await history(),{current:hosts.at(-1),before:[]})
+    assert.equal(await p.getAttribute('#bookmark','aria-pressed'),'true')
+  }
+  await cleared()
+  await p.reload()
+  await cleared()
+})
