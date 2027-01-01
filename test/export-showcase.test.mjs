@@ -40,7 +40,7 @@ test('只读脱敏导出 · 仅导出有效期内已过审外站作品，序列�
     note: '内部退回意见-勿外传',
   })
   await author(route(approved.id) + 'edit', { ...(await state(approved.id)), consent: true })
-  await approveWork(approved.id, '核对了公开来源，实测滑块可改变读数。')
+  await approveWork(approved.id, '公开摘要：核对了公开来源，实测滑块可改变读数。\n仅投稿人可见-勿外传')
   db.prepare('UPDATE works SET reviewed=? WHERE id=?').run(Date.parse('2026-12-31T20:00:00Z'), approved.id)
 
   const pending = await author('studio', submission({ name: '待审作品', url: 'https://pending.demo-site.org/room/' }))
@@ -115,6 +115,7 @@ test('只读脱敏导出 · 仅导出有效期内已过审外站作品，序列�
     invite,
     'scrypt1.',
     '内部退回意见-勿外传',
+    '仅投稿人可见-勿外传',
     '待审评论-勿外传',
     '举报记录-勿外传',
     approved.id,
@@ -127,6 +128,11 @@ test('只读脱敏导出 · 仅导出有效期内已过审外站作品，序列�
   ]) {
     assert.ok(!json.includes(secret), '导出不应包含 ' + secret)
   }
+
+  await approveWork(approved.id, '复审内部备注-勿外传')
+  const again = exportApprovedPicks(db, { now: Date.now() + DAY })
+  assert.equal(again.find((item) => item.id === pick.id).reviewNote, '复审通过')
+  assert.doesNotMatch(JSON.stringify(again), /勿外传|实测滑块可改变读数/)
 })
 
 test('只读脱敏导出 · 90 天边界精确过滤，只读连接不改写库文件', (t) => {
@@ -150,6 +156,7 @@ test('只读脱敏导出 · 90 天边界精确过滤，只读连接不改写库�
   insert.run('edge-out', 'https://edge-out.demo-site.org/', data, 'author', 'active', now, now - REVIEW_WINDOW, null)
   insert.run('edge-in', 'https://edge-in.demo-site.org/', data, 'author', 'active', now, now - REVIEW_WINDOW + 1, null)
   insert.run('edge-lab', 'https://edge-lab.demo-site.org/', data, 'lab', 'active', now, now, null)
+  insert.run('future', 'https://future.demo-site.org/', data, 'author', 'active', now, now + 1, null)
   seed.close()
 
   const file = join(dir, 'webshow.sqlite')

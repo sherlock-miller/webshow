@@ -45,14 +45,20 @@ function uniqueId(base, taken) {
 export function exportApprovedPicks(db, { now = Date.now() } = {}) {
   const rows = db
     .prepare(
-      `SELECT id,url,data,reviewed FROM works
-    WHERE status='active' AND kind!='lab' AND url LIKE 'https://%' AND reviewed IS NOT NULL AND reviewed>?
-    ORDER BY reviewed DESC, url`
+      // The review form promises submitter visibility only. Export just the first
+      // line explicitly designated for publication, never the rest of the note.
+      // Select the latest approval even if it supersedes an older public summary.
+      `SELECT url,data,reviewed, (
+        SELECT CASE WHEN note LIKE '公开摘要：%'
+          THEN substr(note, length('公开摘要：') + 1, instr(note || char(10), char(10)) - length('公开摘要：') - 1)
+          ELSE action END
+        FROM history WHERE work=works.id AND action IN ('审核通过','复审通过')
+        ORDER BY id DESC LIMIT 1
+      ) AS summary FROM works
+    WHERE status='active' AND kind!='lab' AND url LIKE 'https://%' AND reviewed>? AND reviewed<=?
+    ORDER BY url`
     )
-    .all(now - REVIEW_WINDOW)
-  const approved = db.prepare(
-    `SELECT note FROM history WHERE work=? AND action IN ('审核通过','复审通过') ORDER BY id DESC LIMIT 1`
-  )
+    .all(now - REVIEW_WINDOW, now)
   const taken = new Set()
   const picks = []
   for (const row of rows) {
@@ -71,7 +77,7 @@ export function exportApprovedPicks(db, { now = Date.now() } = {}) {
       checked: shanghaiDate(row.reviewed),
       intro: data.description ?? '',
       task: data.expected ? (data.task ?? '') + ' 预期：' + data.expected : (data.task ?? ''),
-      reviewNote: approved.get(row.id)?.note ?? '',
+      reviewNote: row.summary?.split(/[\r\u2028\u2029]/, 1)[0].trim() ?? '',
     })
   }
   return picks
