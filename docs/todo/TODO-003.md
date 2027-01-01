@@ -2,7 +2,7 @@
 id: 3
 slug: campus-batch2
 title: 大学圈第二批高校个人站线索核验与扩充（新增 6 所高校）
-status: READY
+status: DONE
 min_role: R2
 branch: task/todo-003-campus-batch2
 allow:
