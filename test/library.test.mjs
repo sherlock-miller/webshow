@@ -691,6 +691,29 @@ test('网站库分页和直达链接完整，小屏不溢出，收藏和过期�
   assert.ok(await p.isVisible('#none'))
 })
 
+test('收藏导出 · 生成安全转义的 Netscape 浏览器书签 HTML',async t=>{
+  const p=await setup(t)
+  await p.evaluate(()=>{
+    const create=URL.createObjectURL.bind(URL)
+    URL.createObjectURL=blob=>{ window.__bookmarkBlob=blob; return create(blob) }
+  })
+  const entry=await p.evaluate(()=>{
+    const site=all[0]
+    site.title='收藏 & <img src=x onerror="alert(1)"> \'引号\''
+    return {host:site.host,url:site.url}
+  })
+  await p.fill('#q',entry.host)
+  await p.click('#bookmark')
+  await p.click('#favorites')
+  assert.ok(await p.isVisible('#exportBookmarks'))
+  await p.click('#exportBookmarks')
+  const html=await p.evaluate(()=>window.__bookmarkBlob.text())
+  assert.ok(html.includes('<!DOCTYPE NETSCAPE-Bookmark-file-1>'))
+  assert.ok(html.includes(`HREF="${entry.url.replaceAll('&','&amp;')}"`))
+  assert.ok(html.includes('收藏 &amp; &lt;img src=x onerror=&quot;alert(1)&quot;&gt; &#39;引号&#39;'))
+  assert.doesNotMatch(html,/<img\b|onerror="/i)
+})
+
 test('手机连续逛刷新后保留回看顺序，并同步返回后的收藏',async t=>{
   const p=await setup(t)
   await p.setViewportSize({width:390,height:844})
