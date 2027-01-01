@@ -194,3 +194,25 @@ test('复审简报 · 模型摘要把外站正文隔离包装并截断，注入�
   assert.ok(!long.includes('a'.repeat(201)))
   assert.ok(long.endsWith(DISCLAIMER))
 })
+
+test('复审简报 · 不渲染外站图片、伪标题和指令，按旧快照比较控件', async () => {
+  const image = '![外站](https://media.example/cover.png)'
+  const analysis = analyzeSiteChange({
+    work: { ...work, name: '<img src=x>\n## 伪标题', task: image },
+    previousControls: { button: 3, input: 0 },
+    currentHtml: '<!--<title>伪标题</title>--><title>Domain for sale</title>' +
+      '<template><button></button></template><button-group><input></button-group>' +
+      '<p>' + image + '</p><script>不可见内容',
+  })
+  assert.equal(analysis.title, 'Domain for sale')
+  assert.equal(analysis.current.text, image)
+  assert.deepEqual(analysis.controlChanges, { button: -3, input: 1 })
+  assert.ok(analysis.risks.some((risk) => risk.code === 'PARKING_OR_LOGIN_WALL'))
+  const brief = await generateReviewBrief(analysis, {
+    apiUrl: 'https://llm.example/brief', apiKey: 'test',
+    fetchImpl: async () => ({ ok: true, json: async () => ({ choices: [{ message: { content: image } }] }) }),
+  })
+  assert.doesNotMatch(brief, /!\[|<img|\n## 伪标题|不可见内容/)
+  assert.match(brief, /button 数量变化 -3/)
+  assert.match(brief, /input 数量变化 \+1/)
+})

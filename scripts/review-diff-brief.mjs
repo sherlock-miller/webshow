@@ -40,7 +40,9 @@ const PARKING_OR_LOGIN = [
 ]
 
 const collapse = (value) => String(value ?? '').replace(/\s+/g, ' ').trim()
-const escape = (value) => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+// Keep each untrusted value on one line. Entity-encode Markdown delimiters
+// as well as HTML so a rendered brief cannot embed a remote image or link.
+const escape = (value) => collapse(value).replace(/[&<>\[\]\\`*_~|]/g, (c) => '&#' + c.charCodeAt(0) + ';')
 const fragment = (value) => (value.length > FRAGMENT ? value.slice(0, FRAGMENT) + '…' : value)
 
 // Visible text keeps paragraph breaks, so a diff can point at one paragraph instead of one blob.
@@ -66,16 +68,14 @@ function segments(value) {
 }
 
 function extract(html) {
-  const source = String(html ?? '')
-  const title = collapse(source.match(/<title\b[^>]*>([^]*?)<\/title\s*>/i)?.[1] ?? '')
-  const cleaned = source
-    .replace(/<!--[^]*?-->/g, ' ')
-    .replace(/<title\b[^>]*>[^]*?<\/title\s*>/gi, ' ')
-    .replace(/<(script|style|noscript)\b[^>]*>[^]*?<\/\s*\1\s*>/gi, ' ')
+  const source = String(html ?? '').slice(0, 1024 * 1024)
+    .replace(/<!--[^]*?(?:-->|$)|<(script|style|noscript|template)\b[^>]*>[^]*?(?:<\/\s*\1\s*>|$)/gi, ' ')
+  const title = collapse(source.match(/<title\b[^>]*>([^]*?)(?:<\/title\s*>|$)/i)?.[1] ?? '').slice(0, MAX_TEXT)
+  const cleaned = source.replace(/<title\b[^>]*>[^]*?(?:<\/title\s*>|$)/gi, ' ')
   const controls = {}
   let total = 0
   for (const tag of CONTROLS) {
-    controls[tag] = (cleaned.match(new RegExp('<' + tag + '\\b', 'gi')) ?? []).length
+    controls[tag] = (cleaned.match(new RegExp('<' + tag + '(?=[\\s/>])', 'gi')) ?? []).length
     total += controls[tag]
   }
   const body = cleaned
@@ -115,7 +115,7 @@ function diff(before, after) {
   return { changes, removedCount: removed.length, addedCount: added.length }
 }
 
-export function analyzeSiteChange({ work = {}, previousText = '', currentHtml = '', assertion } = {}) {
+export function analyzeSiteChange({ work = {}, previousText = '', previousControls, currentHtml = '', assertion } = {}) {
   const current = extract(currentHtml)
   const previous = { flat: collapse(previousText).slice(0, MAX_TEXT), lines: segments(previousText) }
   const expected = collapse(assertion ?? work.assertion ?? '')
@@ -133,7 +133,7 @@ export function analyzeSiteChange({ work = {}, previousText = '', currentHtml = 
   if (/互动|工具/.test(type) && current.controls.total === 0) {
     risks.push({ code: 'CONTROLS_DROPPED', message: '原作品标注为' + type + '，新页面交互控件数量为 0。' })
   }
-  const flat = current.flat.toLowerCase()
+  const flat = (current.title + ' ' + current.flat).toLowerCase()
   const hit = PARKING_OR_LOGIN.find((word) => flat.includes(word.toLowerCase()))
   if (hit) {
     risks.push({ code: 'PARKING_OR_LOGIN_WALL', message: '新页面出现停放售卖或强制登录特征词「' + hit + '」。' })
@@ -148,8 +148,15 @@ export function analyzeSiteChange({ work = {}, previousText = '', currentHtml = 
     if (risk.code === 'CONTROLS_DROPPED') retest.push('确认原交互入口是被移除，还是改为需要登录。')
     if (risk.code === 'PARKING_OR_LOGIN_WALL') retest.push('确认域名是否转手、停放或加了强制登录墙。')
   }
+  // Plain-text snapshots have no control counts. Only compare measured values.
+  const deltas = {}
+  for (const tag of CONTROLS) {
+    const old = previousControls?.[tag]
+    if (Number.isSafeInteger(old) && old >= 0) deltas[tag] = current.controls[tag] - old
+  }
   return {
     work: { name: work.name ?? '', url: work.url ?? '', type, task: work.task ?? '', expected: work.expected ?? '' },
+    controlChanges: deltas,
     title: current.title,
     previous: { length: previous.flat.length },
     current: { length: current.flat.length, controls: current.controls, text: current.flat },
@@ -165,12 +172,14 @@ function renderLocal(analysis) {
   const { work, title, previous, current, changes, risks, retest } = analysis
   const controls = current.controls
   const lines = [
-    '# 复审简报 · ' + (work.name || '未命名作品'),
+    '# 复审简报 · ' + escape(work.name || '未命名作品'),
     '',
     '- 原站：' + escape(work.url || '未记录'),
     '- 页面标题：' + escape(title || '（无标题）'),
     '- 正文长度：' + previous.length + ' → ' + current.length + ' 字符',
     '- 交互控件：按钮 ' + controls.button + ' · 输入 ' + controls.input + ' · 画布 ' + controls.canvas + ' · 矢量 ' + controls.svg + ' · 下拉 ' + controls.select,
+    ...Object.entries(analysis.controlChanges).filter(([, delta]) => delta !== 0)
+      .map(([tag, delta]) => '- ' + tag + ' 数量变化 ' + (delta > 0 ? '+' : '') + delta),
     '- 风险信号：' + (risks.length ? risks.map((risk) => risk.code).join('、') : '无'),
     '',
     '## 关键变化（最多 ' + MAX_CHANGES + ' 处）',
@@ -230,6 +239,7 @@ export async function generateReviewBrief(analysis, { fetchImpl = globalThis.fet
     try {
       const response = await fetchImpl(apiUrl, {
         method: 'POST',
+        redirect: 'error',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
         body: JSON.stringify({ model, temperature: 0, messages: buildMessages(analysis) }),
         signal: AbortSignal.timeout(10000),
