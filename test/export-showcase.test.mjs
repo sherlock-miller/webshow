@@ -1,6 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { DAY, openDB } from '../live/db.mjs'
 import { REVIEW_WINDOW, exportApprovedPicks } from '../scripts/export-showcase-picks.mjs'
@@ -172,4 +174,25 @@ test('只读脱敏导出 · 90 天边界精确过滤，只读连接不改写库�
     ['https://edge-in.demo-site.org/', 'https://net.anagnoraxis.com/']
   )
   assert.deepEqual(picks.find((pick) => pick.url === 'https://edge-in.demo-site.org/').languages, ['英文'])
+})
+
+test('命令行导出读取 WAL 内最新数据，关闭库后也不在源目录创建附属文件', (t) => {
+  const dir = temp(t)
+  const db = openDB(dir, { init: true })
+  const script = fileURLToPath(new URL('../scripts/export-showcase-picks.mjs', import.meta.url))
+  const contents = () => Object.fromEntries(readdirSync(dir).map((name) => [name, readFileSync(join(dir, name))]))
+  function verify() {
+    const before = contents()
+    const result = JSON.parse(execFileSync(process.execPath, [script, dir], { encoding: 'utf8' }))
+    assert.deepEqual(contents(), before)
+    assert.equal(result.count, 1)
+    assert.equal(result.picks[0].name, '快照中的最新名称')
+  }
+  try {
+    db.prepare("UPDATE works SET reviewed=?,data=json_set(data,'$.name',?) WHERE kind!='lab'").run(Date.now(), '快照中的最新名称')
+    verify()
+  } finally {
+    db.close()
+  }
+  verify()
 })
