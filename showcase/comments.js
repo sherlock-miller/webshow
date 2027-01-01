@@ -42,8 +42,17 @@
       dialog.append(node('p','离线预览请通过上面的链接参与讨论。'))
     } else {
       const src = new URL(community)
+      const entry = site.id === 'visit' ? current : featured
       if (site.id === 'visit') src.searchParams.set('pick',current.id)
       else src.searchParams.set('site',featured.host)
+      // The parent already holds the verified entry. Handing it over keeps the
+      // embedded page from downloading the whole catalogue for a single row.
+      const checked = entry?.checked || entry?.date
+      if (title && checked) {
+        src.searchParams.set('url',url)
+        src.searchParams.set('title',title)
+        src.searchParams.set('checked',checked)
+      }
       const frame = Object.assign(document.createElement('iframe'), {
         title:'站内评论 · ' + title, src:src.href, className:'thread-frame'
       })
