@@ -20,7 +20,7 @@
 | **待办 2** | **`DONE`** | **`R1`** | `F1.2` | [`TODO-002` · 建立显式 HTML 插槽契约，消除 `live/server.mjs` 正则替换耦合](./TODO-002.md)（合入 `31bb3d6`） | `live/server.mjs`, `live/public/directory.js`, `showcase/index.html`, `showcase/library/index.html`, `test/live-browser.test.mjs` | 待办 1 已合入 |
 | **待办 3** | **`DONE`** | **`R2`** | `F5.1` | [`TODO-003` · 大学圈第二批高校个人站线索核验与扩充（新增 6 所高校）](./TODO-003.md)（合入 `b606e3f`） | `showcase/library/campuses.js`, `showcase/library/circles.js`, `docs/circles.md` | **无（立即可并行）** |
 | **待办 4** | **`DONE`** | **`R2`** | `F3.1` | [`TODO-004` · 连续逛（Flow Mode）移动端原站往返状态恢复与触屏防误触加固](./TODO-004.md)（合入 `5b39a0b`） | `showcase/library/stream.js`, `showcase/library/stream.css`, `test/library.test.mjs` | 无 |
-| **待办 5** | **`READY`** | **`R2`** | `F2.1` | [`TODO-005` · 第二期主题选刊《课本上没法拖动的那张图》6 件交互作品与矢量题图](./TODO-005.md) | `showcase/picks.js`, `showcase/prints.js`, `docs/field-notes.md` | **无（立即可并行）** |
+| **待办 5** | **`DONE`** | **`R2`** | `F2.1` | [`TODO-005` · 第二期主题选刊《课本上没法拖动的那张图》6 件交互作品与矢量题图](./TODO-005.md)（合入 `f0cf2f0`） | `showcase/picks.js`, `showcase/prints.js`, `docs/field-notes.md` | **无（立即可并行）** |
 | **待办 6** | **`READY`** | **`R2`** | `F5.2` | [`TODO-006` · 离线高校友链图谱半自动线索挖掘脚本（`discover_campuses.py`）](./TODO-006.md) | `scripts/library/discover_campuses.py`, `scripts/library/test_library.py` | **无（立即可并行）** |
 | **待办 7** | **`DONE`** | **`R1`** | `F3.2` | [`TODO-007` · 网站库「首屏种子优先起播 + 后台空闲渐进水合」秒开改造](./TODO-007.md)（合入 `8d0b42d`） | `showcase/library/library.js`, `showcase/library/stream.js`, `scripts/library/export_sites.py`, `test/library.test.mjs` | 待办 1、4 已合入 |
 | **待办 8** | **`DONE`** | **`R2`** | `F6.1` | [`TODO-008` · 账号版「30 秒一步链接快投（读者代荐极简模式）」交互升级](./TODO-008.md)（合入 `614d7cd`） | `live/public/studio.js`, `live/public/main.css`, `test/live-browser.test.mjs` | 无 |
@@ -29,7 +29,7 @@
 | **待办 11** | **`READY`** | **`R2`** | `F8.1` | [`TODO-011` · 外站版本变更差异对比与复审简报生成器（`review-diff-brief.mjs`）](./TODO-011.md) | `scripts/review-diff-brief.mjs`, `test/review-diff-brief.test.mjs` | **无（立即可并行）** |
 | **待办 12** | **`READY`** | **`R2`** | `F4.1` | [`TODO-012` · 收藏夹跨格式零锁定导出（标准浏览器书签 HTML + JSON）](./TODO-012.md) | `showcase/library/library.js`, `live/public/discovery.js`, `test/library.test.mjs` | 待办 1、4、7 已合入，可由 R2 执行 |
 
-> **并行检查**：当前 `READY` 的 5 个 `R2` 待办（5、6、10、11、12）与 `R1` 待办 9 的 `allow` 文件白名单互不重叠。认领前仍须核对已有任务分支和工作树。
+> **并行检查**：当前 `READY` 的 4 个 `R2` 待办（6、10、11、12）与 `R1` 待办 9 的 `allow` 文件白名单互不重叠。认领前仍须核对已有任务分支和工作树。
 
 ---
 

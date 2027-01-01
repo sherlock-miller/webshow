@@ -2,7 +2,7 @@
 id: 5
 slug: editorial-issue2-interactive
 title: 第二期主题选刊《课本上没法拖动的那张图》6 件交互作品与矢量题图
-status: READY
+status: DONE
 min_role: R2
 branch: task/todo-005-editorial-issue2-interactive
 allow:
