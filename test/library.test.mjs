@@ -17,7 +17,15 @@ for (const c of campuses) {
 }
 
 test('网站库只包含静态公开资源，所有记录均有来源、日期、主题和唯一的原站地址',async()=>{
-  assert.deepEqual((await readdir(root)).sort(),['campuses.js','circles.css','circles.js','credits.txt','index.html','library.css','library.js','network-data.js','sites.js','stream.css','stream.js'])
+  assert.deepEqual((await readdir(root)).sort(),['campuses.js','circles.css','circles.js','covers-data.js','credits.txt','index.html','library.css','library.js','network-data.js','sites.js','stream.css','stream.js'])
+  const coversRaw=await readFile(new URL('covers-data.js',root),'utf8')
+  assert.ok(coversRaw.startsWith('const coversLibrary = '))
+  assert.doesNotMatch(coversRaw,/[<>]/)
+  const coversMeta=JSON.parse(coversRaw.slice('const coversLibrary = '.length))
+  assert.equal(coversMeta.v,1)
+  assert.equal(coversMeta.base,'../covers/')
+  assert.equal(coversMeta.extBase,'')
+  assert.equal(typeof coversMeta.items,'object')
   assert.doesNotMatch(campusData,/[<>]/)
   assert.equal(new Set(campuses.map(c=>c.id)).size,campuses.length)
   assert.equal(new Set(campuses.map(c=>c.name)).size,campuses.length)
