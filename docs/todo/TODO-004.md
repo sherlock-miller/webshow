@@ -2,7 +2,7 @@
 id: 4
 slug: flow-mobile-return
 title: 连续逛（Flow Mode）移动端原站往返状态恢复与触屏防误触加固
-status: READY
+status: DONE
 min_role: R2
 branch: task/todo-004-flow-mobile-return
 allow:

@@ -2,7 +2,7 @@
 id: 7
 slug: library-progressive-boot
 title: 网站库「首屏种子优先起播 + 后台空闲渐进水合」秒开改造
-status: PLANNED
+status: READY
 min_role: R1
 branch: task/todo-007-library-progressive-boot
 allow:
@@ -18,7 +18,8 @@ verify:
 # 待办 007：网站库「首屏种子优先起播 + 后台空闲渐进水合」秒开改造
 
 ## 1. 背景与预期效果
-*(建议在 **待办 1** 与 **待办 4** 合入 `main` 后由 `R1` 执行)*  
+待办 1（`04dd985`）与待办 4（`5b39a0b`）均已合入 `main`，可由 `R1` 执行。
+
 目前 `showcase/library/sites.js` 包含 13,471 条站点（1.97 MB），打开网站库或连续逛（`#flow=1`）时主线程需要同步遍历完整数组初始化全部条目后才能渲染第一屏，在低端手机上仍会产生明显的主线程阻塞。
 
 在不新增静态文件名（零变动保持四方静态目录白名单！）的前提下，通过**头部高优排序导出 + 分批时间切片水合（Time-Sliced Hydration）**，将首屏主线程同步计算耗时压降至 **< 25ms**，实现连续逛与首屏列表“瞬间起播”。
