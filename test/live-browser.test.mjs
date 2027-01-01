@@ -36,6 +36,29 @@ async function browser(t) {
   return page
 }
 
+test('发现页沿用选刊的纸色与字体，登录弹窗不显示空值', async t => {
+  const { origin } = await fixture(t)
+  const p = await (await browser(t))(390)
+  await opened(p, origin)
+  const theme = () => p.evaluate(() => ({
+    paper: getComputedStyle(document.documentElement).backgroundColor,
+    title: getComputedStyle(document.querySelector('h1')).fontFamily,
+    brand: document.querySelector('.brand').textContent,
+    button: getComputedStyle(document.querySelector('#open, #visit')).backgroundColor,
+    panel: getComputedStyle(document.querySelector('#feature')).backgroundColor,
+  }))
+  const home = await theme()
+  await p.click('#account')
+  assert.doesNotMatch(await p.innerText('#modal'), /null|undefined/)
+  assert.equal(await p.locator('dialog').evaluate(el => getComputedStyle(el).backgroundColor), home.panel)
+  await p.click('#close')
+  await p.getByRole('link', { name: '选刊', exact: true }).click()
+  await visible(p.locator('#visit'))
+  assert.deepEqual(await theme(), home)
+  await p.click('.brand')
+  await visible(p.locator('#name'))
+})
+
 test('正式页面 · 桌面与触屏发现、真实互动预览、设备筛选和游客收藏', { timeout: 60000 }, async (t) => {
   const { origin } = await fixture(t)
   const create = await browser(t)

@@ -99,7 +99,7 @@ export function modal(title, ...content) {
   const dialog = $('dialog')
   $('error').hidden = true
   $('modal-title').textContent = title
-  $('modal').replaceChildren(...content)
+  $('modal').replaceChildren(...content.filter(item => item != null))
   if (!dialog.open) dialog.showModal()
   dialog.scrollTop = 0
   $('modal').querySelector('input:not([type=checkbox]), textarea')?.focus({ preventScroll: true })
