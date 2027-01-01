@@ -1,6 +1,6 @@
 /* 纸本选刊：暖白纸面、墨色文字、荧光笔高亮。颜色全部走变量，浅色为主。 */
 :root {
-  --paper:#f5f2ea; --panel:#fffdf7; --line:#dcd5c6; --rule:#1c1b18;
+  --paper:#f5f2ea; --panel:#fffdf7; --line:#dcd5c6; --rule:#1c1b18; --edge:#857c68;
   --light:#1c1b18; --mute:#6b665c; --green:#b9f783; --accent:#1f5c33; --on-green:#14200e;
   --serif:"Songti SC","Noto Serif CJK SC","Noto Serif SC","Source Han Serif SC","STZhongsong","SimSun",Georgia,serif;
   --sans:"PingFang SC","Hiragino Sans GB","Microsoft YaHei UI","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif;

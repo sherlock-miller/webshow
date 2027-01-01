@@ -258,7 +258,7 @@ function card(s) {
   star.dataset.host=s.host
   mark(star,s)
   head.append(label,star)
-  const link=node('a','',s.title+' ↗')
+  const link=node('a','',s.title+'\u00a0↗')
   link.href=s.url
   link.target='_blank'
   link.rel='noopener noreferrer external'

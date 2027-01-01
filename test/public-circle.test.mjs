@@ -68,6 +68,8 @@ async function setup(t) {
 test('公网圈子 · 只接受对应 giscus 窗口的授权身份，互关显示、回关刷新与个人网站',async t=>{
   const {p,reads,back}=await setup(t)
   await p.goto(base+'community.html')
+  assert.ok(await p.locator('#find input').evaluate(el=>parseFloat(getComputedStyle(el).borderTopWidth)>0),
+    '朋友页独立加载时应显示搜索框边框')
   const iframe = p.frameLocator('.giscus-frame')
   await iframe.locator('button').waitFor()
   assert.equal(await p.locator('#network').isVisible(),false)
@@ -110,6 +112,7 @@ test('公网评论 · 选刊、网站库和大学圈按原站网址严格区分�
       assert.equal(params.get('repo'),repo)
       assert.equal(params.get('term'),'Webshow · '+new URL(url).href)
       assert.equal(params.get('strict'),'1')
+      assert.equal(params.get('theme'),'light')
       terms.add(params.get('term'))
       await p.locator('.gh-thread button').click()
       assert.equal(await p.locator('#open,#visit').getAttribute('href'),url)

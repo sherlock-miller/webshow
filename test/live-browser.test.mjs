@@ -297,6 +297,15 @@ test('正式页面 · 网站库和选刊可进入各自的站点评论区', { ti
   await opened(p, origin)
   await p.getByRole('link', { name: '网站库' }).click()
   await visible(get(p, '评论'))
+  const hoverColors = async button => {
+    await button.hover()
+    return button.evaluate(el => {
+      const { color, backgroundColor } = getComputedStyle(el)
+      return [color, backgroundColor]
+    })
+  }
+  const shareColors = await hoverColors(get(p, '分享'))
+  assert.deepEqual(await hoverColors(get(p, '评论')), shareColors, '评论和分享应使用相同的悬停前景色和背景色')
   const url = await p.locator('#open').getAttribute('href')
   await get(p, '评论').click()
   await visible(p.locator('.thread textarea'))

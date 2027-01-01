@@ -45,6 +45,8 @@ test('公开选刊只展示原站入口，浏览、筛选、分享和本机收�
   const entries = await p.evaluate(() => picks.filter(item => recent(item)))
   assert.ok(entries.length > 1, '需先复核选刊，更新有实测证据的日期')
   assert.equal(await cards.count(), entries.length)
+  const latest = entries.map(entry => entry.checked).sort().at(-1).replaceAll('-', '.')
+  assert.equal(await p.innerText('#dateline'), '公开选刊 · ' + entries.length + ' 件 · 最近核验 ' + latest)
   for (const prop of ['id','url']) assert.equal(new Set(entries.map(item => item[prop])).size, entries.length)
   for (const [n,entry] of entries.entries()) {
     const dest = new URL(entry.url)
@@ -56,6 +58,7 @@ test('公开选刊只展示原站入口，浏览、筛选、分享和本机收�
     assert.equal(await url(), entry.url)
     assert.equal(await p.locator('#visit').getAttribute('rel'),'noopener noreferrer external')
     assert.equal(await p.locator('#heading').innerText(), entry.title)
+    assert.equal(await p.locator('#task').textContent(), '试一试' + entry.task)
     assert.equal(new URL(p.url()).hash, '#work-' + entry.id)
   }
   await p.goto(index + '#work-' + entries[0].id)
@@ -173,6 +176,7 @@ test('各宽度可切换作品，触摸滑动有效，过期后停止分发', as
     window.dispatchEvent(new Event('pageshow'))
   })
   assert.equal(await p.locator('#cards button').count(),0)
+  assert.equal(await p.innerText('#dateline'),'公开选刊 · 暂无在架作品')
   assert.equal(await p.locator('#visit').getAttribute('href'),null)
   assert.ok(await p.locator('#feature').isHidden())
 })
