@@ -2,7 +2,7 @@
 id: 12
 slug: bookmark-html-export
 title: 收藏夹跨格式零锁定导出（标准浏览器书签 HTML + JSON）
-status: READY
+status: DONE
 min_role: R2
 branch: task/todo-012-bookmark-html-export
 allow:

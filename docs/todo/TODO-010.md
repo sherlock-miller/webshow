@@ -2,7 +2,7 @@
 id: 10
 slug: live-to-showcase-exporter
 title: live 审核库到 showcase 公开选刊的只读脱敏导出工具
-status: READY
+status: DONE
 min_role: R2
 branch: task/todo-010-live-to-showcase-exporter
 allow:

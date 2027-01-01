@@ -2,7 +2,7 @@
 id: 11
 slug: review-diff-brief
 title: 外站版本变更差异对比与复审简报生成器（review-diff-brief.mjs）
-status: READY
+status: DONE
 min_role: R2
 branch: task/todo-011-review-diff-brief
 allow:
