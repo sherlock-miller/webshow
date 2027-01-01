@@ -2,7 +2,7 @@
 id: 12
 slug: bookmark-html-export
 title: 收藏夹跨格式零锁定导出（标准浏览器书签 HTML + JSON）
-status: PLANNED
+status: READY
 min_role: R2
 branch: task/todo-012-bookmark-html-export
 allow:
@@ -17,7 +17,8 @@ verify:
 # 待办 012：收藏夹跨格式零锁定导出（标准浏览器书签 HTML + JSON）
 
 ## 1. 背景与预期效果
-*(建议在 **待办 1、待办 4、待办 7** 合入后执行)*  
+待办 1（`04dd985`）、待办 4（`5b39a0b`）与待办 7（`8d0b42d`）均已合入 `main`，可由 `R2` 执行。
+
 「原站主权与零锁定」是 WebShow 的核心产品理念：读者在 WebShow 收藏了一批好网站后，应当可以随时把它们带走，一键导入到 Chrome / Edge / Firefox / Safari 浏览器原生书签栏中直接回访原作者。目前账号版仅支持导出 JSON，公开网站库收藏仅存于 `localStorage`。
 
 本待办为公开网站库收藏视图与账号版收藏页统一补齐**「导出浏览器书签 (.html)」**（标准 `NETSCAPE-Bookmark-file-1` 格式）与 JSON 导出能力。
