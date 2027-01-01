@@ -1,23 +1,23 @@
 #enterFlow, #nextSite {
-  font-size:15px; font-weight:650; line-height:1.4; border-radius:30px; padding:12px 22px;
-  background:var(--green); color:#14200e; white-space:nowrap
+  font-size:15px; font-weight:650; line-height:1.4; border-radius:2px; padding:12px 22px;
+  background:var(--green); color:var(--on-green); white-space:nowrap; border:1px solid var(--rule)
 }
 #enterFlow { margin-left:auto }
-#enterFlow:hover, #nextSite:enabled:hover { background:#d4ffaa }
+#enterFlow:hover, #nextSite:enabled:hover { background:var(--rule); color:var(--paper) }
 #settings { margin:auto; max-height:90dvh; overflow:auto; overscroll-behavior:contain }
 #settings h2 { font-size:23px }
 #settings h2 + label { margin-top:16px }
 #settings select {
   margin-left:auto; max-width:68%; padding:8px 10px; background:var(--paper); color:var(--light);
-  font:inherit; font-size:15px; min-height:42px; border:1px solid var(--edge); border-radius:10px; cursor:pointer
+  font:inherit; font-size:15px; min-height:42px; border:1px solid var(--edge); border-radius:2px; cursor:pointer
 }
 #settings select:disabled { cursor:default; opacity:.6 }
-#settings #languageHint { margin-top:4px; color:var(--green) }
+#settings #languageHint { margin-top:4px; color:var(--accent) }
 #settings .close { float:right; padding:6px 12px; min-height:38px }
 #settings p { font-size:14px; color:var(--soft); margin:15px 0; line-height:1.75 }
-#settings #stats { color:var(--green) }
+#settings #stats { color:var(--accent) }
 #settings label { display:flex; align-items:center; gap:9px; cursor:pointer; padding:8px 0 }
-#settings input { width:19px; height:19px; margin:0; accent-color:var(--green) }
+#settings input { width:19px; height:19px; margin:0; accent-color:var(--accent) }
 #resetPrefs { margin-top:10px; font-size:14px }
 body:not(.flow) .flow-only, .flow > header, .flow > footer, .flow .mast, .flow #browse, .flow #random { display:none }
 html:has(.flow) { scrollbar-gutter:auto; overflow:hidden }
@@ -33,7 +33,7 @@ html:has(.flow) { scrollbar-gutter:auto; overflow:hidden }
 #scope, #hint, #tune { font-size:14px; color:var(--mute) }
 #scope { font-variant-numeric:tabular-nums; text-overflow:ellipsis; white-space:nowrap; overflow:hidden }
 #flowBar button { flex-shrink:0 }
-#flowBar button:hover, #signals button:hover, #backSite:enabled:hover { color:var(--green) }
+#flowBar button:hover, #signals button:hover, #backSite:enabled:hover { color:var(--accent) }
 .flow #spot {
   width:100%; max-height:720px; align-self:center; height:100%;
   grid-template-columns:minmax(0,51%) minmax(0,1fr); overflow:auto;
@@ -43,25 +43,25 @@ html:has(.flow) { scrollbar-gutter:auto; overflow:hidden }
 .flow #art svg { height:100%; width:100% }
 .flow .copy { padding:clamp(24px,3.5vw,50px); align-self:center }
 .flow #reason {
-  margin-bottom:26px; font-size:13px; color:var(--green); align-items:center; gap:8px
+  margin-bottom:26px; font-size:13px; color:var(--accent); align-items:center; gap:8px
 }
-.flow #reason::before { content:''; width:7px; height:7px; background:var(--green); border-radius:50% }
+.flow #reason::before { content:''; width:7px; height:7px; background:var(--green); border:1px solid var(--rule); border-radius:50% }
 .flow .eyebrow { font-size:15px; margin-bottom:10px }
-.flow #title { font-size:clamp(29px,3vw,45px); line-height:1.2; text-wrap:balance; letter-spacing:-.035em }
+.flow #title { font-size:clamp(29px,3vw,45px); line-height:1.2; text-wrap:balance }
 .flow #blurb { font-size:18px; line-height:1.7; margin:18px 0 3px }
 .flow #origin { line-height:1.6; margin-top:13px }
 .flow .options { margin-top:28px; flex-wrap:wrap }
 .flow #open { flex:auto; font-weight:700; padding-inline:12px }
 #signals { margin-top:20px; border-top:1px solid var(--line); padding-top:10px; justify-content:flex-start; gap:20px; font-size:14px; color:var(--soft) }
-#signals #like[aria-pressed=true], #undoLess { color:var(--green) }
+#signals #like[aria-pressed=true], #undoLess { color:var(--accent) }
 #undoLess { margin-left:auto }
 #flowNav { padding-block:16px }
-#backSite { border-radius:30px; padding-inline:20px; border:1px solid var(--edge) }
+#backSite { border-radius:2px; padding-inline:20px; border:1px solid var(--edge) }
 .flow #toast:not(:empty) { bottom:calc(80px + env(safe-area-inset-bottom)); pointer-events:none; font-size:14px }
 @media(max-width:760px) {
   .mast #enterFlow { font-size:14px; padding:10px 15px }
   .flow main { width:min(100% - 28px,540px) }
-  .flow #spot { grid-template-columns:100%; grid-template-rows:minmax(94px,1fr) auto; max-height:950px; border-radius:18px }
+  .flow #spot { grid-template-columns:100%; grid-template-rows:minmax(94px,1fr) auto; max-height:950px }
   .flow #art { aspect-ratio:auto }
   .flow .copy { padding:20px 18px 10px }
   .flow #reason { font-size:12px; margin:0 0 8px }

@@ -1,21 +1,26 @@
 main.wrap { max-width:900px; padding-bottom:72px }
 .mast { display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:center }
-h1 { letter-spacing:-.03em }
+h1 { letter-spacing:0 }
 h2,h3,p { overflow-wrap:anywhere }
 main p,#links { color:var(--mute); font-size:14px; margin:10px 0 }
-main a { color:var(--green) }
+main a { color:var(--accent) }
 main a:hover { text-decoration:underline }
-.people-box { border:1px solid var(--line); background:var(--panel); border-radius:18px; padding:clamp(15px,3vw,26px) }
+.people-box { border:1px solid var(--rule); background:var(--panel); border-radius:2px; padding:clamp(15px,3vw,26px) }
 .people-box p:last-child { margin-bottom:0 }
 #find,#identity,#views,#links,.contact { display:flex; align-items:center; gap:10px }
-#find input { width:100%; min-width:0; border:1px solid #485158; padding:10px 14px; background:var(--paper); border-radius:10px }
+#find input {
+  width:100%; min-width:0; border:1px solid var(--edge); padding:10px 14px; background:var(--paper);
+  border-radius:2px; font-size:16px
+}
+#find input:focus-visible { outline-offset:0 }
 button,.login,.contact a { font-size:14px; line-height:1.5 }
-button,.login { border-radius:10px; border:1px solid #45514a; padding:10px 14px; white-space:nowrap }
-#find button,.login,button[aria-pressed=true] { color:#12200e; background:var(--green); border-color:var(--green); font-weight:650 }
-button:hover { border-color:var(--green) }
+button,.login { border-radius:2px; border:1px solid var(--rule); padding:10px 14px; white-space:nowrap; background:var(--panel) }
+#find button,.login,button[aria-pressed=true] { color:var(--on-green); background:var(--green); border-color:var(--rule); font-weight:650 }
+button:hover { border-color:var(--rule); background:var(--rule); color:var(--paper) }
+#find button:hover,.login:hover,button[aria-pressed=true]:hover { background:var(--rule); color:var(--paper) }
 #views,#links,#identity { flex-wrap:wrap }
 #views { margin:20px 0 10px }
-#views button { padding:6px 12px; border-radius:30px }
+#views button { padding:6px 12px; border-radius:2px }
 #views button:last-child { margin-left:auto }
 .contact { flex-wrap:wrap; padding:14px 0; border-bottom:1px solid var(--line) }
 .contact img { border-radius:50% }

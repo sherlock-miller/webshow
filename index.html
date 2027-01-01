@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#121416">
+  <meta name="theme-color" content="#f5f2ea">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="x-dns-prefetch-control" content="off">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; frame-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
@@ -31,13 +31,13 @@
   <header class="wrap">
     <a class="brand" href="./" aria-label="Webshow 首页"><img src="mark.svg" alt="" width="34" height="34">Webshow</a>
     <nav aria-label="主导航">
-      <a class="browse-link" href="library/index.html">网站库</a><a href="library/index.html#circles">大学圈</a><a href="#index">选刊</a><a href="#join">一起做</a>
+      <a class="browse-link" href="library/index.html">网站库</a><a href="library/index.html#circles">大学圈</a><a href="#index" aria-current="page">选刊</a><a href="#join">一起做</a>
       <a class="friends-link" href="community.html">朋友</a>
       <a class="github" href="https://github.com/sherlock-miller/webshow">GitHub ↗</a>
     </nav>
   </header>
   <main class="wrap">
-    <div class="mast"><h1>去逛逛独立网站<span>。</span></h1><p>每次发现一个网页，点开就是作者的原站。</p><a class="library-link stream-link" href="library/index.html#flow=1">连续逛网站 ↑</a></div>
+    <div class="mast"><p class="dateline" id="dateline"></p><h1>去逛逛独立网站<span>。</span></h1><p>每次发现一个网页，点开就是作者的原站。</p><a class="library-link stream-link" href="library/index.html#flow=1">连续逛网站 ↑</a></div>
     <noscript>请启用 JavaScript 以浏览互动卡片，或访问 <a href="https://github.com/sherlock-miller/webshow/blob/main/docs/field-notes.md">文字版选刊</a>。</noscript>
     <section id="feature" aria-label="本期推荐" hidden>
       <div class="picture" id="picture" aria-hidden="true"></div>
@@ -63,6 +63,7 @@
         <button id="next">下一个 →</button>
         <button id="shuffle">随机看看</button>
       </div>
+      <span class="keys">键盘 ← → 切换</span>
       <span class="review" id="review"></span>
     </div>
     <section id="index" aria-labelledby="collection">
