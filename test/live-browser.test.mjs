@@ -547,3 +547,32 @@ test('正式页面 · 读者用默认快投提交，审核员复核后作品进�
   assert.notEqual(await more.getAttribute('open'), null)
   assert.equal(await modal.locator('[name=author]').inputValue(), author)
 })
+
+test('正式页面 · ICP 备案号页脚规范链接、侵权撤下指引弹窗与外站跳转提示', { timeout: 60000 }, async (t) => {
+  const { origin } = await fixture(t, { config: { policy: '浙ICP备2027000001号-1', contact: 'ops@example.com' } })
+  const create = await browser(t)
+  const p = await create(390)
+  await opened(p, origin)
+
+  await visible(p.locator('.external-note'))
+  const icpLink = p.locator('footer #policy a')
+  await visible(icpLink)
+  assert.equal(await icpLink.getAttribute('href'), 'https://beian.miit.gov.cn/')
+  assert.equal(await icpLink.getAttribute('rel'), 'noopener noreferrer')
+  assert.equal(await icpLink.textContent(), '浙ICP备2027000001号-1')
+  assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+
+  await p.locator('#takedown').click()
+  await visible(p.locator('#modal'))
+  await visible(p.locator('#modal').getByText('我的投稿', { exact: false }))
+  assert.equal(await p.locator('#modal code.copy').textContent(), 'ops@example.com')
+  await get(p, '关闭').click()
+
+  const xss = await fixture(t, { config: { policy: '<script>window.__pwned=1</script>京ICP备2027000002号' } })
+  const p2 = await create(1280)
+  await opened(p2, xss.origin)
+  assert.equal(await p2.evaluate(() => window.__pwned), undefined)
+  assert.equal(await p2.locator('footer #policy script').count(), 0)
+  assert.equal(await p2.locator('footer #policy a').getAttribute('href'), 'https://beian.miit.gov.cn/')
+  assert.equal(await p2.locator('footer #policy').textContent(), '<script>window.__pwned=1</script>京ICP备2027000002号')
+})

@@ -135,6 +135,7 @@ aside { display:flex; flex-direction:column; min-width:0; padding:24px clamp(22p
 .opens { margin-top:auto; flex-wrap:nowrap; gap:10px }
 .opens>* { min-height:44px; white-space:nowrap }
 #open { flex:auto }
+.external-note { margin:8px 0 0; font-size:12px; line-height:1.5 }
 .interact { margin-top:17px; border-top:1px solid var(--line); padding-top:12px; gap:17px; justify-content:space-between }
 .interact .bare { font-size:13px; gap:5px }
 .steps { margin-left:auto; gap:8px; flex-wrap:nowrap }
@@ -156,6 +157,8 @@ aside { display:flex; flex-direction:column; min-width:0; padding:24px clamp(22p
 footer { min-height:80px; border-top:1px solid var(--line); gap:20px; color:var(--mute); font-size:13px; flex-wrap:wrap; padding:20px 0 }
 footer span:first-child { margin-right:auto }
 footer .link { color:var(--mute) }
+footer #policy a { color:var(--mute); text-decoration:underline; text-underline-offset:3px }
+footer #policy a:hover { color:var(--ink) }
 footer span:empty { display:none }
 
 /* Illustrated covers are local. External pages never run inside the feed. */

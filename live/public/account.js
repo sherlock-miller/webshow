@@ -192,7 +192,29 @@ export function paintUser() {
   $('notices').hidden = !user
   $('notices').classList.toggle('unread', !!state.unread)
   $('notices').replaceChildren(icon('bell'))
-  $('policy').textContent = state.policy
+  const policyEl = $('policy')
+  const policy = (state.policy || '').trim()
+  policyEl.hidden = !policy
+  if (!policy) {
+    policyEl.textContent = ''
+    return
+  }
+  const icp = /[京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼]ICP备\d+号(?:-\d+)?/.exec(policy)
+  if (!icp) {
+    policyEl.textContent = policy
+    return
+  }
+  const parts = []
+  if (icp.index > 0) parts.push(document.createTextNode(policy.slice(0, icp.index)))
+  const link = document.createElement('a')
+  link.href = 'https://beian.miit.gov.cn/'
+  link.target = '_blank'
+  link.rel = 'noopener noreferrer'
+  link.textContent = icp[0]
+  parts.push(link)
+  const rest = policy.slice(icp.index + icp[0].length)
+  if (rest) parts.push(document.createTextNode(rest))
+  policyEl.replaceChildren(...parts)
 }
 
 export function bindAccount(showWork) {
@@ -202,6 +224,14 @@ export function bindAccount(showWork) {
     modal(
       '联系与反馈',
       text('反馈失效页面、作品授权或账号问题时，请附上对应的作品名称与原网址。请勿提交密码和私密链接。'),
+      copyBox(state.contact)
+    )
+  $('takedown').onclick = () =>
+    modal(
+      '侵权与撤下指引',
+      text('1. 已认领作者可在「我的投稿」中一键撤回作品，立即停止对外展示与分发。'),
+      text('2. 任意登录用户可在作品卡片右上角「…」菜单中提交版权、失效或合规反馈。'),
+      text('3. 权利人或未注册作者请通过下方联系方式提供原网址、权利证明及说明，核实后将及时下架。'),
       copyBox(state.contact)
     )
   $('notices').onclick = guard($('notices'), async () => {
