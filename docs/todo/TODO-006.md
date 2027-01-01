@@ -2,7 +2,7 @@
 id: 6
 slug: campus-friendlink-miner
 title: 离线高校友链图谱半自动线索挖掘脚本（discover_campuses.py）
-status: READY
+status: DONE
 min_role: R2
 branch: task/todo-006-campus-friendlink-miner
 allow:
