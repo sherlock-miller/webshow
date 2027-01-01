@@ -95,56 +95,100 @@ export function renderStudio(items, refresh) {
   function create(item) {
     const value = item || {}
     const props = (name, max, placeholder) => ({ max, placeholder, value: value[name] })
-    const choices = (name) => ({ choices: submissionChoices[name], value: value[name] })
+    const choices = (name, fallback) => ({ choices: submissionChoices[name], value: value[name] || fallback })
     const roles = ['我来推荐', '我是作者']
+    const urlField = item ? null : field('公开页面地址 (HTTPS)', 'url', {
+      type: 'url', max: 2048, placeholder: 'https://…',
+    })
+    const roleField = item ? null : field('投稿身份', 'role', { choices: roles })
+    const authorLimit = 40
+    const authorField = field('作者署名', 'author', props('author', authorLimit))
+    const url = urlField?.lastElementChild
+    const role = roleField?.lastElementChild
+    const author = authorField.lastElementChild
+    const more = el('details', 'more-fields',
+      el('summary'),
+      group(
+        authorField,
+        el('div', 'pair',
+          field('作品类型', 'type', choices('type')),
+          field('原站语言', 'language', choices('language', '未标注')),
+          field('适用设备', 'device', choices('device', '手机与桌面')),
+          field('登录要求', 'login', choices('login', '无需登录'))
+        )
+      )
+    )
     const fields = item
       ? [link(item.url, item.url), hint('修订将暂停当前推荐，待新版本通过后恢复。')]
-      : [
-          field('原站地址', 'url', { type: 'url', max: 2048, placeholder: 'https://…' }),
-          field('投稿身份', 'role', { choices: roles }),
-        ]
+      : [urlField, roleField]
     fields.push(
-      el(
-        'div',
-        'pair',
-        field('作品名称', 'name', props('name', 60)),
-        field('作者署名', 'author', props('author', 40))
+      field('作品名称', 'name', props('name', 60)),
+      el('div', 'pair',
+        field('进去先试哪一步？（核心操作）', 'task', props('task', 160, '例如：把入射角拖到 45°。')),
+        field('会看到什么变化？（预期结果）', 'expected', props('expected', 160, '例如：右侧读数随滑块改变。'))
       ),
-      field('推荐理由', 'description', {
-        ...props('description', 240, '这个网站适合谁？读者打开后可以做什么？'),
+      field('一句话推荐理由', 'description', {
+        ...props('description', 240, '这个网站适合谁？有什么值得一试？'),
         type: 'textarea',
       }),
-      el(
-        'div',
-        'pair',
-        field('作品类型', 'type', choices('type')),
-        field('原站语言', 'language', choices('language')),
-        field('适用设备', 'device', choices('device')),
-        field('登录要求', 'login', choices('login'))
-      ),
-      field('核心操作', 'task', props('task', 160, '请写下可以实际复核的步骤。')),
-      field('预期结果', 'expected', props('expected', 160, '完成操作后会看到什么？')),
+      more,
       field('以上信息可公开分享，不含私人链接或访问凭据。', 'consent', { type: 'checkbox' })
     )
     const preview = el('details', '', el('summary', '', '查看卡片预览'), group())
+    const quick = () => role?.value === roles[0]
+    let manualAuthor = false
+    function suggestedAuthor() {
+      if (!quick()) return ''
+      const address = url.value.trim()
+      if (!address.toLowerCase().startsWith('https://')) return ''
+      let parsed
+      try { parsed = new URL(address) }
+      catch { return '' }
+      if (!parsed.hostname.includes('.') || parsed.username || parsed.password) return ''
+      const domain = parsed.hostname.replace(/^www[.]/, '')
+      return domain.length > authorLimit ? domain.slice(0, authorLimit - 1) + '…' : domain
+    }
+    function syncAuthor() {
+      if (!item && !manualAuthor) author.value = suggestedAuthor()
+    }
     const node = form([...fields, preview], '提交审核', async (body) => {
       if (item) await request(actionPath(item, 'edit'), { ...viewOf(item), ...body })
-      else await request('/api/studio', { ...body, role: body.role === roles[1] ? 'author' : 'reader' })
+      else {
+        const byline = body.author.trim() || suggestedAuthor()
+        await request('/api/studio', { ...body, author: byline, role: quick() ? 'reader' : 'author' })
+      }
       close()
       toast('已提交，审核结果会发送到站内通知。')
       await refresh()
     })
-    node.oninput = () => {
+    node.classList.add('submission-form')
+    function renderPreview() {
       const v = Object.fromEntries(new FormData(node))
-      preview.lastChild.replaceChildren(
+      preview.lastElementChild.replaceChildren(
         hint([v.type, v.language, v.device, v.login].join(' · ')),
         el('h3', '', v.name || '作品名称'),
-        hint(v.author || '作者署名'),
+        hint(v.author.trim() || suggestedAuthor() || '作者署名'),
         text(v.description || '推荐理由'),
         text([v.task, v.expected].join(' '))
       )
     }
-    node.oninput()
+    function setMode() {
+      more.open = !quick()
+      more.firstElementChild.textContent = quick()
+        ? '补充分类、语言与设备信息（可选，审核时也会核对）'
+        : '作者署名与作品资料'
+      author.required = !quick()
+      syncAuthor()
+      renderPreview()
+    }
+    if (role) role.onchange = setMode
+    author.addEventListener('invalid', () => { more.open = true })
+    node.oninput = ({ target }) => {
+      if (target === author) manualAuthor = Boolean(author.value.trim())
+      if (target === url) syncAuthor()
+      renderPreview()
+    }
+    setMode()
     modal(item ? '修订作品' : '推荐一个网站', node)
   }
 

@@ -227,6 +227,12 @@ body:has(dialog[open]) { overflow:hidden }
 .field textarea { resize:vertical; font-family:inherit }
 .check { display:flex; align-items:flex-start; gap:10px; line-height:1.6; font-size:14px; cursor:pointer }
 input[type="checkbox"] { flex:none; height:17px; width:17px; margin:3px 0 0; accent-color:var(--accent) }
+.submission-form .more-fields { min-width:0; border:1px solid var(--edge); padding:0 12px }
+.submission-form .more-fields summary { min-height:44px; padding-block:10px; color:var(--light) }
+.submission-form .more-fields > .stack { padding-bottom:12px }
+.submission-form .field :is(input,select,textarea):focus-visible {
+  outline:2px solid var(--accent); outline-offset:2px
+}
 .pair,.triplet { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
 .triplet { grid-template-columns:repeat(3,minmax(0,1fr)) }
 .copybox,.topic { display:flex; padding:12px; gap:14px; align-items:center; justify-content:space-between; border-radius:2px; background:var(--paper) }
