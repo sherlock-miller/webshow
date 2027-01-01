@@ -42,11 +42,17 @@
       dialog.append(node('p','离线预览请通过上面的链接参与讨论。'))
     } else {
       const src = new URL(community)
+      const entry = site.id === 'visit' ? current : featured
       if (site.id === 'visit') src.searchParams.set('pick',current.id)
       else src.searchParams.set('site',featured.host)
       const frame = Object.assign(document.createElement('iframe'), {
         title:'站内评论 · ' + title, src:src.href, className:'thread-frame'
       })
+      // Scope this catalogue snapshot to this dialog and its original URL.
+      // A copied link carries only the public pick/site identifier.
+      Object.defineProperty(frame,'webshowEntry',{value:Object.freeze({
+        page:src.href, url:entry.url, title:entry.title, checked:entry.checked || entry.date
+      })})
       dialog.insertBefore(frame,dialog.querySelector('a'))
     }
     dialog.showModal()

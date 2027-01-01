@@ -96,7 +96,7 @@ function createCircles() {
       count++
       total+=sites.length
       const terms=normalize([c.name,c.id,c.aliases,c.city].join(' '))
-      const matched=sites.filter(s=>query.every(w=>terms.includes(w) || s.terms.includes(w)))
+      const matched=sites.filter(s=>query.every(w=>terms.includes(w) || termsOf(s).includes(w)))
       if (!matched.length) continue
       const tile=node('a','circle-tile')
       tile.href=hash(c)+(matched.length<sites.length?'&site='+matched[0].host:'')
@@ -198,7 +198,7 @@ function createCircles() {
     const options=[]
     const candidates=words.length ? all : new Set([...saved].map(h=>byHost.get(h)).concat(...campuses.map(pool),all))
     for (const site of candidates) {
-      if (!site || !fresh(site) || !words.every(w=>site.terms.includes(w))) continue
+      if (!site || !fresh(site) || !words.every(w=>termsOf(site).includes(w))) continue
       const on=selection.has(site.host)
       const b=button('','',()=>toggle(site.host))
       b.append(node('strong','',site.title),node('span','',site.host))

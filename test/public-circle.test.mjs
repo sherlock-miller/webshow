@@ -26,7 +26,7 @@ async function setup(t) {
   const b = await chromium.launch({channel:process.env.WEBSHOW_BROWSER_CHANNEL || undefined})
   const p = await b.newPage({viewport:{width:360,height:800}})
   p.setDefaultTimeout(12000)
-  const errors = [], reads = []
+  const errors = [], reads = [], files = []
   t.after(async()=>{await b.close();assert.deepEqual(errors,[])})
   p.on('pageerror', e=>errors.push(e.message))
   let mutual = false
@@ -42,6 +42,7 @@ async function setup(t) {
       let file = u.pathname.slice('/webshow/'.length)
       if (!file || file.endsWith('/')) file += 'index.html'
       if (!/^(library\/)?[\w.-]+$/.test(file)) return r.abort()
+      files.push(file)
       const body = await readFile(new URL('../showcase/'+file,import.meta.url))
       const contentType = {js:'text/javascript',css:'text/css',svg:'image/svg+xml',html:'text/html; charset=utf-8'}[file.split('.').pop()]
       return r.fulfill({body,contentType})
@@ -62,7 +63,7 @@ async function setup(t) {
     }
     return r.abort()
   })
-  return {p,reads,back:()=>{mutual=true}}
+  return {p,reads,files,back:()=>{mutual=true}}
 }
 
 test('公网圈子 · 只接受对应 giscus 窗口的授权身份，互关显示、回关刷新与个人网站',async t=>{
@@ -119,5 +120,72 @@ test('公网评论 · 选刊、网站库和大学圈按原站网址严格区分�
       await p.locator(path?'#random':'#next').click()
     }
     assert.equal(terms.size,2)
+  }
+})
+
+test('公网评论 · 内嵌页接收父页面已核验的条目，不再下载整份目录；直接打开仍以目录为准',async t=>{
+  const {p,files}=await setup(t)
+  await p.goto(base+'library/')
+  await p.locator('#open[href]').waitFor()
+  const url = await p.locator('#open').getAttribute('href')
+  const title = await p.locator('#title').innerText()
+  files.length = 0
+  await p.locator('.gh-comments').click()
+  const frame = p.frameLocator('.thread-frame')
+  await frame.locator('#links a').waitFor({state:'attached'})
+  assert.equal(await frame.locator('#links a').getAttribute('href'),url)
+  assert.equal(await frame.locator('#heading').textContent(),title)
+  assert.ok(!files.includes('library/sites.js'),'内嵌页不应重新下载整份目录：'+files.join(','))
+  await p.locator('.gh-thread button').click()
+  await p.goto(base)
+  await p.locator('#visit[href]').waitFor()
+  files.length = 0
+  await p.locator('.gh-comments').click()
+  await p.frameLocator('.thread-frame').locator('#links a').waitFor({state:'attached'})
+  assert.ok(!files.includes('picks.js'),'选刊内嵌页不应重新下载条目表：'+files.join(','))
+  await p.locator('.gh-thread button').click()
+  await p.goto(base+'community.html?site=optical.toys')
+  await p.locator('#links a').waitFor()
+  assert.equal(await p.locator('#links a').getAttribute('href'),'https://optical.toys/')
+  assert.ok(files.includes('library/sites.js'))
+  await p.goto(base+'community.html?site=evil.example&url=https%3A%2F%2Fevil.example%2F&title=%E4%BC%AA%E9%80%A0&checked=2027-01-01')
+  await p.getByText('这条收录已过期或不在目录中。').waitFor()
+  assert.equal(await p.locator('#links a').count(),0)
+})
+
+test('公网评论 · 手工嵌入的同源及跨源页面都必须按目录核对选刊和网站',async t=>{
+  const {p,files}=await setup(t)
+  const other = 'https://other.example/'
+  await p.route(other, r=>r.fulfill({contentType:'text/html',body:'<!doctype html><body></body>'}))
+  for (const parent of [base,other]) {
+    for (const [key,file,expected] of [
+      ['pick=moon','picks.js','https://www.joshworth.com/dev/pixelspace/pixelspace_solarsystem.html'],
+      ['site=optical.toys','library/sites.js','https://optical.toys/']
+    ]) {
+      await p.goto(parent)
+      files.length=0
+      const src=base+'community.html?'+key+'&url=https://optical.toys/unlisted&title=Fake&checked=2099-01-01'
+      await p.evaluate(src=>document.body.append(Object.assign(document.createElement('iframe'),{src,id:'manual'})),src)
+      const frame=p.frameLocator('#manual')
+      assert.equal(await frame.locator('#links a').getAttribute('href'),expected)
+      assert.ok(files.includes(file))
+      assert.notEqual(await frame.locator('#heading').textContent(),'Fake')
+    }
+  }
+})
+
+test('网站库 · 快速日期换算与北京时间第 90 天零点的过期判定一致',async t=>{
+  const {p}=await setup(t)
+  await p.goto(base+'library/')
+  const mismatch=await p.evaluate(()=>{
+    const dates=new Set([...webshowSites.map(row=>row[6]),...webshowCampuses.flatMap(c=>c.sites.map(s=>s.checked)),
+      '0000-01-01','0099-12-31','0100-01-01','2000-02-29','2026-12-31','2027-13-01','invalid'])
+    return [...dates].filter(d=>!Object.is(expiryFor(d),Date.parse(d+'T00:00:00+08:00')+90*86400000))
+  })
+  assert.deepEqual(mismatch,[])
+  const cutoff=Date.parse('2027-03-01T00:00:00+08:00')
+  for (const delta of [-1,0,1]) {
+    await p.clock.setFixedTime(new Date(cutoff+delta))
+    assert.equal(await p.evaluate(()=>fresh({expiry:expiryFor('2026-12-01')})),delta<0)
   }
 })
