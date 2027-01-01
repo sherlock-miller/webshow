@@ -1,8 +1,11 @@
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
+import { readFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { fixture, example, approve } from './live-helper.mjs'
 import { issueInvite } from '../live/auth.mjs'
+import { directoryFiles } from '../live/directory.mjs'
+import { adaptShowcaseHTML } from '../live/server.mjs'
 
 const get = (page, name) => page.getByRole('button', { name, exact: typeof name === 'string' })
 const nav = async (page, name) => {
@@ -310,6 +313,37 @@ test('正式页面 · 两个独立会话完成注册、投稿、审核、互动�
   assert.equal(await guest.locator('#open').getAttribute('href'), null)
 })
 
+test('目录插槽 · 可修改公开版文案及属性，缺失、重复、错位或残留公开入口时拒绝启动', async () => {
+  const markers = ['public-comments-start', 'public-comments-end', 'live-head-slot',
+    'public-friends-start', 'public-friends-end', 'edition-label-start', 'edition-label-end']
+    .map(name => '<!--webshow:' + name + '-->')
+  for (const file of directoryFiles.filter(file => file.endsWith('.html'))) {
+    const html = await readFile(new URL('../showcase/' + file, import.meta.url), 'utf8')
+    const adapt = source => adaptShowcaseHTML(file, source)
+    const reject = source => assert.throws(() => adapt(source), {
+      message: 'Showcase HTML slot contract broken in ' + file,
+    })
+    const live = adapt(html)
+    assert.match(html, /community\.html/)
+    assert.match(html, /comments\.js/)
+    assert.doesNotMatch(html, /\/directory\.(js|css)/)
+    assert.doesNotMatch(live, /comments\.js|community\.html|公开静态版|<!--webshow:/)
+    assert.equal(adapt(html.replace('class="friends-link"', 'data-nav="public" class="other"')
+      .replace('>朋友</a>', '>好友圈</a>').replace('公开静态版。', '公开版。')
+      .replace(/<script defer src="([^"]*comments\.js)"/, '<script src="$1" defer')), live)
+    for (const marker of markers) {
+      reject(html.replace(marker, ''))
+      reject(html.replace(marker, marker + marker))
+    }
+    reject(html.replace(markers[0], '').replace(markers[1], markers[1] + markers[0]))
+    reject(html.replace(markers[2], '').replace('<body>', '<body>' + markers[2]))
+    reject(html.replace('</head>', '<script defer src="/directory.js"></script></head>'))
+    reject(html.replace('</head>', '<link rel="stylesheet" href="/directory.css"></head>'))
+    reject(html.replace('</head>', '<script defer src="comments.js"></script></head>'))
+    reject(html.replace('</nav>', '<a href="community.html">朋友</a></nav>'))
+  }
+})
+
 test('正式页面 · 网站库和选刊可进入各自的站点评论区', { timeout: 60000 }, async (t) => {
   const { origin, account } = await fixture(t)
   const create = await browser(t)
@@ -317,9 +351,23 @@ test('正式页面 · 网站库和选刊可进入各自的站点评论区', { ti
   const reader = await account('读者一')
   const [name, value] = reader.state.cookie.split('=')
   await p.context().addCookies([{ name, value, url: origin }])
+  async function checkDirectory(path) {
+    assert.equal(new URL(p.url()).pathname, '/showcase/' + path)
+    assert.equal(await p.locator('head script[defer][src="/directory.js"]').count(), 1)
+    assert.ok(await p.locator('head link[href="/directory.css"]').evaluate(link => link.sheet?.cssRules.length > 0))
+    assert.equal(await p.locator('script[src*="comments.js"], a[href*="community.html"], .gh-comments').count(), 0)
+    assert.equal(await p.locator('nav a[href="/#circle"]').innerText(), '朋友')
+    assert.equal(await p.locator('.brand').getAttribute('href'), '/')
+    assert.match(await p.innerText('footer'), /账号版选刊。/)
+    for (const width of [320, 390, 768, 1707, 360]) {
+      await p.setViewportSize({ width, height: 860 })
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), path + ' ' + width)
+    }
+  }
   await opened(p, origin)
   await p.getByRole('link', { name: '网站库' }).click()
   await visible(get(p, '评论'))
+  await checkDirectory('library/index.html')
   const hoverColors = async button => {
     await button.hover()
     return button.evaluate(el => {
@@ -337,6 +385,7 @@ test('正式页面 · 网站库和选刊可进入各自的站点评论区', { ti
   await get(p, '提交审核').click()
   await visible(p.getByText('仅自己可见 · 待审核'))
   await p.goto(origin + '/showcase/index.html')
+  await checkDirectory('index.html')
   await p.locator('.stream-link').click()
   await visible(p.locator('#flowBar'))
   await get(p, '下一个 ↑').click()
