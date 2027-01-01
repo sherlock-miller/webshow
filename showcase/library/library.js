@@ -65,7 +65,7 @@ Object.defineProperty(window,'all',{get() {
 }})
 let saved = new Set()
 let items = [], languagePool = [], networkPool = [], featured, topic = '', onlySaved = false, page = 1, seen = new Set()
-let timer, stream, circles, networkDay
+let timer, stream, circles, networkDay, listPending = false
 const eligible = site => fresh(site) && siteNetwork.matches(site,el('net').value)
 function notify(text) {
   el('toast').textContent = text
@@ -295,11 +295,26 @@ function restore(event) {
   onlySaved = params.get('fav')==='1'
   const host = params.get('site')
   siteNetwork.options(el('net'),[],siteNetwork.restore(params,!!host),false)
+  // A plain flow link needs no hidden grid, filters or throwaway first card.
+  // Filtered links and remembered network restrictions still use the full path.
+  if (!event && params.size===1 && params.get('flow')==='1' && !el('net').value &&
+      pendingRows && catalogue.length>=size) {
+    networkDay = siteNetwork.day()
+    items = languagePool = networkPool = catalogue
+    stream.enter(null,true)
+    if (stream.active) {
+      listPending = true
+      return
+    }
+    filter(null,1,false)
+    return
+  }
   filter(byHost.get(host), Number(params.get('page')) || 1, false, params.get('lang') || '')
-  if (params.get('flow')==='1') stream.enter(host ? featured : null)
+  if (params.get('flow')==='1') stream.enter(host ? featured : null,!event)
   if (host && host!==featured?.host) notify('这条收录已不可用，试试其他网站。')
 }
 function filter(preferred, target=1, update=true, language=el('lang').value) {
+  listPending = false
   const words = normalize(el('q').value).split(/\s+/).filter(Boolean)
   const src = el('source').value
   const net = el('net').value

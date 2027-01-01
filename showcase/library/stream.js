@@ -148,7 +148,7 @@ function createStream() {
     if (personal && weights.get(featured.topic)>0) reasons.push('你感兴趣的主题')
     el('reason').textContent = reasons.join(' · ') || (featured.note ? '有探索提示' : '探索新站')
   }
-  function prepare(reweigh = true) {
+  function prepare(reweigh = true, initial = false) {
     if (!active) return
     if (reweigh) weigh()
     if (!left && pendingRows && items===catalogue) flushCatalogue()
@@ -166,7 +166,7 @@ function createStream() {
     const count = summary && items===catalogue ? summary.total-hidden.size : total
     el('scope').textContent = [onlySaved ? '我的收藏' : circles.current?.name || topic || '连续逛',
       siteNetwork.labels[el('net').value],el('lang').value,format(count)].filter(Boolean).join(' · ')
-    layout()
+    if (!initial) layout()
   }
   function layout() {
     if (!active) return
@@ -176,7 +176,7 @@ function createStream() {
     el('hint').textContent = !pending ? '仅此一站' : !matchMedia('(pointer:coarse)').matches ?
       '滚轮或 ↑ ↓' : scrollable ? '在图上滑动' : '上滑换站'
   }
-  function paint(site, art, direction = 0) {
+  function paint(site, art, direction = 0, initial = false) {
     if (!eligible(site)) { filter(); return }
     remove(site)
     remember(viewed,site.host,160)
@@ -186,9 +186,9 @@ function createStream() {
     updateAddress()
     explain()
     syncLike()
-    prepare(false)
+    prepare(false,initial)
     const spot = el('spot')
-    spot.scrollTop = 0
+    if (!initial) spot.scrollTop = 0
     if (direction && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       spot.getAnimations().forEach(a=>a.cancel())
       spot.animate([{transform:'translateY('+(direction*28)+'px)',opacity:0.65},{transform:'none',opacity:1}],
@@ -203,7 +203,7 @@ function createStream() {
   function checkScope() {
     if (pendingRows && items===catalogue && items.every(s=>hidden.has(s.host))) flushCatalogue()
   }
-  function enter(preferred) {
+  function enter(preferred, initial = false) {
     before = []
     after = []
     lastTopics = []
@@ -228,8 +228,18 @@ function createStream() {
       before = trail.before.slice(-24).map(host=>byHost.get(host))
         .filter(site=>scope.has(site) && fresh(site) && !hidden.has(site.host))
     }
-    paint(first)
-    el('title').focus({preventScroll:true})
+    paint(first,null,0,initial)
+    const focusTitle = () => el('title').focus({preventScroll:true})
+    if (!initial) focusTitle()
+    else {
+      // A fresh page starts at the top. Measure once before paint, after the
+      // browser has a chance to batch DOM changes, and respect early input.
+      requestAnimationFrame(()=>{
+        if (!active || featured!==first) return
+        layout()
+        if (document.activeElement===document.body) focusTitle()
+      })
+    }
   }
   function leave(update = true) {
     if (!active) return
@@ -237,6 +247,7 @@ function createStream() {
     pending = null
     document.body.classList.remove('flow')
     if (update) {
+      if (listPending) filter(featured,page,false)
       updateAddress()
       el('enterFlow').focus({preventScroll:true})
     }

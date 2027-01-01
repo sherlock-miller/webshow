@@ -871,3 +871,22 @@ test('连续逛冷启动恢复种子以外的历史，不截断偏好，补齐�
   assert.equal(await p.evaluate(()=>featured.host),current)
   assert.equal(await p.evaluate(()=>items.length),entries.length)
 })
+
+test('直接连续逛按需渲染列表，空闲前后退出都保留当前站点、焦点和全库计数',async t=>{
+  const start=await deferredPage(t)
+  for (const complete of [false,true]) {
+    const p=await start('#flow=1')
+    await p.waitForFunction(()=>document.activeElement===el('title'))
+    assert.equal(await p.locator('#grid article').count(),0)
+    await p.click('#nextSite')
+    const current=await p.getAttribute('#open','href')
+    if (complete) await p.evaluate(()=>{while(idleQueue.length) idleQueue.shift()()})
+    await p.click('#exitFlow')
+    assert.equal(await p.getAttribute('#open','href'),current)
+    assert.ok(await p.evaluate(()=>document.activeElement===el('enterFlow')))
+    assert.equal(await p.locator('#grid article').count(),24)
+    assert.match(await p.innerText('#count'),new RegExp(entries.length.toLocaleString('en-US')))
+    await p.selectOption('#lang','日文')
+    assert.equal(await p.evaluate(()=>items.length),entries.filter(r=>r[3].split('、').includes('日文')).length)
+  }
+})
