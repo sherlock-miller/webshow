@@ -31,6 +31,26 @@ function storage(kind, key, value) {
 const local = (key, value) => storage('localStorage', key, value)
 const tab = (key, value) => storage('sessionStorage', key, value)
 const norm = (s) => s.normalize('NFKC').toLowerCase()
+const escapeBookmarkHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+})[char])
+function bookmarkHtml(sites) {
+  const stamp = Math.floor(Date.now() / 1000)
+  const links = sites.map((site) => `    <DT><A HREF="${escapeBookmarkHtml(site.url)}" ADD_DATE="${stamp}">${escapeBookmarkHtml(site.name)}</A>`)
+  return '<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">\n<TITLE>Webshow 收藏</TITLE>\n<H1>Webshow 收藏</H1>\n<DL><p>\n' + links.join('\n') + '\n</DL><p>\n'
+}
+function downloadBookmarks(sites) {
+  const url = URL.createObjectURL(new Blob([bookmarkHtml(sites)], { type: 'text/html;charset=utf-8' }))
+  const a = Object.assign(el('a'), { href: url, download: 'webshow-bookmarks.html' })
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 2000)
+}
+function validBookmarkUrl(value) {
+  try {
+    const url = new URL(value)
+    return /^https:\/\//i.test(value) && url.protocol === 'https:' && !url.username && !url.password
+  } catch { return false }
+}
 const categories = ['全部', ...submissionChoices.type]
 const collections = [
   {
@@ -224,6 +244,13 @@ function filters() {
     )
     download.disabled = !state.sites.some((s) => saved.has(s.id))
     controls.append(download)
+    const bookmarks = button(
+      '导出书签 HTML',
+      () => downloadBookmarks(state.sites.filter((s) => saved.has(s.id) && validBookmarkUrl(s.url))),
+      'link sort'
+    )
+    bookmarks.disabled = !state.sites.some((s) => saved.has(s.id) && validBookmarkUrl(s.url))
+    controls.append(bookmarks)
   } else {
     const sort = button(
       preference ? '按兴趣优先' : '默认排序',

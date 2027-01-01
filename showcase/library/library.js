@@ -73,6 +73,21 @@ function notify(text) {
   timer = setTimeout(() => { el('toast').textContent = '' }, 2800)
 }
 
+const escapeBookmarkHtml = value => String(value).replace(/[&<>"']/g, char => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+})[char])
+function bookmarkHtml(sites) {
+  const stamp = Math.floor(Date.now() / 1000)
+  const links = sites.map(site => `    <DT><A HREF="${escapeBookmarkHtml(site.url)}" ADD_DATE="${stamp}">${escapeBookmarkHtml(site.title)}</A>`)
+  return '<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">\n<TITLE>Webshow 收藏</TITLE>\n<H1>Webshow 收藏</H1>\n<DL><p>\n' + links.join('\n') + '\n</DL><p>\n'
+}
+function exportBookmarks(sites) {
+  const url = URL.createObjectURL(new Blob([bookmarkHtml(sites)], { type: 'text/html;charset=utf-8' }))
+  const a = Object.assign(node('a'), { href: url, download: 'webshow-bookmarks.html' })
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 2000)
+}
+
 function node(tag, cls, text) {
   const element = document.createElement(tag)
   if (cls) element.className = cls
@@ -351,6 +366,17 @@ function filter(preferred, target=1, update=true, language=el('lang').value) {
     b.setAttribute('aria-pressed',b.value===topic)
   }
   el('favorites').setAttribute('aria-pressed',onlySaved)
+  let exportButton = el('exportBookmarks')
+  if (!exportButton) {
+    exportButton = button('export-bookmarks', '导出书签', () => {
+      const sites = [...saved].map(host => byHost.get(host)).filter(site => site && fresh(site) && validBookmarkUrl(site.url))
+      if (sites.length) exportBookmarks(sites)
+    })
+    exportButton.id = 'exportBookmarks'
+    el('favorites').after(exportButton)
+  }
+  const bookmarkSites = [...saved].map(host => byHost.get(host)).filter(site => site && fresh(site) && validBookmarkUrl(site.url))
+  exportButton.hidden = !onlySaved || !bookmarkSites.length
   el('clear').hidden = !(words.length || net || lang || src || topic || onlySaved)
   el('none').hidden = items.length>0
   el('none').textContent = !pool.length ? (circles.current ? '圈内站点待复查，暂无可用条目。' : '网站库正在复查，暂时没有可用条目。') :
@@ -360,6 +386,12 @@ function filter(preferred, target=1, update=true, language=el('lang').value) {
   showPage(target,update)
   el('enterFlow').disabled=!items.length
   if (stream.active) stream.enter(items.includes(preferred) ? preferred : null)
+}
+function validBookmarkUrl(value) {
+  try {
+    const url = new URL(value)
+    return /^https:\/\//i.test(value) && url.protocol === 'https:' && !url.username && !url.password
+  } catch { return false }
 }
 function show(s, artwork) {
   featured=s
