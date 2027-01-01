@@ -55,6 +55,47 @@ export function configFromEnv(env = process.env, local = false) {
   }
 }
 
+// Only the slot boundaries are shared with the public templates. The enclosed
+// links, attribute order and copy can change without changing this adapter.
+export function adaptShowcaseHTML(file, html) {
+  function broken() {
+    throw new Error('Showcase HTML slot contract broken in ' + file)
+  }
+  function marker(name) {
+    const token = '<!--webshow:' + name + '-->'
+    const start = html.indexOf(token)
+    if (start < 0 || start !== html.lastIndexOf(token)) broken()
+    return { start, end: start + token.length }
+  }
+  function region(name, parent, replacement) {
+    const left = marker(name + '-start')
+    const right = marker(name + '-end')
+    const closingTag = '</' + parent + '>'
+    const open = html.lastIndexOf('<' + parent, left.start)
+    const close = html.indexOf(closingTag, open)
+    if (open < 0 || left.end > right.start || right.end > close) broken()
+    return { start: left.start, end: right.end, replacement }
+  }
+
+  const head = marker('live-head-slot')
+  const comments = region('public-comments', 'head', '')
+  const friends = region('public-friends', 'nav', '<a href="/#circle">朋友</a>')
+  const edition = region('edition-label', 'footer', '账号版选刊。')
+  if (head.end > html.indexOf('</head>')) broken()
+  if (html.includes('/directory.css') || html.includes('/directory.js')) broken()
+  const assets = '<link rel="stylesheet" href="/directory.css"><script defer src="/directory.js"></script>'
+  let result = ''
+  let cursor = 0
+  for (const slot of [comments, { ...head, replacement: assets }, friends, edition]) {
+    if (slot.start < cursor) broken()
+    result += html.slice(cursor, slot.start) + slot.replacement
+    cursor = slot.end
+  }
+  result += html.slice(cursor)
+  if (result.includes('<!--webshow:') || result.includes('comments.js') || result.includes('community.html')) broken()
+  return result
+}
+
 function staticFiles() {
   const files = new Map()
   function add(path, type, body, lab = false) {
@@ -69,9 +110,7 @@ function staticFiles() {
   for (const file of directoryFiles) {
     const type = file.split('.').pop()
     let body = readFileSync(here('../showcase/' + file), 'utf8')
-    if (type === 'html') body = body.replace(/<a class="friends-link"[^>]*>朋友<\/a>/, '').replace(/<script defer src="(?:\.\.\/)?comments\.js"><\/script>/, '').replace('</head>',
-      '<link rel="stylesheet" href="/directory.css"><script defer src="/directory.js"></script></head>')
-      .replace('公开静态版。', '账号版选刊。')
+    if (type === 'html') body = adaptShowcaseHTML(file, body)
     add('/showcase/' + file, type, body)
   }
   add('/choices.js', 'js', readFileSync(here('../public/choices.js')))

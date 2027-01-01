@@ -13,8 +13,4 @@
   options.append(comments)
   const home = document.querySelector('.brand')
   home.href = '/'
-  const community = document.createElement('a')
-  community.textContent = '朋友'
-  community.href = '/#circle'
-  document.querySelector('nav .github').replaceWith(community)
 })()
