@@ -747,3 +747,127 @@ test('连续逛只恢复最近 24 张，清除浏览记录后刷新也不能回�
   await p.reload()
   await cleared()
 })
+
+test('首屏种子覆盖各主题，主题内探索提示优先',()=>{
+  const rows=entries.filter(r=>r[4]!=='U')
+  const seeds=rows.slice(0,600)
+  const topics=new Set(rows.map(r=>r[2]))
+  for (const topic of topics) {
+    const group=rows.filter(r=>r[2]===topic)
+    const first=seeds.filter(r=>r[2]===topic)
+    assert.ok(first.length>=Math.min(group.length,6),topic)
+    assert.equal(first.filter(r=>r[8]).length,Math.min(first.length,group.filter(r=>r[8]).length),topic)
+  }
+})
+
+// Hold idle work until each assertion explicitly releases a batch. A hash change
+// alone would reuse the document, so load a fresh page for every cold start.
+async function deferredPage(t) {
+  const p=await setup(t)
+  await p.addInitScript(()=>{
+    window.idleQueue=[]
+    window.requestIdleCallback=fn=>idleQueue.push(fn)
+  })
+  return async hash=>{
+    await p.goto('about:blank')
+    await p.goto(index+hash)
+    return p
+  }
+}
+
+test('首屏只构建 600 站和全部校园站，空闲批次不替换卡片、焦点或回看栈',async t=>{
+  const start=await deferredPage(t)
+  const seeds=600+campuses.flatMap(c=>c.sites).length
+  const p=await start('')
+  assert.equal(await p.evaluate(()=>byHost.size),seeds)
+  assert.equal(await p.locator('#grid article').count(),24)
+  assert.match(await p.innerText('#size'),new RegExp(entries.length.toLocaleString('en-US')))
+  const counts=await p.evaluate(()=>Array.from(el('lang').options,o=>[o.value,o.text]))
+  for (const [name,text] of counts.slice(1)) {
+    const n=entries.filter(r=>name==='多语言'?r[3].includes('、'):r[3].split('、').includes(name)).length
+    assert.equal(text,name+' · '+n.toLocaleString('en-US'))
+  }
+  await p.focus('#q')
+  const first=await p.evaluateHandle(()=>el('grid').firstChild)
+  for (let n=seeds;n<entries.length;n+=2500) {
+    const size=await p.evaluate(()=>{idleQueue.shift()();return items.length})
+    assert.equal(size,Math.min(n+2500,entries.length))
+  }
+  assert.ok(await p.evaluate(card=>document.activeElement===el('q') && el('grid').firstChild===card,first))
+  assert.deepEqual(await p.evaluate(()=>items.map(s=>s.url)),entries.map(r=>r[0]))
+  await start('#flow=1')
+  assert.equal(await p.evaluate(()=>items.length),seeds)
+  const previous=await p.getAttribute('#open','href')
+  await p.click('#nextSite')
+  const current=await p.getAttribute('#open','href')
+  await p.evaluate(()=>{while(idleQueue.length) idleQueue.shift()()})
+  assert.equal(await p.evaluate(()=>items.length),entries.length)
+  assert.equal(await p.getAttribute('#open','href'),current)
+  assert.ok(await p.evaluate(()=>document.activeElement===el('nextSite')))
+  await p.click('#backSite')
+  assert.equal(await p.getAttribute('#open','href'),previous)
+  await p.click('#nextSite')
+  assert.equal(await p.getAttribute('#open','href'),current)
+  const round=await p.evaluate(()=>Array.from({length:80},()=>{el('nextSite').click();return featured.url}))
+  assert.equal(new Set([previous,current,...round]).size,82)
+})
+
+test('空闲前直达尾部站点、搜索和圈子，交互筛选及全量统计立即补齐',async t=>{
+  const start=await deferredPage(t)
+  const row=entries.filter(r=>r[4]!=='U').at(-1)
+  const host=new URL(row[0]).hostname.replace(/^www\./,'')
+  const p=await start('#site='+host)
+  assert.equal(await p.getAttribute('#open','href'),row[0])
+  assert.ok(await p.evaluate(()=>byHost.size<webshowSites.length && el('none').hidden))
+  await p.click('#bookmark')
+  await start('#q='+encodeURIComponent(host))
+  assert.equal(await p.getAttribute('#open','href'),row[0])
+  assert.equal(await p.getAttribute('#bookmark','aria-pressed'),'true')
+  await start('#list=test&hosts='+host)
+  assert.deepEqual(await p.evaluate(()=>items.map(s=>s.url)),[row[0]])
+  await start('#circle='+campuses[0].id)
+  await p.evaluate(()=>{while(idleQueue.length) idleQueue.shift()()})
+  assert.deepEqual(await p.evaluate(()=>items.map(s=>s.url)),campuses[0].sites.map(s=>s.url))
+  await start('')
+  await p.fill('#q',host)
+  assert.equal(await p.evaluate(()=>byHost.size),entries.length)
+  assert.equal(await p.getAttribute('#open','href'),row[0])
+  await start('')
+  await p.selectOption('#lang','法文')
+  const french=entries.filter(r=>r[3].split('、').includes('法文')).map(r=>r[0])
+  assert.deepEqual(await p.evaluate(()=>items.map(s=>s.url)),french)
+  await p.evaluate(()=>{while(idleQueue.length) idleQueue.shift()()})
+  assert.deepEqual(await p.evaluate(()=>items.map(s=>s.url)),french)
+  await start('')
+  assert.equal(await p.evaluate(()=>all.length),entries.length)
+  assert.equal(await p.evaluate(()=>items.length),entries.length)
+})
+
+test('没有 requestIdleCallback 时通过定时器完成全库加载',async t=>{
+  const p=await setup(t)
+  await p.addInitScript(()=>{window.requestIdleCallback=undefined})
+  await p.reload()
+  await p.waitForFunction(n=>items.length===n,entries.length)
+  assert.deepEqual(await p.evaluate(()=>items.map(s=>s.url)),entries.map(r=>r[0]))
+})
+
+test('连续逛冷启动恢复种子以外的历史，不截断偏好，补齐后保留前进顺序',async t=>{
+  const start=await deferredPage(t)
+  const p=await start('')
+  const sites=entries.filter(r=>r[4]!=='U').map(r=>new URL(r[0]).hostname.replace(/^www\./,''))
+  const liked=sites.slice(-700), current=liked[0], previous=liked[1]
+  await p.evaluate(({liked,current,previous})=>{
+    const key='webshow-stream-v1'
+    localStorage.setItem(key,JSON.stringify({liked}))
+    sessionStorage.setItem(key,JSON.stringify({viewed:[previous,current],trail:{before:[previous],current}}))
+  },{liked,current,previous})
+  await start('#flow=1')
+  assert.equal(await p.evaluate(()=>featured.host),current)
+  assert.equal(await p.getAttribute('#like','aria-pressed'),'true')
+  await p.click('#backSite')
+  assert.equal(await p.evaluate(()=>featured.host),previous)
+  await p.evaluate(()=>{while(idleQueue.length) idleQueue.shift()()})
+  await p.click('#nextSite')
+  assert.equal(await p.evaluate(()=>featured.host),current)
+  assert.equal(await p.evaluate(()=>items.length),entries.length)
+})

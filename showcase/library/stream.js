@@ -9,9 +9,10 @@ function createStream() {
     catch { return {} }
   }
   const prefs = read('localStorage'), tab = read('sessionStorage')
-  const hosts = (values, limit) => new Set(Array.isArray(values)
+  // The number of hydrated sites is not a limit on saved preferences.
+  const hosts = (values, limit=Infinity) => new Set(Array.isArray(values)
     ? values.filter(host => byHost.has(host)).slice(-limit) : [])
-  const liked = hosts(prefs.liked, byHost.size), hidden = hosts(prefs.hidden, byHost.size)
+  const liked = hosts(prefs.liked), hidden = hosts(prefs.hidden)
   const viewed = hosts(tab.viewed, 160), opened = hosts(tab.opened, 40)
   let personal = prefs.personal !== false
   let language = [...siteLanguage.names,'off'].includes(prefs.language) ? prefs.language : 'auto'
@@ -48,10 +49,12 @@ function createStream() {
     }
     focus = personal && !el('lang').value ? siteLanguage.profile(signals,language) : null
   }
-  function build(skipRecent) {
-    buckets = new Map()
-    total = left = 0
-    for (const s of items) {
+  function build(skipRecent, extra) {
+    if (!extra) {
+      buckets = new Map()
+      total = left = 0
+    }
+    for (const s of extra || items) {
       if (hidden.has(s.host) || !fresh(s)) continue
       total++
       if (skipRecent && viewed.has(s.host)) continue
@@ -61,9 +64,16 @@ function createStream() {
       group.left++
       if (!group.topics.has(s.topic)) group.topics.set(s.topic,{guided:[],plain:[]})
       const bucket = group.topics.get(s.topic)
-      bucket[s.note ? 'guided' : 'plain'].push(s)
+      const list = bucket[s.note ? 'guided' : 'plain']
+      list.push(s)
+      if (extra) {
+        const j = Math.floor(Math.random()*list.length)
+        list[list.length-1] = list[j]
+        list[j] = s
+      }
       left++
     }
+    if (extra) return
     if (skipRecent && !left && total) return build(false)
     for (const {topics} of buckets.values()) {
       for (const bucket of topics.values()) {
@@ -75,6 +85,11 @@ function createStream() {
         }
       }
     }
+  }
+  function extend(extra) {
+    // Keep depleted buckets depleted, even for a round longer than the recent-history cap.
+    build(true,extra)
+    // The next card is already prepared. Draw from the expanded pool on the next step.
   }
   function remove(site) {
     const bucket = buckets.get(site.languages.join('、'))
@@ -136,6 +151,7 @@ function createStream() {
   function prepare(reweigh = true) {
     if (!active) return
     if (reweigh) weigh()
+    if (!left && pendingRows && items===catalogue) flushCatalogue()
     if (!left && total > 1) {
       build(false)
       remove(featured)
@@ -147,8 +163,9 @@ function createStream() {
     el('nextSite').disabled = !pending
     el('less').disabled = total < 2
     el('undoLess').hidden = !undo
+    const count = summary && items===catalogue ? summary.total-hidden.size : total
     el('scope').textContent = [onlySaved ? '我的收藏' : circles.current?.name || topic || '连续逛',
-      siteNetwork.labels[el('net').value],el('lang').value,format(total)].filter(Boolean).join(' · ')
+      siteNetwork.labels[el('net').value],el('lang').value,format(count)].filter(Boolean).join(' · ')
     layout()
   }
   function layout() {
@@ -183,11 +200,15 @@ function createStream() {
     el('like').setAttribute('aria-pressed',on)
     el('like').textContent = on ? '♥ 已喜欢' : '♡ 喜欢'
   }
+  function checkScope() {
+    if (pendingRows && items===catalogue && items.every(s=>hidden.has(s.host))) flushCatalogue()
+  }
   function enter(preferred) {
     before = []
     after = []
     lastTopics = []
     undo = null
+    checkScope()
     weigh()
     build(true)
     if (!total) {
@@ -234,6 +255,7 @@ function createStream() {
     }
   }
   el('enterFlow').onclick = () => {
+    checkScope()
     if (items.every(s=>hidden.has(s.host))) { settings(); return }
     try { history.pushState(null,'',location.href) } catch { /* file preview */ }
     enter(featured)
@@ -274,7 +296,7 @@ function createStream() {
     notify('已恢复推荐')
   }
   for (const name of siteLanguage.names) {
-    if (all.some(s=>s.languages.includes(name)) || language===name)
+    if (language===name || (summary ? summary.counts.has(name) : catalogue.some(s=>s.languages.includes(name))))
       el('recommendLang').add(new Option('优先'+name,name))
   }
   function settingsHint() {
@@ -295,6 +317,7 @@ function createStream() {
     siteLanguage.options(el('flowLang'),languagePool.filter(available),el('lang').value,true)
   }
   function settings() {
+    flushCatalogue()
     scopeOptions()
     el('personalize').checked = personal
     el('recommendLang').value = language
@@ -353,7 +376,8 @@ function createStream() {
     try {
       const stored = JSON.parse(localStorage.getItem(storageKey))
       if (!Array.isArray(stored)) return
-      saved = hosts(stored, byHost.size)
+      if (pendingRows && stored.some(host=>!loaded.has(host))) flushCatalogue()
+      saved = hosts(stored)
     } catch { return }
     const bookmark = el('bookmark')
     const savedHere = saved.has(featured.host)
@@ -405,7 +429,7 @@ function createStream() {
     }
   },{passive:false})
   return {
-    get active(){return active}, enter, leave, prepare,
+    get active(){return active}, enter, leave, prepare, extend,
     opened(s) { remember(opened,s.host,40); keepTab(); prepare() }
   }
 }

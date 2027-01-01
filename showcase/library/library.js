@@ -24,7 +24,8 @@ const themes = {
 const size = 24
 const storageKey = 'webshow-library-saves-v1'
 const base = 'https://sherlock-miller.github.io/webshow/library/'
-const format = n => n.toLocaleString('en-US')
+// Directory counts are nonnegative integers. Avoid cold Intl initialization on the first card.
+const format = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g,',')
 const normalize = s => s.normalize('NFKC').toLowerCase().trim()
 const expiryFor = date => {
   // Published dates are always YYYY-MM-DD, which is cheaper to read than Date.parse.
@@ -37,12 +38,31 @@ const expiryFor = date => {
 const fresh = site => site.expiry > Date.now()
 // Search terms are only needed once a reader types, so they are built on demand
 // and warmed up while the page is idle.
-function termsOf(site) {
-  return site.terms ??= normalize([site.url, site.title, site.topic, ...site.languages,
-    site.languages.length > 1 ? '多语言' : '', sources[site.source], ...site.tags, site.note].join(' '))
+function searchTerms(url,title,topic,languages,source,tags,note) {
+  return normalize([url,title,topic,...languages,languages.length>1 ? '多语言' : '',
+    sources[source],...tags,note].join(' '))
 }
-const byHost = new Map()
-let all = []
+function termsOf(site) {
+  return site.terms ??= searchTerms(site.url,site.title,site.topic,site.languages,site.source,site.tags,site.note)
+}
+const seedSize = 600, batchSize = 2500
+const loaded = new Map()
+let catalogue = [], pendingRows, summary
+// Saved links, personal circles and the flow trail can point beyond the seeds.
+// Index raw hosts only on a miss. Materialize just the requested rows.
+const byHost = {
+  get(host) {
+    if (!host || loaded.has(host) || !pendingRows) return loaded.get(host)
+    return pendingRows.lookup(host)
+  },
+  has(host) { return !!this.get(host) },
+  get size() { return loaded.size },
+}
+// Full-directory consumers (including the circle editor) need a synchronous snapshot.
+Object.defineProperty(window,'all',{get() {
+  flushCatalogue()
+  return catalogue
+}})
 let saved = new Set()
 let items = [], languagePool = [], networkPool = [], featured, topic = '', onlySaved = false, page = 1, seen = new Set()
 let timer, stream, circles, networkDay
@@ -107,30 +127,106 @@ function readCatalogue() {
   // or fragment, so the common shape is matched directly and anything else falls
   // back to the full parser.
   const plain = /^https:\/\/([a-z0-9][a-z0-9.-]*\.[a-z]{2,24})(\/[^?#]*)?$/
+  function hostOf(url) {
+    const quick = plain.exec(url)
+    if (quick) return quick[1].replace(/^www\./,'')
+    let dest
+    try { dest = new URL(url) } catch { return }
+    if (dest.protocol !== 'https:' || dest.username || dest.password || dest.port || dest.search || dest.hash) return
+    return dest.hostname.replace(/^www\./,'')
+  }
+  const dates = new Map(), labels = new Map()
+  function expiry(date) {
+    if (!dates.has(date)) dates.set(date,expiryFor(date))
+    return dates.get(date)
+  }
+  function label(lang) {
+    if (!labels.has(lang)) labels.set(lang,{languages:siteLanguage.read(lang)})
+    return labels.get(lang)
+  }
   function add([url,title,category,lang,source,ref,date,tags,note], campus) {
     if (!Object.hasOwn(themes,category) || !Object.hasOwn(sources,source)) return
-    let host
-    const quick = plain.exec(url)
-    if (quick) host = quick[1].replace(/^www\./,'')
-    else {
-      let dest
-      try { dest = new URL(url) } catch { return }
-      if (dest.protocol !== 'https:' || dest.username || dest.password || dest.port || dest.search || dest.hash) return
-      host = dest.hostname.replace(/^www\./,'')
-    }
-    const languages = siteLanguage.read(lang)
+    const host = hostOf(url)
+    if (!host) return
+    if (loaded.has(host)) return loaded.get(host)
+    const {languages} = label(lang)
     const site = {url,title,topic:category,lang:languages[0],languages,source,ref,date,tags,note,host,campus,
-      expiry: expiryFor(date)}
-    if (fresh(site)) byHost.set(host,site)
+      expiry: expiry(date)}
+    if (!fresh(site)) return
+    loaded.set(host,site)
+    return site
   }
-  for (const row of webshowSites) add(row)
+  // Preserve export order even when a shared link resolves a late row first.
+  const rows = [], schools = []
+  let cursor = 0, index
+  function take(n, batch) {
+    const end = Math.min(cursor+n, webshowSites.length)
+    while (cursor<end) {
+      if (!rows[cursor]) {
+        const site = rows[cursor] = add(webshowSites[cursor])
+        if (site && batch) batch.push(site)
+      }
+      cursor++
+    }
+    return cursor===webshowSites.length
+  }
+  const complete = take(seedSize)
   for (const c of campuses) {
     for (const s of c.sites) {
-      add([s.url,s.title,s.topic,s.lang,'U',s.evidence || s.url,s.checked,
+      const site = add([s.url,s.title,s.topic,s.lang,'U',s.evidence || s.url,s.checked,
         [c.id,c.name,c.aliases,c.city,s.keywords || ''],s.note],c)
+      if (site) schools.push(site)
     }
   }
-  all = [...byHost.values()]
+  catalogue = [...loaded.values()]
+  if (!complete) {
+    // Count published language labels without parsing URLs or creating site objects.
+    const now = Date.now()
+    const groups = new Map(), counts = new Map()
+    const tally = (languages,n) => {
+      for (const name of languages) counts.set(name,(counts.get(name)||0)+n)
+      if (languages.length>1) counts.set('多语言',(counts.get('多语言')||0)+n)
+    }
+    for (const site of catalogue) tally(site.languages,1)
+    let total = catalogue.length
+    for (let i=cursor;i<webshowSites.length;i++) {
+      const row = webshowSites[i]
+      if (expiry(row[6])>now) {
+        groups.set(row[3],(groups.get(row[3])||0)+1)
+        total++
+      }
+    }
+    for (const [lang,n] of groups) tally(label(lang).languages,n)
+    summary = {total, counts}
+    pendingRows = {
+      // A search link must see the entire dataset, but only matching rows need site objects.
+      search(words) {
+        const matches = []
+        for (let i=0;i<webshowSites.length;i++) {
+          const [url,title,topic,lang,source,,date,tags,note] = webshowSites[i]
+          if (expiry(date)<=now) continue
+          const text = searchTerms(url,title,topic,label(lang).languages,source,tags,note)
+          if (!words.every(w=>text.includes(w))) continue
+          const site = rows[i] ??= add(webshowSites[i])
+          if (site) matches.push(site)
+        }
+        return matches.concat(schools.filter(site=>words.every(w=>termsOf(site).includes(w))))
+      },
+      lookup(host) {
+        if (!index) {
+          index = new Map()
+          for (let i=cursor;i<webshowSites.length;i++) index.set(hostOf(webshowSites[i][0]),i)
+        }
+        const i = index.get(host)
+        if (i===undefined) return
+        const site = rows[i] = add(webshowSites[i])
+        if (site) catalogue.push(site)
+        return site
+      },
+      take,
+      ordered:()=>rows.concat(schools).filter(site=>site && fresh(site))
+    }
+  }
   try {
     const list = JSON.parse(localStorage.getItem(storageKey))
     if (Array.isArray(list)) saved = new Set(list.filter(h => byHost.has(h)))
@@ -143,6 +239,36 @@ function readCatalogue() {
   }
   return true
 }
+function advanceCatalogue(n) {
+  const batch = []
+  const finished = pendingRows.take(n,batch)
+  const browsing = items===catalogue
+  if (finished) {
+    catalogue = pendingRows.ordered()
+    pendingRows = summary = null
+    if (browsing) {
+      items = languagePool = networkPool = catalogue
+      siteNetwork.options(el('net'),networkPool,el('net').value)
+    }
+    warmTerms()
+  } else {
+    // The unfiltered list and flow share the same growing array until final ordering.
+    for (const site of batch) catalogue.push(site)
+  }
+  if (browsing && stream.active) stream.extend(batch)
+}
+function flushCatalogue() {
+  if (pendingRows) advanceCatalogue(webshowSites.length)
+}
+function scheduleCatalogue() {
+  function step() {
+    if (!pendingRows) return
+    advanceCatalogue(batchSize)
+    if (pendingRows) scheduleCatalogue()
+  }
+  if (window.requestIdleCallback) requestIdleCallback(step,{timeout:500})
+  else setTimeout(step,0)
+}
 function updateAddress() {
   const params = circles.params()
   for (const [k,v] of Object.entries({q:el('q').value,lang:el('lang').value,net:el('net').value,source:el('source').value,
@@ -151,10 +277,11 @@ function updateAddress() {
   }
   try { history.replaceState(null,'',location.pathname+location.search+(params.size?'#'+params:'')) } catch { /* file preview */ }
 }
-function restore() {
+function restore(event) {
   if (['#about','#browse'].includes(location.hash) && (items.length || circles.inHub)) return
   const params = new URLSearchParams(location.hash.slice(1))
   stream.leave(false)
+  if (event) flushCatalogue()
   circles.restore(params)
   if (circles.inHub) {
     items=[]
@@ -167,7 +294,7 @@ function restore() {
   topic = Object.hasOwn(themes,params.get('topic')) ? params.get('topic') : ''
   onlySaved = params.get('fav')==='1'
   const host = params.get('site')
-  siteNetwork.options(el('net'),[],siteNetwork.restore(params,!!host))
+  siteNetwork.options(el('net'),[],siteNetwork.restore(params,!!host),false)
   filter(byHost.get(host), Number(params.get('page')) || 1, false, params.get('lang') || '')
   if (params.get('flow')==='1') stream.enter(host ? featured : null)
   if (host && host!==featured?.host) notify('这条收录已不可用，试试其他网站。')
@@ -175,21 +302,33 @@ function restore() {
 function filter(preferred, target=1, update=true, language=el('lang').value) {
   const words = normalize(el('q').value).split(/\s+/).filter(Boolean)
   const src = el('source').value
-  const now = Date.now()
-  all = all.filter(s => s.expiry > now)
-  const pool = circles.pool()
-  circles.showResources()
-  el('size').textContent = format(pool.length)+' 个网站 · 原站直达'
-  networkDay = siteNetwork.day()
   const net = el('net').value
-  const candidates = pool.filter(s => (!onlySaved || saved.has(s.host)) && (!topic || topic===s.topic) &&
+  if (update || (!circles.current && (src || net || language || topic || onlySaved || target!==1 || catalogue.length<size)))
+    flushCatalogue()
+  const now = Date.now()
+  catalogue = catalogue.filter(s => s.expiry > now)
+  const pool = circles.current ? circles.pool() : catalogue
+  circles.showResources()
+  const partial = !circles.current && summary && !words.length
+  el('size').textContent = format(!circles.current && summary ? summary.total : pool.length)+' 个网站 · 原站直达'
+  networkDay = siteNetwork.day()
+  let candidates = pool
+  if (pendingRows && !circles.current && words.length) candidates = pendingRows.search(words)
+  else if (!partial) candidates = pool.filter(s => (!onlySaved || saved.has(s.host)) && (!topic || topic===s.topic) &&
     (!src || src===s.source) && words.every(w => termsOf(s).includes(w)))
   languagePool = net ? candidates.filter(s=>siteNetwork.matches(s,net,now)) : candidates
-  siteLanguage.options(el('lang'),languagePool,language,true)
+  if (partial) {
+    const choices = [new Option('全部语言','')]
+    for (const name of siteLanguage.filters) {
+      const n = summary.counts.get(name)
+      if (n) choices.push(new Option(name+' · '+format(n),name))
+    }
+    el('lang').replaceChildren(...choices)
+  } else siteLanguage.options(el('lang'),languagePool,language,true)
   const lang = el('lang').value
   items = lang ? languagePool.filter(s=>siteLanguage.matches(s.languages,lang)) : languagePool
   networkPool = lang ? candidates.filter(s=>siteLanguage.matches(s.languages,lang)) : candidates
-  siteNetwork.options(el('net'),networkPool,net)
+  siteNetwork.options(el('net'),networkPool,net,!partial)
   el('networkHint').textContent = siteNetwork.hint(net)
   const topics=circles.current && new Set(pool.map(s=>s.topic))
   for (const b of el('topics').children) {
@@ -302,11 +441,12 @@ function card(s) {
   return box
 }
 function showPage(n,update=true) {
-  const total=Math.ceil(items.length/size)
+  const count=summary && items===catalogue ? summary.total : items.length
+  const total=Math.ceil(count/size)
   page=Math.max(1,Math.min(total,Math.trunc(n)||1))
   const first=(page-1)*size
   el('grid').replaceChildren(...items.slice(first,first+size).map(card))
-  el('count').textContent=format(items.length)+' 个结果'+(total>1?'  ·  当前 '+format(first+1)+'–'+format(Math.min(first+size,items.length)):'')
+  el('count').textContent=format(count)+' 个结果'+(total>1?'  ·  当前 '+format(first+1)+'–'+format(Math.min(first+size,count)):'')
   el('pages').hidden=total<2
   el('page').value=page
   el('total').textContent=el('page').max=total
@@ -315,6 +455,7 @@ function showPage(n,update=true) {
   if (update) updateAddress()
 }
 function jump(n) {
+  flushCatalogue()
   if (networkDay!==siteNetwork.day() || items.some(s=>!fresh(s))) filter(featured,n)
   else showPage(n)
   el('browse').scrollIntoView()
@@ -328,6 +469,7 @@ function init() {
   circles=createCircles()
   stream=createStream()
   el('random').onclick=()=>{
+    flushCatalogue()
     if (networkDay!==siteNetwork.day() || items.some(s=>!fresh(s))) { filter(); return }
     if (seen.size===items.length) seen=new Set([featured.host])
     const pool=items.filter(s=>!seen.has(s.host))
@@ -344,6 +486,7 @@ function init() {
   el('q').oncompositionend=()=>filter()
   el('q').onkeydown=e=>{ if(e.key==='Enter' && featured && !e.isComposing) focusSpot() }
   el('lang').onchange=el('source').onchange=()=>filter()
+  el('net').onfocus=flushCatalogue
   el('net').onchange=()=>{
     siteNetwork.remember(el('net').value)
     filter()
@@ -363,12 +506,13 @@ function init() {
   window.addEventListener('hashchange',restore)
   const refresh=()=>{
     if (circles.inHub) circles.renderHub()
-    else if(networkDay!==siteNetwork.day() || all.some(s=>!fresh(s))) filter(featured,page)
+    else if(networkDay!==siteNetwork.day() || catalogue.some(s=>!fresh(s))) filter(featured,page)
   }
   window.addEventListener('pageshow',refresh)
   document.addEventListener('visibilitychange',refresh)
   restore()
-  warmTerms()
+  if (pendingRows) scheduleCatalogue()
+  else if (webshowSites.length<=seedSize) warmTerms()
 }
 // Build the search terms in small slices while the page is idle, so the first
 // keystroke does not pay for the whole catalogue at once.
@@ -376,9 +520,9 @@ function warmTerms() {
   const idle = window.requestIdleCallback ? fn => requestIdleCallback(fn,{timeout:500}) : fn => setTimeout(fn,80)
   let next = 0
   const step = () => {
-    const end = Math.min(all.length, next + 1200)
-    for (; next < end; next++) if (all[next]) termsOf(all[next])
-    if (next < all.length) idle(step)
+    const end = Math.min(catalogue.length, next + 1200)
+    for (; next < end; next++) if (catalogue[next]) termsOf(catalogue[next])
+    if (next < catalogue.length) idle(step)
   }
   idle(step)
 }

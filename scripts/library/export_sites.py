@@ -79,7 +79,8 @@ def order(sites):
             require(ref == "")
         keys.add(d)
         titles.add(title.casefold())
-        feature = guide_order[d] if note else 999
+        # Every guided site precedes plain sites in its topic, even past 999 guides.
+        feature = guide_order[d] if note else len(guide_order)
         # Stable order for rebuilds; never rank by third-party popularity.
         value = hashlib.sha256(d.encode()).digest()
         relevance = (
@@ -93,6 +94,8 @@ def order(sites):
         pools[cat].append((feature, -relevance, value, item))
     topics = list(dict.fromkeys(themes.values()))
     groups = [deque(sorted(pools[cat])) for cat in topics]
+    # The browser starts with 600 rows. Reserve six balanced rounds up front,
+    # then fill proportionally, keeping guide priority within every topic.
     for _ in range(6):
         for group in groups:
             if group:
