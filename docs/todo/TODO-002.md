@@ -2,7 +2,7 @@
 id: 2
 slug: explicit-html-slots
 title: 建立显式 HTML 插槽契约，消除 live/server.mjs 正则替换耦合
-status: READY
+status: DONE
 min_role: R1
 branch: task/todo-002-explicit-html-slots
 allow:
