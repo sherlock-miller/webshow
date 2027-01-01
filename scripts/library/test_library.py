@@ -9,6 +9,7 @@ from candidates import distinct, wander
 from network import classify, datasets, outcome
 from check import Skip, clean, extract, key
 from export_sites import OUT, load_public, order, write
+from discover_campuses import extract_friend_links, output_path
 from select_sites import blocked, evaluate, language, language_label, select
 
 
@@ -198,6 +199,52 @@ class Directory(unittest.TestCase):
                 self.assertNotIn(domain, domains)
                 self.assertFalse(blocked(domain))
                 domains.add(domain)
+
+
+class CampusDiscovery(unittest.TestCase):
+    def test_extract_friend_pages_and_public_hints(self):
+        source = """
+        <a href="/about">About</a>
+        <a href="/p/links/">友链</a>
+        <a href="/friends/">Friends</a>
+        <a href="/partners/">伙伴</a>
+        <ul><li><a href="https://student.dev/notes/">小林的笔记</a> · ZJU 课程手记</li></ul>
+        <a href="https://student.dev/duplicate/">重复域名</a>
+        <a href="https://known.dev/">已收录</a>
+        <a href="https://www.github.com/reader">社交平台</a>
+        <a href="https://bilibili.com/">视频平台</a>
+        <a href="https://github.io/">托管首页</a>
+        <a href="https://icp.gov.cn/">备案</a>
+        <a href="https://secret.dev/?token=example">临时链接</a>
+        <a href="http://plain.dev/">明文链接</a>
+        <a href="https://[broken/">无效链接</a>
+        <div hidden><a href="https://hidden.dev/">隐藏链接</a></div>
+        """
+        result = extract_friend_links("https://seed.dev/", source, {"known.dev"})
+        self.assertEqual(
+            result["friend_pages"],
+            ["https://seed.dev/p/links/", "https://seed.dev/friends/"],
+        )
+        self.assertEqual(result["candidates"], [{
+            "url": "https://student.dev/notes/",
+            "title_hint": "小林的笔记",
+            "school_clue": "小林的笔记 · ZJU 课程手记",
+        }])
+
+    def test_noindex_page_is_excluded(self):
+        source = '<meta name="robots" content="nofollow, noindex"><a href="https://student.dev/">笔记</a>'
+        self.assertEqual(
+            extract_friend_links("https://seed.dev/", source, set()),
+            {"friend_pages": [], "candidates": []},
+        )
+
+    def test_output_rejects_source_directories(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            output = root / ".verification" / "campuses.jsonl"
+            self.assertEqual(output_path(output, root), output.resolve())
+            with self.assertRaises(ValueError):
+                output_path(root / "scripts" / "campuses.jsonl", root)
 
 
 if __name__ == "__main__":
