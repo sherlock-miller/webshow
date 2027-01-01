@@ -9,6 +9,7 @@ import {
   findPerson,
   follow,
   discussion,
+  importSaves,
   interaction,
   manage,
   moderateComment,
@@ -188,6 +189,10 @@ export function createAPI(db, checks, config, githubFetch) {
       if (path === '/api/studio') {
         limit('submit:' + user.id, 12, 3600000)
         return submit(db, user, body, config.origin)
+      }
+      if (path === '/api/saves/import') {
+        limit('saves-import:' + user.id, 6, 10 * 60000)
+        return importSaves(db, user, body.urls)
       }
       if (path === '/api/notices/read') {
         db.prepare('UPDATE notices SET seen=1 WHERE user=? AND id<=?').run(user.id, positiveId(body.through))

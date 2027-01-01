@@ -224,3 +224,115 @@ test('首次 GitHub 登录免邀请码，防止跨会话，改名仍保留关注
   assert.equal(b.name,'@Campus-Y')
   assert.equal(db.prepare('SELECT count(*) n FROM users').get().n,1)
 })
+
+test('目录站点开放云收藏、取消收藏及作品转正时无缝迁移收藏', async (t) => {
+  const { client, account, db } = await fixture(t)
+  const guest = client()
+  const url = 'https://optical.toys/'
+  const site = await guest('directory?site=' + encodeURIComponent(url))
+  const path = 'works/' + site.id + '/'
+  const reader = await account('收藏读者')
+  const other = await account('同行读者')
+  const staff = await account('值班审核', 'admin')
+
+  await reader('works/dir-not-a-site/save', { on: true }, 404)
+  await reader('works/dir-not-a-site/save', { on: false }, 404)
+  await reader(path + 'save', { on: 'yes' }, 400)
+  assert(!db.prepare('SELECT id FROM works WHERE id=?').get(site.id))
+
+  const saved = await reader(path + 'save', { on: true })
+  assert.deepEqual(saved.saves, [site.id])
+  assert.deepEqual(saved.savedDirectory, [{ id: site.id, name: site.name, url: site.url }])
+  assert.deepEqual((await reader('session')).savedDirectory, [{ id: site.id, name: site.name, url: site.url }])
+
+  const removed = await reader(path + 'save', { on: false })
+  assert.deepEqual(removed.saves, [])
+  assert.deepEqual(removed.savedDirectory, [])
+
+  // Simulate an expired/unlisted dir-* row that the user had previously saved:
+  // savedDirectory skips it, while unsaving still cleanly deletes the user's reaction.
+  db.prepare(
+    "INSERT INTO works(id,url,data,kind,status,updated) VALUES('dir-expired','/#comments/dir-expired','{\"name\":\"旧站\"}','reader','active',1)"
+  ).run()
+  db.prepare("INSERT INTO reactions(user,work,kind,at) VALUES(?,'dir-expired','save',1)").run(reader.user.id)
+  assert.deepEqual((await reader('session')).savedDirectory, [])
+  const cleaned = await reader('works/dir-expired/save', { on: false })
+  assert(!cleaned.saves.includes('dir-expired'))
+
+  // Both users save the directory entry; when approved as a formal work, saves migrate without PK conflict.
+  await reader(path + 'save', { on: true })
+  await other(path + 'save', { on: true })
+  const { id } = await reader('studio', { ...example, url })
+  // Pre-seed a duplicate save on the new work id for `other` to verify INSERT OR IGNORE safety.
+  db.prepare("INSERT INTO reactions(user,work,kind,at) VALUES(?,?,'save',?)").run(other.user.id, id, Date.now())
+  await staff('works/' + id + '/review', { ...(await reader('studio')).items[0], ...approve })
+
+  assert(!db.prepare('SELECT id FROM works WHERE id=?').get(site.id))
+  const readerSession = await reader('session')
+  assert(readerSession.saves.includes(id))
+  assert(!readerSession.saves.includes(site.id))
+  assert.deepEqual(readerSession.savedDirectory, [])
+  const otherSession = await other('session')
+  assert(otherSession.saves.includes(id))
+  assert(!otherSession.saves.includes(site.id))
+})
+
+test('POST /api/saves/import 校验并批量导入本机收藏，过滤非法或未收录网址', async (t) => {
+  const { client, account, db } = await fixture(t)
+  const guest = client()
+  const reader = await account('导入读者')
+  const staff = await account('导入审核', 'admin')
+
+  await guest('saves/import', { urls: ['https://optical.toys/'] }, 401)
+  await reader('saves/import', { urls: 'not-an-array' }, 400)
+  await reader(
+    'saves/import',
+    { urls: Array.from({ length: 201 }, (_, i) => `https://a.example/${i}`) },
+    400
+  )
+
+  const dirUrl = 'https://optical.toys/'
+  const dirSite = await guest('directory?site=' + encodeURIComponent(dirUrl))
+
+  const activeUrl = example.url + 'import-active'
+  const { id: activeId } = await reader('studio', { ...example, url: activeUrl })
+  await staff('works/' + activeId + '/review', { ...(await reader('studio')).items[0], ...approve })
+
+  const withdrawnUrl = example.url + 'import-withdrawn'
+  const { id: withdrawnId } = await reader('studio', { ...example, url: withdrawnUrl })
+  await staff(
+    'works/' + withdrawnId + '/review',
+    { ...(await reader('studio')).items.find((item) => item.id === withdrawnId), ...approve }
+  )
+  await reader(
+    'works/' + withdrawnId + '/withdraw',
+    (await reader('studio')).items.find((item) => item.id === withdrawnId)
+  )
+
+  const beforeWorks = db.prepare('SELECT count(*) n FROM works').get().n
+  const imported = await reader('saves/import', {
+    urls: [
+      activeUrl,
+      dirUrl,
+      dirUrl,
+      withdrawnUrl,
+      'https://unlisted.example/',
+      'http://optical.toys/',
+      'https://user:pass@optical.toys/',
+      123,
+    ],
+  })
+
+  assert.equal(imported.imported, 2)
+  assert.equal(imported.skipped, 6)
+  assert(imported.saves.includes(activeId))
+  assert(imported.saves.includes(dirSite.id))
+  assert.deepEqual(imported.savedDirectory, [{ id: dirSite.id, name: dirSite.name, url: dirSite.url }])
+  // Only the valid directory placeholder row was added; no row created for unlisted external URLs.
+  assert.equal(db.prepare('SELECT count(*) n FROM works').get().n, beforeWorks + 1)
+  assert(!db.prepare('SELECT id FROM works WHERE url=?').get('https://unlisted.example/'))
+
+  const again = await reader('saves/import', { urls: [activeUrl, dirUrl] })
+  assert.equal(again.imported, 0)
+  assert.equal(again.skipped, 2)
+})
