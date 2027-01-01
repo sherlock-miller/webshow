@@ -45,17 +45,14 @@
       const entry = site.id === 'visit' ? current : featured
       if (site.id === 'visit') src.searchParams.set('pick',current.id)
       else src.searchParams.set('site',featured.host)
-      // The parent already holds the verified entry. Handing it over keeps the
-      // embedded page from downloading the whole catalogue for a single row.
-      const checked = entry?.checked || entry?.date
-      if (title && checked) {
-        src.searchParams.set('url',url)
-        src.searchParams.set('title',title)
-        src.searchParams.set('checked',checked)
-      }
       const frame = Object.assign(document.createElement('iframe'), {
         title:'站内评论 · ' + title, src:src.href, className:'thread-frame'
       })
+      // Scope this catalogue snapshot to this dialog and its original URL.
+      // A copied link carries only the public pick/site identifier.
+      Object.defineProperty(frame,'webshowEntry',{value:Object.freeze({
+        page:src.href, url:entry.url, title:entry.title, checked:entry.checked || entry.date
+      })})
       dialog.insertBefore(frame,dialog.querySelector('a'))
     }
     dialog.showModal()

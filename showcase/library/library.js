@@ -29,7 +29,8 @@ const normalize = s => s.normalize('NFKC').toLowerCase().trim()
 const expiryFor = date => {
   // Published dates are always YYYY-MM-DD, which is cheaper to read than Date.parse.
   const parts = /^(\d{4})-(\d\d)-(\d\d)$/.exec(date)
-  if (parts && +parts[2] >= 1 && +parts[2] <= 12 && +parts[3] >= 1 && +parts[3] <= 31)
+  // Date.UTC maps years 0–99 to 1900–1999. Keep those on the ISO parser.
+  if (parts && +parts[1] >= 100 && +parts[2] >= 1 && +parts[2] <= 12 && +parts[3] >= 1 && +parts[3] <= 31)
     return Date.UTC(+parts[1], +parts[2] - 1, +parts[3]) - 8 * 3600000 + 90 * 86400000
   return Date.parse(date + 'T00:00:00+08:00') + 90 * 86400000
 }

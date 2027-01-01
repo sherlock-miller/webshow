@@ -250,20 +250,22 @@
       $('links').append(link('打开原站 ↗',url.href))
       widget({mapping:'specific',term:'Webshow · ' + url.href,strict:'1'})
     }
-    // A same-origin parent is one of our own pages, which already verified the
-    // entry. Accepting it avoids loading the whole catalogue inside the frame.
-    // Any other caller still has to match the published directory.
+    // Only comments.js supplies a snapshot on the same-origin frame element.
+    // Never take the destination, title or verification date from the query.
     function handed() {
-      if (!inFrame) return null
-      try { if (window.parent.location.origin !== location.origin) return null } catch { return null }
-      const checked = params.get('checked')
-      const title = params.get('title')
-      if (!checked || !title || !/^20\d\d-\d\d-\d\d$/.test(checked)) return null
+      const frame = window.frameElement
+      if (!frame || location.href !== canonical.href) return null
       try {
-        const url = new URL(params.get('url'))
+        const parent = window.parent.location
+        const root = new URL(pick ? './' : './library/',location.href)
+        if (parent.origin !== location.origin ||
+            (parent.pathname !== root.pathname && parent.pathname !== root.pathname+'index.html')) return null
+        const entry = frame.webshowEntry
+        if (!entry || entry.page !== location.href || !entry.title || !entry.checked) return null
+        const url = new URL(entry.url)
         if (url.protocol !== 'https:' || url.username || url.password || url.port || url.search || url.hash) return null
         if (!pick && url.hostname.replace(/^www\./,'') !== host) return null
-        return {url:url.href, title:title.slice(0,300), checked}
+        return entry
       } catch { return null }
     }
     const entry = handed()
