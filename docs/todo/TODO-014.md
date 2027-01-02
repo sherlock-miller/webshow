@@ -2,7 +2,7 @@
 id: 14
 slug: live-unified-saves-ui
 title: 正式服前端跨视图统一收藏夹与一键导入合并本机游客收藏 UI
-status: PLANNED
+status: READY
 min_role: R2
 branch: task/todo-014-live-unified-saves-ui
 allow:

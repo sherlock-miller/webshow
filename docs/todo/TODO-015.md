@@ -2,7 +2,7 @@
 id: 15
 slug: dynamic-canonical-share-base
 title: 动态规范分享基址适配（消除硬编码 sherlock-miller.github.io 分享链接）
-status: READY
+status: DONE
 min_role: R2
 branch: task/todo-015-dynamic-canonical-share-base
 allow:

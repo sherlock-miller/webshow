@@ -2,7 +2,7 @@
 id: 21
 slug: cover-contract-renderer-and-binary-serving
 title: 四方静态封面契约升级、showcase/covers.js 共享渲染器与二进制分发底座
-status: PLANNED
+status: DONE
 min_role: R1
 branch: task/todo-021-cover-contract-renderer-and-binary-serving
 allow:

@@ -2,7 +2,7 @@
 id: 17
 slug: flow-cold-start-guide
 title: 连续逛首次冷启动「3 站微引导角标」与键盘/手势速查面板
-status: READY
+status: DONE
 min_role: R2
 branch: task/todo-017-flow-cold-start-guide
 allow:

@@ -2,7 +2,7 @@
 id: 20
 slug: offline-cover-collector
 title: 离线三阶封面采集与无头截图兜底引擎（collect-covers.mjs）
-status: READY
+status: DONE
 min_role: R2
 branch: task/todo-020-offline-cover-collector
 allow:

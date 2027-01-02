@@ -2,7 +2,7 @@
 id: 18
 slug: live-icp-footer-and-takedown
 title: 正式服 ICP 备案号页脚规范展示、撤下指引与外站跳转提示打磨
-status: READY
+status: DONE
 min_role: R2
 branch: task/todo-018-live-icp-footer-and-takedown
 allow:
