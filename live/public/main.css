@@ -4,9 +4,24 @@
   --serif:"Songti SC","Noto Serif CJK SC","Noto Serif SC","Source Han Serif SC","STZhongsong","SimSun",Georgia,serif;
   --sans:"PingFang SC","Hiragino Sans GB","Microsoft YaHei UI","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif;
   --mono:ui-monospace,"SF Mono",Consolas,"Liberation Mono",monospace;
-  --danger:#983f2b;
+  --danger:#983f2b; --copy:#33312b; --pending:#835000; --person-edge:#667565;
   color-scheme:light; color:var(--light); background:var(--paper);
   font:15px/1.5 var(--sans); -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+}
+/* Keep explicit choices stable; use the device preference only before a choice is saved. */
+:root[data-theme="dark"] {
+  --paper:#191a17; --panel:#242520; --line:#49493f; --rule:#f4efdf; --edge:#958f7f;
+  --light:#f4efdf; --mute:#c4bfaf; --accent:#abe49d; --green:#b9f783; --on-green:#14200e;
+  --danger:#ff9f87; --copy:#e4dfd1; --pending:#f0c879; --person-edge:#b5bda9;
+  color-scheme:dark; color:var(--light); background:var(--paper);
+}
+@media (prefers-color-scheme:dark) {
+  :root:not([data-theme]) {
+    --paper:#191a17; --panel:#242520; --line:#49493f; --rule:#f4efdf; --edge:#958f7f;
+    --light:#f4efdf; --mute:#c4bfaf; --accent:#abe49d; --green:#b9f783; --on-green:#14200e;
+    --danger:#ff9f87; --copy:#e4dfd1; --pending:#f0c879; --person-edge:#b5bda9;
+    color-scheme:dark; color:var(--light); background:var(--paper);
+  }
 }
 * { box-sizing:border-box }
 body,h1,h2,h3,p { margin:0 }
@@ -60,6 +75,7 @@ nav a { padding-block:10px; white-space:nowrap }
 nav a[aria-current],nav a:hover { color:var(--accent) }
 nav a[aria-current] { box-shadow:inset 0 -7px 0 var(--green) }
 .account { gap:12px; flex:none }
+.account select[data-appearance] { max-width:132px; min-height:38px; padding:6px 8px; border:1px solid var(--edge); border-radius:2px; background:var(--panel); color:var(--light) }
 #account { font-weight:500; min-width:80px; padding:8px 12px }
 #account span { text-overflow:ellipsis; white-space:nowrap; overflow:hidden; max-width:105px }
 #notices { position:relative; padding-inline:5px }
@@ -102,7 +118,7 @@ aside { display:flex; flex-direction:column; min-width:0; padding:24px clamp(22p
 .tags { gap:8px }
 .tags .muted { font-size:12px }
 .tag { display:inline-block; padding:2px 7px; border-radius:2px; color:var(--accent); border:1px solid currentColor; font-size:12px; line-height:1.65; overflow-wrap:anywhere }
-.tag.pending { color:#835000 }
+.tag.pending { color:var(--pending) }
 .tag.changes,.tag.paused { color:var(--danger) }
 .tag.withdrawn { color:var(--mute) }
 #more { min-height:33px; width:30px }
@@ -110,7 +126,7 @@ aside { display:flex; flex-direction:column; min-width:0; padding:24px clamp(22p
 #name { font-size:clamp(24px,2.5vw,33px); margin:14px 0 6px; text-wrap:pretty }
 #author { overflow-wrap:anywhere; gap:8px }
 #discuss { margin-left:auto; color:var(--accent); font-weight:600; font-size:13px; gap:5px; min-height:33px }
-.person-name { font-size:14px; font-weight:650; color:var(--light); text-decoration:underline; text-underline-offset:4px; text-decoration-color:#667565 }
+.person-name { font-size:14px; font-weight:650; color:var(--light); text-decoration:underline; text-underline-offset:4px; text-decoration-color:var(--person-edge) }
 .person-name:hover { color:var(--accent) }
 .follow { display:inline-flex; align-items:center; justify-content:center; gap:3px; border-radius:2px; border:1px solid var(--rule); min-height:32px; padding:5px 13px; background:var(--green); color:var(--on-green); font-weight:600; font-size:13px; white-space:nowrap }
 .follow svg { width:14px; height:14px }
@@ -128,7 +144,7 @@ aside { display:flex; flex-direction:column; min-width:0; padding:24px clamp(22p
 .circle-cover:hover strong { color:var(--accent) }
 .circle-cover .muted { overflow-wrap:anywhere }
 .circle-cover .notes::after { font-size:10px }
-#description { font-size:16px; color:#33312b; margin:16px 0 12px; line-height:1.85 }
+#description { font-size:16px; color:var(--copy); margin:16px 0 12px; line-height:1.85 }
 .try { font-size:14px; color:var(--mute); margin-bottom:24px; line-height:1.75 }
 .try span { color:var(--accent); font-weight:700; margin-right:8px }
 .try p { display:inline }
@@ -289,6 +305,7 @@ input[type="checkbox"] { flex:none; height:17px; width:17px; margin:3px 0 0; acc
   .tiles { grid-template-columns:repeat(2,minmax(0,1fr)) }
   .saved-directory-grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
   .account { gap:6px }
+  .account select[data-appearance] { max-width:112px; min-height:34px; padding:5px }
   .top { gap:14px }
   nav { column-gap:14px }
   main { padding-block:28px 40px }
