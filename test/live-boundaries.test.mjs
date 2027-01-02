@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
-import { fixture, example, approve } from './live-helper.mjs'
+import { fixture, example, approve, temp } from './live-helper.mjs'
 import {
   externalURL,
   publicAddress,
@@ -307,4 +307,96 @@ test('正式服务 · 操作必须来自本站，正式入口无演示发布和�
   assert.match(res.headers.get('content-security-policy'), /frame-ancestors 'none'/)
   assert.equal(res.headers.get('referrer-policy'), 'no-referrer')
   assert.equal((await fetch(origin, { headers: { 'If-None-Match': res.headers.get('etag') } })).status, 304)
+})
+
+test('运维状态 · status 输出健康巡检摘要、积压与告警并在备份后自动消除过期告警', async (t) => {
+  const { db, dir, account } = await fixture(t)
+  const backupDir = temp(t)
+  const member = await account('巡检读者')
+  const staff = await account('巡检管理', 'admin')
+  const memberId = db.prepare('SELECT id FROM users WHERE name=?').get('巡检读者').id
+
+  // 1 条待审投稿
+  await member('studio', { ...example, name: '待审站点', url: 'https://pending.school.edu.cn/' })
+
+  // 准备 2 条在架外站分别模拟临期（80 天前复核）与巡检异常/变动
+  const extra = await member('studio', {
+    ...example,
+    name: '异常外站',
+    url: 'https://failing.school.edu.cn/',
+  })
+  const extraItem = (await member('studio')).items.find((item) => item.id === extra.id)
+  await staff('works/' + extra.id + '/review', { ...extraItem, ...approve })
+
+  const activeWorks = db.prepare("SELECT id FROM works WHERE status='active' AND kind!='lab' ORDER BY id").all()
+  assert(activeWorks.length >= 2)
+  const expiringWorkId = activeWorks[0].id
+  const failingWorkId = extra.id
+
+  const now = Date.now()
+  db.prepare('UPDATE works SET reviewed=? WHERE id=?').run(now - 80 * DAY, expiringWorkId)
+  db.prepare('UPDATE works SET failures=2,changed=1 WHERE id=?').run(failingWorkId)
+
+  // 1 条待审评论、1 条未处理反馈、1 条待确认认领
+  const secretComment = '待审评论隐私正文-SECRET'
+  const secretReport = '反馈隐私详情-SECRET'
+  const secretToken = 'webshow-claim-secret-token'
+  db.prepare("INSERT INTO comments(user,work,body,at,status) VALUES(?,?,?,?,'pending')").run(
+    memberId,
+    expiringWorkId,
+    secretComment,
+    now
+  )
+  db.prepare('INSERT INTO reports(user,work,at,note) VALUES(?,?,?,?)').run(
+    memberId,
+    expiringWorkId,
+    now,
+    secretReport
+  )
+  db.prepare('INSERT INTO claims(work,user,token,expires,proved) VALUES(?,?,?,?,?)').run(
+    expiringWorkId,
+    memberId,
+    secretToken,
+    now + DAY,
+    now - 1000
+  )
+
+  // 设置 40 小时前的过期备份时间戳与 15 分钟前的巡检心跳
+  db.prepare("INSERT OR REPLACE INTO maintenance(key,value) VALUES('backup',?)").run(now - 40 * 3600000)
+  db.prepare("INSERT OR REPLACE INTO maintenance(key,value) VALUES('tick',?)").run(now - 15 * 60000)
+
+  const status = await runAdmin(['status'], dir)
+  assert.equal(status.integrity, 'ok')
+  assert.equal(typeof status.time, 'number')
+  assert(Array.isArray(status.users) && status.users.length > 0)
+  assert(Array.isArray(status.works) && status.works.length > 0)
+  assert(Array.isArray(status.maintenance) && status.maintenance.length >= 2)
+
+  assert.deepEqual(status.health.pending, {
+    works: 1,
+    comments: 1,
+    reports: 1,
+    claims: 1,
+  })
+  assert.equal(status.health.expiringSoon, 1)
+  assert.equal(status.health.failingChecks, 1)
+  assert.equal(status.health.changedWorks, 1)
+  assert(status.health.backupAgeHours >= 39.9 && status.health.backupAgeHours <= 40.5)
+  assert(status.health.tickAgeMinutes >= 14.9 && status.health.tickAgeMinutes <= 15.5)
+  assert.deepEqual(status.health.alerts, [
+    'BACKUP_STALE',
+    'UNRESOLVED_REPORTS',
+    'WORKS_EXPIRING_SOON',
+    'CHECKS_FAILING',
+  ])
+
+  const serialized = JSON.stringify(status)
+  for (const sensitive of [secretComment, secretReport, secretToken, '巡检读者', '巡检管理']) {
+    assert(!serialized.includes(sensitive))
+  }
+
+  await runAdmin(['backup', backupDir], dir)
+  const afterBackup = await runAdmin(['status'], dir)
+  assert(!afterBackup.health.alerts.includes('BACKUP_STALE'))
+  assert(afterBackup.health.backupAgeHours !== null && afterBackup.health.backupAgeHours < 1)
 })
