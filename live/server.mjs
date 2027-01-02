@@ -69,6 +69,14 @@ export function adaptShowcaseHTML(file, html) {
   function broken() {
     throw new Error('Showcase HTML slot contract broken in ' + file)
   }
+  // The public meta policy also applies alongside our HTTP header. Only the
+  // account copy needs to call the same-origin session and bookmark APIs.
+  const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none';`
+  const start = html.indexOf(policy)
+  const end = html.indexOf('">', start)
+  if (start < 0 || start !== html.lastIndexOf(policy) || end < 0 || end > html.indexOf('</head>') ||
+      /connect-src/i.test(html.slice(start, end))) broken()
+  html = html.replace(policy, policy + " connect-src 'self';")
   function marker(name) {
     const token = '<!--webshow:' + name + '-->'
     const start = html.indexOf(token)

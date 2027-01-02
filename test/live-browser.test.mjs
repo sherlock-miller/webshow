@@ -327,6 +327,10 @@ test('目录插槽 · 可修改公开版文案及属性，缺失、重复、错�
       message: 'Showcase HTML slot contract broken in ' + file,
     })
     const live = adapt(html)
+    assert.doesNotMatch(html, /connect-src/i)
+    assert.match(live, /default-src 'none'; connect-src 'self'; style-src 'self';/)
+    reject(html.replace("default-src 'none';", "default-src 'none'; connect-src *;"))
+    reject(html.replace("default-src 'none';", "default-src 'self';"))
     assert.match(html, /community\.html/)
     assert.match(html, /comments\.js/)
     assert.doesNotMatch(html, /\/directory\.(js|css)/)
@@ -633,4 +637,79 @@ test('正式页面 · 外部作品动态封面真实加载、零外网请求、l
   await p.reload()
   await visible(p.locator('#frame .external .poster-copy'))
   assert.equal(await p.locator('#frame img.cover-img').count(), 0)
+})
+
+test('正式页面 · 网站库云收藏同步到收藏页并支持取消收藏与无溢出展示', { timeout: 60000 }, async (t) => {
+  const { origin, account } = await fixture(t)
+  const create = await browser(t)
+  const reader = await account('云收藏读者')
+  const p = await create(390)
+  const [name, value] = reader.state.cookie.split('=')
+  await p.context().addCookies([{ name, value, url: origin }])
+
+  const sessionReady = p.waitForResponse((r) => r.url().endsWith('/api/session') && r.status() === 200)
+  await p.goto(origin + '/showcase/library/index.html')
+  await sessionReady
+  await visible(p.locator('#bookmark'))
+  const siteTitle = (await p.locator('#title').textContent()).trim()
+  const siteUrl = await p.locator('#open').getAttribute('href')
+  await p.locator('#bookmark').click()
+  await visible(p.locator('#bookmark[aria-pressed="true"]'))
+
+  assert.equal(await p.evaluate(() => localStorage.getItem('webshow-library-saves-v1')), null)
+  await p.reload()
+  await visible(p.locator('#bookmark[aria-pressed="true"]'))
+  await p.goto(origin + '/#saved')
+  const dirSection = p.locator('#saved-directory')
+  await visible(dirSection)
+  await visible(dirSection.getByText(siteTitle, { exact: true }))
+  assert.equal(await dirSection.getByRole('link', { name: '打开原站' }).getAttribute('href'), siteUrl)
+  for (const width of [390, 320, 768, 1707]) {
+    await p.setViewportSize({ width, height: 860 })
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+  }
+  for (const label of ['导出收藏', '导出书签 HTML']) {
+    const download = p.waitForEvent('download')
+    await get(p, label).click()
+    const content = await readFile(await (await download).path(), 'utf8')
+    if (label === '导出收藏') assert.equal(JSON.parse(content)[0].url, siteUrl)
+    else assert.ok(content.includes('HREF="' + siteUrl.replaceAll('&', '&amp;') + '"'))
+  }
+
+  await get(dirSection, '取消收藏').click()
+  await dirSection.waitFor({ state: 'hidden' })
+  await p.reload()
+  await visible(p.getByText('还没有收藏。点击作品旁的书签，留到下次看。'))
+})
+
+test('正式页面 · 游客本机收藏登录后一键导入合并并持久化', { timeout: 60000 }, async (t) => {
+  const { origin, account } = await fixture(t)
+  const create = await browser(t)
+  const p = await create(1280)
+
+  await p.goto(origin + '/showcase/index.html')
+  await visible(p.locator('#save'))
+  const pickTitle = (await p.locator('#heading').textContent()).trim()
+  await p.locator('#save').click()
+  await visible(p.locator('#save[aria-pressed="true"]'))
+  await p.goto(origin + '/showcase/library/index.html')
+  await visible(p.locator('#bookmark'))
+  const libraryUrl = await p.locator('#open').getAttribute('href')
+  await p.locator('#bookmark').click()
+  await visible(p.locator('#bookmark[aria-pressed="true"]'))
+
+  const reader = await account('导入云读者')
+  const [name, value] = reader.state.cookie.split('=')
+  await p.context().addCookies([{ name, value, url: origin }])
+  await p.goto(origin + '/#saved')
+
+  const importBtn = get(p, '导入本机收藏')
+  await visible(importBtn)
+  await importBtn.click()
+  await visible(p.locator('#saved-directory').getByText(pickTitle, { exact: true }))
+  await importBtn.waitFor({ state: 'hidden' })
+
+  await p.reload()
+  await visible(p.locator('#saved-directory').getByText(pickTitle, { exact: true }))
+  assert.ok((await p.locator('#saved-directory a[target="_blank"]').evaluateAll(links => links.map(a => a.href))).includes(libraryUrl))
 })
