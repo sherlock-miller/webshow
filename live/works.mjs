@@ -170,6 +170,75 @@ export function publicWork(db, id) {
   )
 }
 
+export function grantCreatorQuota(db, userId) {
+  if (!userId) return false
+  db.prepare('INSERT OR IGNORE INTO creator_profiles(user) VALUES(?)').run(userId)
+  const updated = db
+    .prepare(
+      'UPDATE creator_profiles SET invite_quota=invite_quota+3, quota_granted=1 WHERE user=? AND quota_granted=0'
+    )
+    .run(userId)
+  if (updated.changes > 0) {
+    logEvent(db, null, '授予同行邀请配额', String(userId), '3')
+    notify(db, userId, '恭喜作品过审，你已获得 3 枚同行邀请码配额，可在「朋友/个人资料」中签发。')
+    return true
+  }
+  return false
+}
+
+export function syncCreatorQuota(db, userId) {
+  if (!userId) return false
+  const profile = db.prepare('SELECT quota_granted FROM creator_profiles WHERE user=?').get(userId)
+  if (profile?.quota_granted) return false
+  const now = Date.now()
+  const eligible = db
+    .prepare(
+      `SELECT 1 FROM works WHERE owner=? AND (
+        (kind='author' AND status='active') OR verified_until>?
+      ) LIMIT 1`
+    )
+    .get(userId, now)
+  if (!eligible) return false
+  return db.isTransaction ? grantCreatorQuota(db, userId) : atomic(db, () => grantCreatorQuota(db, userId))
+}
+
+export function creatorWorks(db, userId, origin) {
+  const now = Date.now()
+  return db
+    .prepare(
+      `SELECT w.id,url,data,kind,rev,reviewed,verified_until,
+    (SELECT count(*) FROM reactions WHERE work=w.id AND kind='like') AS likes,
+    (SELECT count(*) FROM comments WHERE work=w.id AND status='active') AS replies
+    FROM works w
+    WHERE w.owner=? AND w.status='active' AND w.kind='author' AND w.reviewed>?
+    ORDER BY w.reviewed DESC,w.rowid`
+    )
+    .all(userId, now - REVIEW_LIFE)
+    .map((row) => {
+      const data = workData(row)
+      const cover = normalizeCover(data.cover)
+      return {
+        id: row.id,
+        ...data,
+        cover: cover
+          ? {
+              kind: cover.kind,
+              url: '/media/covers/works/' + cover.file,
+              bg: cover.bg,
+              captured: cover.captured,
+            }
+          : null,
+        external: true,
+        url: new URL(row.url, origin).href,
+        version: row.rev,
+        reviewed: row.reviewed,
+        verified: row.verified_until > now,
+        likes: row.likes,
+        replies: row.replies,
+      }
+    })
+}
+
 export function feed(db, origin) {
   return db
     .prepare(
@@ -377,6 +446,9 @@ export function reviewWork(db, id, user, body) {
       SELECT ?, f.follower, '你关注的作者发布了新作品。', ?
       FROM follows f JOIN users u ON u.id=f.follower AND u.state='active'
       WHERE f.target=?`).run(now, id, work.owner)
+  }
+  if (work.kind === 'author' && work.owner) {
+    grantCreatorQuota(db, work.owner)
   }
   return record(db, id, user.id, work.reviewed ? '复审通过' : '审核通过', note)
 }

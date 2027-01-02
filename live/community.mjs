@@ -1,6 +1,6 @@
 import { DAY, fail, logEvent, notify } from './db.mjs'
-import { input, reviewer, admin, issueInvite, setAccess } from './auth.mjs'
-import { publicWork, reviewQueue } from './works.mjs'
+import { input, reviewer, admin, issueInvite, setAccess, username } from './auth.mjs'
+import { creatorWorks, publicWork, reviewQueue, syncCreatorQuota } from './works.mjs'
 import { directoryWork, resolveSaveTarget, savedDirectoryEntry } from './directory.mjs'
 
 export function positiveId(value) {
@@ -39,6 +39,134 @@ export function importSaves(db, user, urls) {
     else skipped++
   }
   return { imported, skipped, ...preferences(db, user) }
+}
+
+export function profileSummary(db, user) {
+  if (!user) return null
+  syncCreatorQuota(db, user.id)
+  const row = db
+    .prepare('SELECT bio,pending_bio,campus,featured_work,invite_quota FROM creator_profiles WHERE user=?')
+    .get(user.id)
+  return {
+    bio: row?.bio ?? '',
+    pendingBio: row?.pending_bio ?? null,
+    campus: row?.campus ?? '',
+    featuredWork: row?.featured_work ?? null,
+    inviteQuota: row?.invite_quota ?? 0,
+  }
+}
+
+export function publicProfile(db, name, viewer, origin) {
+  const validName = username(name)
+  const user = db
+    .prepare(
+      `SELECT u.id,u.name,g.login AS github FROM users u
+       LEFT JOIN github_profiles g ON g.user=u.id
+       WHERE u.name=? AND u.state='active'`
+    )
+    .get(validName)
+  if (!user) fail(404, '创作者不存在或暂不可用。')
+  const self = viewer?.id === user.id
+  if (self) syncCreatorQuota(db, user.id)
+  const row = db
+    .prepare('SELECT bio,pending_bio,campus,featured_work,invite_quota FROM creator_profiles WHERE user=?')
+    .get(user.id)
+  const works = creatorWorks(db, user.id, origin)
+  const featuredWork =
+    row?.featured_work && works.some((w) => w.id === row.featured_work) ? row.featured_work : null
+  const result = {
+    id: user.id,
+    name: user.name,
+    github: user.github ?? null,
+    bio: row?.bio ?? '',
+    campus: row?.campus ?? '',
+    featuredWork,
+    works,
+  }
+  if (self) {
+    result.pendingBio = row?.pending_bio ?? null
+    result.inviteQuota = row?.invite_quota ?? 0
+  }
+  return result
+}
+
+export function updateProfile(db, user, body) {
+  syncCreatorQuota(db, user.id)
+  db.prepare('INSERT OR IGNORE INTO creator_profiles(user) VALUES(?)').run(user.id)
+  const current = db.prepare('SELECT * FROM creator_profiles WHERE user=?').get(user.id)
+  let bio = current.bio
+  let pendingBio = current.pending_bio
+  let bioUpdated = current.bio_updated
+  let campus = current.campus
+  let featuredWork = current.featured_work
+  const now = Date.now()
+  if (body.bio !== undefined) {
+    if (typeof body.bio !== 'string') fail(400, '请填写有效的个人简介，最多 160 个字符。')
+    if (body.bio.trim() === '') {
+      bio = ''
+      pendingBio = null
+      bioUpdated = now
+    } else {
+      const nextBio = input(body.bio, '个人简介', 160)
+      if (nextBio === current.bio) {
+        pendingBio = null
+      } else {
+        pendingBio = nextBio
+        bioUpdated = now
+      }
+    }
+  }
+  if (body.campus !== undefined) {
+    if (body.campus === null || (typeof body.campus === 'string' && body.campus.trim() === '')) {
+      campus = ''
+    } else {
+      campus = input(body.campus, '高校标签', 24)
+    }
+  }
+  if (body.featuredWork !== undefined) {
+    if (body.featuredWork === null || body.featuredWork === '') {
+      featuredWork = null
+    } else {
+      const workId = input(body.featuredWork, '代表作', 80)
+      const owned = db
+        .prepare("SELECT id FROM works WHERE id=? AND owner=? AND status='active'")
+        .get(workId, user.id)
+      if (!owned) fail(400, '代表作必须为本人名下的在架作品。')
+      featuredWork = owned.id
+    }
+  }
+  db.prepare(
+    'UPDATE creator_profiles SET bio=?,pending_bio=?,bio_updated=?,campus=?,featured_work=? WHERE user=?'
+  ).run(bio, pendingBio, bioUpdated, campus, featuredWork, user.id)
+  logEvent(db, user.id, '更新个人资料', String(user.id))
+  return profileSummary(db, user)
+}
+
+export function reviewProfile(db, user, targetUserId, body) {
+  reviewer(user)
+  const id = positiveId(targetUserId)
+  if (id === user.id) fail(403, '请由其他审核员审核本人简介。')
+  const row = db
+    .prepare(
+      `SELECT p.user,p.pending_bio FROM creator_profiles p JOIN users u ON u.id=p.user
+       WHERE p.user=? AND u.state='active' AND p.pending_bio IS NOT NULL`
+    )
+    .get(id)
+  if (!row) fail(409, '该简介已处理或不存在待审内容。')
+  if (body.decision === 'approve') {
+    db.prepare('UPDATE creator_profiles SET bio=pending_bio,pending_bio=NULL WHERE user=?').run(id)
+    logEvent(db, user.id, '通过简介审核', String(id))
+    notify(db, id, '你的创作者简介已通过审核并公开展示。')
+    return { ok: true }
+  }
+  if (body.decision === 'reject') {
+    const reason = input(body.reason ?? body.note, '退回原因', 240)
+    db.prepare('UPDATE creator_profiles SET pending_bio=NULL WHERE user=?').run(id)
+    logEvent(db, user.id, '退回简介审核', String(id), reason)
+    notify(db, id, '你的创作者简介未通过审核。' + reason)
+    return { ok: true }
+  }
+  fail(400, '不支持的审核决定。')
 }
 
 export function circle(db, user) {
@@ -222,6 +350,14 @@ export function moderation(db, user) {
     FROM nominations WHERE status='pending' ORDER BY id LIMIT 100`
     )
     .all()
+  const profiles = db
+    .prepare(
+      `SELECT p.user AS userId,u.name,p.bio,p.pending_bio AS pendingBio,p.bio_updated AS updated,u.id=? AS self
+    FROM creator_profiles p JOIN users u ON u.id=p.user
+    WHERE p.pending_bio IS NOT NULL AND u.state='active'
+    ORDER BY p.bio_updated,p.user LIMIT 100`
+    )
+    .all(user.id)
   const events = db
     .prepare(
       `SELECT e.at,e.action,e.target,e.detail,u.name,json_extract(w.data,'$.name') AS title
@@ -235,6 +371,7 @@ export function moderation(db, user) {
     reports,
     claims,
     nominations,
+    profiles,
     events,
     maintenance: Object.fromEntries(
       db

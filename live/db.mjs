@@ -146,6 +146,19 @@ CREATE TABLE IF NOT EXISTS nominations (
   handled_at INTEGER
 ) STRICT;
 CREATE INDEX IF NOT EXISTS nominations_status ON nominations(status, id);
+CREATE TABLE IF NOT EXISTS creator_profiles (
+  user INTEGER PRIMARY KEY REFERENCES users,
+  bio TEXT NOT NULL DEFAULT '',
+  pending_bio TEXT,
+  bio_updated INTEGER NOT NULL DEFAULT 0,
+  campus TEXT NOT NULL DEFAULT '',
+  featured_work TEXT REFERENCES works ON DELETE SET NULL,
+  invite_quota INTEGER NOT NULL DEFAULT 0,
+  quota_granted INTEGER NOT NULL DEFAULT 0
+) STRICT;
+CREATE TRIGGER IF NOT EXISTS clear_creator_profile AFTER UPDATE OF state ON users WHEN NEW.state='deleted' BEGIN
+  DELETE FROM creator_profiles WHERE user=NEW.id;
+END;
 `
 
 const schema = `
