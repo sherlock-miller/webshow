@@ -29,10 +29,20 @@ function notify(text) {
 }
 
 let items = [], current, group = '全部', seen = new Set()
+const issueList = typeof editorialIssues !== 'undefined' && Array.isArray(editorialIssues) ? editorialIssues : []
+const issueMap = new Map(issueList.map(item => [item.id, item]))
+const defaultIssueId = issueList[0]?.id || 'vol-01'
+const pickIssue = p => (p.issue && issueMap.has(p.issue) ? p.issue : defaultIssueId)
+for (const issue of issueList) {
+  const option = document.createElement('option')
+  option.value = issue.id
+  option.textContent = issue.code + ' · ' + issue.title
+  $('issue').append(option)
+}
 const groups = ['全部', ...new Set(picks.map(p => p.category)), '收藏']
 const requested = () => picks.find(p => '#work-' + p.id === location.hash.split('&')[0])
 const recent = p => Date.now() < Date.parse(p.checked + 'T00:00:00+08:00') + 90 * 86400000
-const matches = p => recent(p) && (group === '全部' || group === p.category || group === '收藏' && saved.has(p.id))
+const matches = p => recent(p) && (!$('issue').value || pickIssue(p) === $('issue').value) && (group === '全部' || group === p.category || group === '收藏' && saved.has(p.id))
 const artwork = (element, pick, prefix) => {
   // Only internal geometric primitives from prints.js go into the SVG.
   element.innerHTML = printFor(pick.id, prefix)
@@ -51,6 +61,7 @@ for (const item of picks) {
   tile.onclick = () => show(item, { focus: true })
   tiles.set(item, tile)
 }
+$('issue').onchange = () => filter(group)
 $('net').onchange = () => {
   siteNetwork.remember($('net').value)
   filter(group)
@@ -69,9 +80,32 @@ for (const label of groups) {
   $('filters').append(button)
 }
 
-function filter(next, preferred = current, update = true, language = $('lang').value) {
+function renderIssueLead(issueId) {
+  const meta = issueId ? issueMap.get(issueId) : null
+  const leadEl = $('issueLead')
+  if (!meta) {
+    leadEl.hidden = true
+    leadEl.replaceChildren()
+    return
+  }
+  const heading = document.createElement('strong')
+  heading.textContent = meta.code + ' · ' + meta.title
+  const date = document.createElement('span')
+  date.className = 'issue-date'
+  date.textContent = meta.published.replaceAll('-', '.')
+  const text = document.createElement('span')
+  text.className = 'issue-lead-text'
+  text.textContent = meta.lead
+  leadEl.replaceChildren(heading, date, text)
+  leadEl.hidden = false
+}
+
+function filter(next, preferred = current, update = true, language = $('lang').value, issue = $('issue').value) {
   networkDay = siteNetwork.day()
   group = next
+  const nextIssue = issue && issueMap.has(issue) ? issue : ''
+  $('issue').value = nextIssue
+  renderIssueLead(nextIssue)
   const pool = picks.filter(matches)
   const net = $('net').value
   const eligible = pool.filter(p=>siteNetwork.matches(p,net))
@@ -116,6 +150,7 @@ function filter(next, preferred = current, update = true, language = $('lang').v
 }
 
 function address(hash) {
+  if ($('issue').value) hash += (hash?'&':'#')+'issue='+encodeURIComponent($('issue').value)
   if ($('net').value) hash += (hash?'&':'#')+'net='+$('net').value
   if ($('lang').value) hash += (hash?'&':'#')+'lang='+encodeURIComponent($('lang').value)
   try { history.replaceState(null, '', location.pathname + location.search + hash) } catch { /* local preview */ }
@@ -152,10 +187,13 @@ function openShared() {
   const p = requested()
   const params = new URLSearchParams(location.hash.slice(1))
   const lang = params.get('lang') || ''
+  const rawIssue = params.get('issue') || ''
+  const validIssue = issueMap.has(rawIssue) ? rawIssue : ''
+  const issue = p && recent(p) && validIssue && pickIssue(p) !== validIssue ? '' : validIssue
   if (['#join','#index'].includes(location.hash) && networkDay!==undefined) return
   siteNetwork.options($('net'),[],siteNetwork.restore(params,!!p))
-  if (p && recent(p)) filter('全部', p, false,lang)
-  else filter('全部', null, false,lang)
+  if (p && recent(p)) filter('全部', p, false, lang, issue)
+  else filter('全部', null, false, lang, issue)
   if (p && !recent(p)) notify('这件作品已暂停推荐，等待复核。')
   else if (!p && location.hash.startsWith('#work-')) notify('找不到这条推荐，请看看其他作品。')
   if (p) $('feature').scrollIntoView({block:'start'})

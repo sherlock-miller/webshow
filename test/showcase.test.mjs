@@ -412,3 +412,49 @@ test('封面目录校验与 live/server /media/covers 二进制同源分发', as
   assert.equal(staticCoverJs.headers.get('content-type'), 'text/javascript; charset=utf-8')
   await staticCoverJs.text()
 })
+
+test('选刊 · 期号归档系统（Vol.01 / Vol.02）卷首语与 #issue= 视图及旧链接兼容', async t => {
+  const p = await setup(t)
+  await p.goto(index)
+
+  const meta = await p.evaluate(() => {
+    const ids = editorialIssues.map(issue => issue.id)
+    const idSet = new Set(ids)
+    const invalid = picks.filter(item => !item.issue || !idSet.has(item.issue)).map(item => item.id)
+    const vol02Count = picks.filter(item => item.issue === 'vol-02' && recent(item)).length
+    return { ids, uniqueCount: idSet.size, invalid, vol02Count, totalCount: picks.filter(recent).length }
+  })
+  assert.equal(meta.ids.length, meta.uniqueCount)
+  assert.ok(meta.ids.includes('vol-01') && meta.ids.includes('vol-02'))
+  assert.deepEqual(meta.invalid, [])
+  assert.equal(meta.vol02Count, 6)
+  assert.ok(await p.locator('#issueLead').isHidden())
+
+  await p.goto(index + '#issue=vol-02')
+  await p.waitForFunction(() => $('issue').value === 'vol-02')
+  assert.ok(await p.locator('#issueLead').isVisible())
+  const leadText = await p.locator('#issueLead').innerText()
+  assert.match(leadText, /Vol\.02/)
+  assert.match(leadText, /课本上没法拖动的那张图/)
+  assert.equal(await p.locator('#cards button').count(), 6)
+  assert.equal(await p.locator('#number').innerText(), '01 / 06')
+
+  await p.setViewportSize({ width: 320, height: 840 })
+  assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+
+  await p.selectOption('#issue', '')
+  assert.ok(await p.locator('#issueLead').isHidden())
+  assert.equal(await p.locator('#cards button').count(), meta.totalCount)
+
+  await p.goto(index + '#work-astar&issue=vol-02')
+  await p.waitForFunction(() => $('issue').value === 'vol-02' && current?.id === 'astar')
+  assert.ok(await p.locator('#issueLead').isVisible())
+
+  await p.goto(index + '#work-moon')
+  await p.waitForFunction(() => $('issue').value === '' && current?.id === 'moon')
+  assert.ok(await p.locator('#issueLead').isHidden())
+
+  await p.goto(index + '#issue=invalid-999')
+  await p.waitForFunction(() => $('issue').value === '' && items.length === picks.filter(recent).length)
+  assert.ok(await p.locator('#issueLead').isHidden())
+})

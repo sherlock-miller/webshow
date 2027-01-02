@@ -72,11 +72,13 @@
     <section id="index" aria-labelledby="collection">
       <div class="index-head">
         <div class="index-title"><h2 id="collection">本期选刊</h2>
+          <select id="issue" aria-label="按期号筛选"><option value="">全部期号</option></select>
           <select id="net" aria-label="按网络条件筛选" aria-describedby="networkHint"></select>
           <select id="lang" aria-label="按语言筛选"><option value="">全部语言</option></select>
         </div>
         <div id="filters" role="group" aria-label="按主题筛选"></div>
       </div>
+      <p id="issueLead" class="issue-lead" hidden></p>
       <p id="networkHint" class="network-hint"></p>
       <p id="empty" hidden></p>
       <div id="cards"></div>
