@@ -2,7 +2,7 @@
 id: 41
 slug: creator-profiles-invites-backend
 title: creator_profiles 创作者资料、简介先审后发与 3 枚同行邀请配额后端
-status: PLANNED
+status: READY
 min_role: R1
 branch: task/todo-041-creator-profiles-invites-backend
 allow:

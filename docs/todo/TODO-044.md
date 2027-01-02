@@ -2,7 +2,7 @@
 id: 44
 slug: campus-batch3-expansion
 title: 大学圈第三批高校个人站核验扩充（新增 15 校达 30 校里程碑）与城市筛选优化
-status: READY
+status: DONE
 min_role: R2
 branch: task/todo-044-campus-batch3-expansion
 allow:

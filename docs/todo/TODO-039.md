@@ -2,7 +2,7 @@
 id: 39
 slug: expiring-renewal-ui
 title: 审核台「临期复核」分组与作者工作台一键申请续期 UI
-status: PLANNED
+status: READY
 min_role: R2
 branch: task/todo-039-expiring-renewal-ui
 allow:

@@ -2,7 +2,7 @@
 id: 38
 slug: expiring-renewal-backend
 title: 75 天临期预警通知、审核台临期队列与作者一键申请续期后端
-status: READY
+status: DONE
 min_role: R1
 branch: task/todo-038-expiring-renewal-backend
 allow:
