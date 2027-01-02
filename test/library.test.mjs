@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {createServer} from 'node:http'
 import {test} from 'node:test'
 import {readdir,readFile} from 'node:fs/promises'
 import {chromium} from 'playwright'
@@ -959,4 +960,145 @@ test('连续逛冷启动 3 站微引导与快捷键速查面板正常展示、�
   await p.locator('#flowGuide').waitFor({state:'visible'})
   await p.click('.flow-guide-close')
   assert.equal(await p.isVisible('#flowGuide'),false)
+})
+
+test('网站库、列表徽章与连续逛接入真实封面、品牌卡、坏图降级与零外联',async t=>{
+  const now=Date.now()
+  const freshEntries=entries.filter(row=>Date.parse(row[6]+'T00:00:00+08:00')+90*86400000>now).slice(0,5)
+  assert.equal(freshEntries.length,5)
+  const [siteOg,siteLogo,siteShot,siteBroken,siteExt]=freshEntries.map(row=>({
+    url:row[0],
+    host:new URL(row[0]).hostname.replace(/^www\./,'')
+  }))
+  const testCovers={
+    v:1,
+    base:'../covers/',
+    extBase:'',
+    items:{
+      [siteOg.url]:['og','1111111111111111.webp','#e8efe6','2027-01-01',0],
+      [siteLogo.url]:['logo','2222222222222222.webp','#f5f2ea','2027-01-01',0],
+      [siteShot.url]:['shot','3333333333333333.webp','#eef1f6','2027-01-01',0],
+      [siteBroken.url]:['og','4444444444444444.webp','#f5f2ea','2027-01-01',0],
+      [siteExt.url]:['og','5555555555555555.webp','#f5f2ea','2027-01-01',1]
+    }
+  }
+  const tinyWebp=Buffer.from('UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=','base64')
+  const showcaseRoot=new URL('../showcase/',import.meta.url)
+  const mimeTypes={
+    '.html':'text/html; charset=utf-8',
+    '.js':'application/javascript; charset=utf-8',
+    '.css':'text/css; charset=utf-8',
+    '.svg':'image/svg+xml',
+    '.txt':'text/plain; charset=utf-8',
+    '.webp':'image/webp'
+  }
+  const unexpectedExtRequests=[]
+  const server=createServer(async(req,res)=>{
+    const reqPath=new URL(req.url,'http://127.0.0.1').pathname
+    if (reqPath==='/library/covers-data.js') {
+      res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'})
+      res.end('const coversLibrary = '+JSON.stringify(testCovers))
+      return
+    }
+    if (['/covers/1111111111111111.webp','/covers/2222222222222222.webp','/covers/3333333333333333.webp'].includes(reqPath)) {
+      res.writeHead(200,{'Content-Type':'image/webp'})
+      res.end(tinyWebp)
+      return
+    }
+    if (reqPath==='/covers/4444444444444444.webp') {
+      res.writeHead(200,{'Content-Type':'image/webp'})
+      res.end(Buffer.from('not-a-valid-webp'))
+      return
+    }
+    if (reqPath.includes('5555555555555555')) {
+      unexpectedExtRequests.push(reqPath)
+      res.writeHead(404)
+      res.end()
+      return
+    }
+    const rel=reqPath.replace(/^\/+/,'')
+    if (rel.includes('..')) {
+      res.writeHead(403)
+      res.end()
+      return
+    }
+    try {
+      const fileUrl=new URL(rel,showcaseRoot)
+      const body=await readFile(fileUrl)
+      const ext=rel.slice(rel.lastIndexOf('.'))
+      res.writeHead(200,{'Content-Type':mimeTypes[ext] || 'application/octet-stream'})
+      res.end(body)
+    } catch {
+      res.writeHead(404)
+      res.end()
+    }
+  })
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
+  t.after(()=>server.close())
+  const {port}=server.address()
+  const baseUrl=`http://127.0.0.1:${port}/library/index.html`
+
+  const browser=await chromium.launch({channel:process.env.WEBSHOW_BROWSER_CHANNEL||undefined})
+  t.after(()=>browser.close())
+  const p=await browser.newPage({hasTouch:true})
+  p.setDefaultTimeout(7000)
+  const alerts=[]
+  p.on('pageerror',e=>alerts.push(e.message))
+  p.on('console',m=>{if(m.type()==='error') alerts.push(m.text())})
+  await p.context().route(/^https?:/,r=>{
+    const u=new URL(r.request().url())
+    if (u.hostname==='127.0.0.1' && Number(u.port)===port) return r.continue()
+    alerts.push(r.request().url())
+    return r.abort()
+  })
+  t.after(()=>assert.deepEqual(alerts,[]))
+
+  await p.setViewportSize({width:1280,height:800})
+  await p.goto(`${baseUrl}#site=${siteOg.host}`)
+  await p.locator('#art .site-cover--og img.site-cover-img').waitFor({state:'visible'})
+  assert.equal(await p.evaluate(()=>{
+    const img=document.querySelector('#art .site-cover--og img.site-cover-img')
+    return Boolean(img && img.complete && img.naturalWidth>0)
+  }),true)
+
+  await p.goto(`${baseUrl}#site=${siteLogo.host}`)
+  await p.locator('#art .site-cover--logo img.site-logo-img').waitFor({state:'visible'})
+  assert.match(await p.innerText('#art .site-logo-host'),new RegExp(siteLogo.host.replace(/\./g,'\\.')))
+  assert.equal(await p.evaluate(()=>{
+    const img=document.querySelector('#art .site-cover--logo img.site-logo-img')
+    const mini=document.querySelector('#grid .category .site-logo-mini')
+    return Boolean(img && img.complete && img.naturalWidth>0 && mini && mini.complete && mini.naturalWidth>0)
+  }),true)
+
+  await p.goto(`${baseUrl}#site=${siteShot.host}`)
+  await p.locator('#art .site-cover--shot img.site-cover-img').waitFor({state:'visible'})
+  assert.equal(await p.evaluate(()=>{
+    const img=document.querySelector('#art .site-cover--shot img.site-cover-img')
+    return Boolean(img && img.complete && img.naturalWidth>0)
+  }),true)
+
+  await p.goto(`${baseUrl}#site=${siteBroken.host}`)
+  await p.locator('#art svg').waitFor({state:'visible'})
+  assert.equal(await p.locator('#art .site-cover').count(),0)
+
+  await p.goto(`${baseUrl}#site=${siteExt.host}`)
+  await p.locator('#art svg').waitFor({state:'visible'})
+  assert.equal(await p.locator('#art .site-cover').count(),0)
+  assert.deepEqual(unexpectedExtRequests,[])
+
+  for (const vp of [{width:320,height:640},{width:390,height:844}]) {
+    await p.setViewportSize(vp)
+    await p.goto(`${baseUrl}#site=${siteShot.host}`)
+    await p.locator('#art .site-cover--shot img.site-cover-img').waitFor({state:'visible'})
+    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
+    const box=await p.locator('#art').boundingBox()
+    assert.ok(box && box.height>box.width/2.2)
+
+    await p.goto(`${baseUrl}#flow=1&site=${siteOg.host}`)
+    await p.locator('body.flow #art .site-cover--og img.site-cover-img').waitFor({state:'visible'})
+    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
+    assert.equal(await p.isVisible('#open'),true)
+    await p.click('#nextSite')
+    await p.locator('#spot').waitFor({state:'visible'})
+  }
 })

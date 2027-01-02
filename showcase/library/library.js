@@ -405,6 +405,14 @@ function validBookmarkUrl(value) {
     return /^https:\/\//i.test(value) && url.protocol === 'https:' && !url.username && !url.password
   } catch { return false }
 }
+function hasLogoCover(site) {
+  if (!site || typeof siteCover === 'undefined' || !siteCover.resolve(site)) return false
+  if (site.cover && site.cover.kind === 'logo') return true
+  if (typeof coversLibrary === 'undefined' || !coversLibrary || !coversLibrary.items) return false
+  const raw = coversLibrary.items[site.url]
+  if (!raw || typeof raw !== 'object') return false
+  return Array.isArray(raw) ? raw[0] === 'logo' : raw.kind === 'logo'
+}
 function show(s, artwork) {
   featured=s
   el('spot').hidden=!s
@@ -415,7 +423,10 @@ function show(s, artwork) {
     return
   }
   seen.add(s.host)
-  el('art').innerHTML=artwork || localArt(s,true)
+  const artHost=el('art')
+  const fallback=target=>{ target.innerHTML=artwork || localArt(s,true) }
+  if (typeof siteCover!=='undefined' && siteCover) siteCover.render(artHost,s,fallback,{eager:true})
+  else fallback(artHost)
   el('meta').textContent=s.topic+'  ·  '+siteLanguage.label(s.languages,el('lang').value)
   el('meta').title=s.languages.join('、')
   el('title').textContent=s.title
@@ -471,7 +482,14 @@ function card(s) {
   const box=node('article','entry')
   const head=node('div','head')
   const label=node('span','category')
-  label.innerHTML=localArt(s,false)
+  const fallbackMini=target=>{ target.innerHTML=localArt(s,false) }
+  if (hasLogoCover(s)) {
+    const badgeHost=node('span','category-art')
+    siteCover.render(badgeHost,s,fallbackMini,{compact:true})
+    label.append(badgeHost)
+  } else {
+    label.innerHTML=localArt(s,false)
+  }
   label.append(s.topic+' · '+siteLanguage.label(s.languages,el('lang').value))
   label.title=s.languages.join('、')
   const star=button('star','',()=>save(s))
