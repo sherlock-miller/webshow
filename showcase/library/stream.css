@@ -35,6 +35,10 @@ html:has(.flow) { scrollbar-gutter:auto; overflow:hidden }
 #scope, #hint, #tune { font-size:14px; color:var(--mute) }
 #scope { font-variant-numeric:tabular-nums; text-overflow:ellipsis; white-space:nowrap; overflow:hidden }
 #flowBar button { flex-shrink:0 }
+#flowBar { flex-wrap:wrap }
+#accountNav { display:flex; flex-wrap:wrap; gap:0 8px }
+#accountNav:empty { display:none }
+#flowBar select[data-appearance] { max-width:104px; min-height:36px; color:var(--light); background:var(--panel) }
 #flowBar button:hover, #signals button:hover, #backSite:enabled:hover { color:var(--accent) }
 .flow #spot {
   width:100%; min-height:0; max-height:720px; align-self:center; height:100%;
@@ -79,7 +83,8 @@ html:has(.flow) { scrollbar-gutter:auto; overflow:hidden }
   #flowCurrent { grid-column:2; grid-row:1 }
   #flowEdition { grid-column:3; grid-row:1 }
   #scope { grid-column:1 / 4; grid-row:2; min-width:0 }
-  #accountNav { grid-column:1; grid-row:3 }
+  #accountNav { grid-column:1 / -1; grid-row:4; justify-content:space-between }
+  #flowBar select[data-appearance] { grid-column:1; grid-row:3 }
   #flowBar #flowHelp { grid-column:2; grid-row:3; justify-self:end }
   #flowBar #tune { grid-column:3; grid-row:3; justify-self:end }
   #flowNav { min-height:52px; gap:4px; font-size:14px; padding:12px 0 }

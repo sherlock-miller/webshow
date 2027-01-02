@@ -21,6 +21,7 @@ test('连续逛首屏导航可见，网站库与选刊一步可达',async t=>{
   const page=await setup(t)
   await page.setViewportSize({width:390,height:844})
   await page.goto(index)
+  assert.equal(await page.locator('.brand').evaluate(a=>a.href),new URL('../',index).href)
   await page.click('#flowNavLink')
   await page.waitForSelector('#flowBar')
   for(const selector of ['#flowCurrent','#exitFlow','#flowEdition','#scope','#tune','#flowHelp','#backSite','#nextSite'])
@@ -41,9 +42,25 @@ test('连续逛首屏导航可见，网站库与选刊一步可达',async t=>{
 test('连续逛触屏布局在五档宽度无横向溢出，帮助面板不挡换站按钮',async t=>{
   const page=await setup(t)
   await page.goto(index+'#flow=1')
+  await page.evaluate(()=>{
+    const select=document.createElement('select')
+    select.dataset.appearance=''
+    select.add(new Option('跟随系统'))
+    document.querySelector('#flowBar').append(select)
+    for(const label of ['发现','收藏','投稿','账号']) {
+      const a=document.createElement('a')
+      a.textContent=label
+      a.href='#'
+      document.querySelector('#accountNav').append(a)
+    }
+  })
   for(const width of [320,390,768,1280,1707]) {
     await page.setViewportSize({width,height:700})
     const result=await page.evaluate(()=>({
+      unobstructed:[...document.querySelectorAll('#flowBar a,#flowBar select,#flowBar button')].every(el=>{
+        const r=el.getBoundingClientRect()
+        return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+      }),
       viewport:document.documentElement.scrollWidth<=innerWidth,
       controls:['flowBar','spot','flowNav'].every(id=>{
         const node=document.getElementById(id),r=node.getBoundingClientRect()
@@ -54,7 +71,7 @@ test('连续逛触屏布局在五档宽度无横向溢出，帮助面板不挡�
         return r.width>0 && r.height>0
       })
     }))
-    assert.deepEqual(result,{viewport:true,controls:true,visible:true},width+'px')
+    assert.deepEqual(result,{unobstructed:true,viewport:true,controls:true,visible:true},width+'px')
   }
   await page.setViewportSize({width:320,height:700})
   await page.click('#flowHelp')
