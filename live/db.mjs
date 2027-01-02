@@ -134,6 +134,18 @@ CREATE TRIGGER IF NOT EXISTS clear_social AFTER UPDATE OF state ON users WHEN NE
   DELETE FROM follows WHERE follower=NEW.id OR target=NEW.id;
   DELETE FROM github_profiles WHERE user=NEW.id;
 END;
+CREATE TABLE IF NOT EXISTS nominations (
+  id INTEGER PRIMARY KEY,
+  url TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '',
+  pitch TEXT NOT NULL,
+  campus_hint TEXT NOT NULL DEFAULT '',
+  submitted_at INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','promoted','dismissed')),
+  handled_by INTEGER REFERENCES users,
+  handled_at INTEGER
+) STRICT;
+CREATE INDEX IF NOT EXISTS nominations_status ON nominations(status, id);
 `
 
 const schema = `
@@ -218,6 +230,7 @@ export function cleanup(db, now = Date.now()) {
     db.prepare('DELETE FROM notices WHERE at<?').run(now - 90 * DAY)
     db.prepare('DELETE FROM visits WHERE day<?').run(Math.floor(now / DAY) - 90)
     db.prepare('DELETE FROM reports WHERE resolution IS NOT NULL AND at<?').run(now - 180 * DAY)
+    db.prepare("DELETE FROM nominations WHERE status!='pending' AND handled_at<?").run(now - 180 * DAY)
     db.prepare('UPDATE works SET hook=NULL,hook_until=NULL WHERE hook_until<=?').run(now)
     db.prepare('INSERT OR REPLACE INTO maintenance(key,value) VALUES(?,?)').run('cleanup', now)
   })

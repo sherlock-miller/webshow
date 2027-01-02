@@ -97,6 +97,68 @@ export function submit(db, user, body, origin) {
   return record(db, id, user.id, '提交审核')
 }
 
+export function nominate(db, body, origin) {
+  const url = externalURL(input(body.url, '公开页面地址', 2048))
+  if (!url || url.hostname === new URL(origin).hostname)
+    fail(400, '请使用公开的外站 HTTPS 链接，去掉临时授权参数。')
+  const pitch = input(body.pitch, '推荐看点', 200)
+  const title =
+    body.title === undefined || body.title === null || String(body.title).trim() === ''
+      ? ''
+      : input(body.title, '站名', 60)
+  const campusHint =
+    body.campusHint === undefined || body.campusHint === null || String(body.campusHint).trim() === ''
+      ? ''
+      : input(body.campusHint, '学校线索', 40)
+  if (db.prepare('SELECT id FROM works WHERE url=?').get(url.href)) {
+    fail(409, '此页面已有记录。')
+  }
+  if (db.prepare('SELECT id FROM nominations WHERE url=?').get(url.href)) {
+    fail(409, '此线索已收到，感谢分享。')
+  }
+  if (db.prepare("SELECT count(*) AS n FROM nominations WHERE status='pending'").get().n >= 500) {
+    fail(503, '线索池暂满，请稍后再试。')
+  }
+  db.prepare(
+    'INSERT INTO nominations(url,title,pitch,campus_hint,submitted_at) VALUES(?,?,?,?,?)'
+  ).run(url.href, title, pitch, campusHint, Date.now())
+  return { ok: true }
+}
+
+export function handleNomination(db, user, rawId, body) {
+  reviewer(user)
+  if (!Number.isSafeInteger(rawId) || rawId < 1) fail(400, '无效编号。')
+  const row = db.prepare("SELECT * FROM nominations WHERE id=? AND status='pending'").get(rawId)
+  if (!row) fail(409, '该线索已处理或不存在。')
+  const now = Date.now()
+  if (body.action === 'dismiss') {
+    db.prepare("UPDATE nominations SET status='dismissed',handled_by=?,handled_at=? WHERE id=?").run(
+      user.id,
+      now,
+      rawId
+    )
+    logEvent(db, user.id, '忽略线索', String(rawId))
+    return { ok: true }
+  }
+  if (body.action === 'promote') {
+    if (db.prepare('SELECT id FROM works WHERE url=?').get(row.url)) {
+      fail(409, '此页面已有记录。')
+    }
+    const workId = randomUUID()
+    db.prepare(
+      "INSERT INTO works(id,url,owner,kind,data,status,updated) VALUES(?,?,?,'reader',?,'pending',?)"
+    ).run(workId, row.url, user.id, details(body), now)
+    db.prepare("UPDATE nominations SET status='promoted',handled_by=?,handled_at=? WHERE id=?").run(
+      user.id,
+      now,
+      rawId
+    )
+    record(db, workId, user.id, '采纳线索送审')
+    return { ok: true, id: workId }
+  }
+  fail(400, '不支持的线索处理方式。')
+}
+
 export function publicWork(db, id) {
   return (
     db

@@ -488,3 +488,90 @@ test('作品动态封面 · 路径穿越防护、WebP 严格校验、权限撤�
   assert.equal((await author('works/' + id + '/cover/clear', { reason: '作者自行替换' })).ok, true)
   assert.equal(existsSync(diskFile), false)
 })
+
+test('好站线索投递箱 · 免登录投递限流排重、零公开读取与审核台采纳转稿交叉复核', async (t) => {
+  const { db, account, client } = await fixture(t)
+  const guest = client()
+  const member = await account('线索读者')
+  const staffA = await account('线索审核甲', 'reviewer')
+  const staffB = await account('线索审核乙', 'reviewer')
+
+  // 1. 免登录游客成功提交 2 条合法线索，重复提交与已收录作品 URL 返回 409
+  const firstUrl = 'https://nom-first.school.edu.cn/'
+  const secondUrl = 'https://nom-second.school.edu.cn/'
+  assert.deepEqual(
+    await guest('nominations', {
+      url: firstUrl,
+      title: '光学实验小站',
+      pitch: '拖动棱镜角度观察色散曲线变化',
+      campusHint: '浙江大学',
+    }),
+    { ok: true }
+  )
+  await guest('nominations', { url: firstUrl, pitch: '重复投递' }, 409)
+  assert.deepEqual(
+    await guest('nominations', { url: secondUrl, pitch: '点开时间轴试听合成器音效' }),
+    { ok: true }
+  )
+  const existingWork = db.prepare("SELECT url FROM works WHERE kind!='lab' LIMIT 1").get()
+  await guest('nominations', { url: existingWork.url, pitch: '已在库站点' }, 409)
+
+  // 2. 游客与普通会员零公开读取通道，也无权调用审核处理接口
+  await guest('nominations', undefined, 401)
+  await member('nominations', undefined, 404)
+  await guest('review', undefined, 401)
+  await member('review', undefined, 403)
+  await guest('review/nominations/1', { action: 'dismiss' }, 401)
+  await member('review/nominations/1', { action: 'dismiss' }, 403)
+
+  // 3. 审核员可见待处理线索，可忽略或采纳转稿，且采纳者不能自审通过
+  const queueBefore = await staffA('review')
+  assert.equal(queueBefore.nominations.length, 2)
+  const [firstNom, secondNom] = queueBefore.nominations
+  assert.equal(firstNom.url, firstUrl)
+  assert.equal(firstNom.title, '光学实验小站')
+  assert.equal(firstNom.campusHint, '浙江大学')
+
+  await staffA('review/nominations/' + secondNom.id, { action: 'dismiss' })
+  await staffA('review/nominations/' + secondNom.id, { action: 'dismiss' }, 409)
+
+  const promoted = await staffA('review/nominations/' + firstNom.id, {
+    ...example,
+    action: 'promote',
+    name: '光学实验小站',
+    author: 'nom-first.school.edu.cn',
+    description: '拖动棱镜角度观察色散曲线变化',
+  })
+  assert.equal(promoted.ok, true)
+  assert.ok(promoted.id)
+
+  const queueAfter = await staffA('review')
+  assert.equal(queueAfter.nominations.length, 0)
+  const promotedWork = queueAfter.works.find((w) => w.id === promoted.id)
+  assert.ok(promotedWork)
+  assert.equal(promotedWork.status, 'pending')
+  assert.equal(promotedWork.self, true)
+
+  // 采纳者本人不能自审通过（403），需另一名审核员批准
+  await staffA('works/' + promoted.id + '/review', { ...promotedWork, ...approve }, 403)
+  await staffB('works/' + promoted.id + '/review', { ...promotedWork, ...approve })
+  const feed = await guest('feed')
+  assert.ok(feed.sites.some((s) => s.id === promoted.id))
+
+  // 4. 独立实例校验非法 URL（HTTP / 内网 / 含凭据 / 同源）均返回 400，且同 IP 第 6 次投递触发 429
+  const fresh = await fixture(t)
+  const guest2 = fresh.client()
+  for (const bad of [
+    'http://campus.edu.cn/demo',
+    'https://127.0.0.1/demo',
+    'https://a:b@campus.edu.cn/demo',
+    fresh.origin + '/#discover',
+  ]) {
+    await guest2('nominations', { url: bad, pitch: '进去点一下按钮看动画' }, 400)
+  }
+  assert.deepEqual(
+    await guest2('nominations', { url: 'https://nom-fifth.school.edu.cn/', pitch: '第 5 次请求通过' }),
+    { ok: true }
+  )
+  await guest2('nominations', { url: 'https://nom-sixth.school.edu.cn/', pitch: '超限第 6 次触发 429' }, 429)
+})

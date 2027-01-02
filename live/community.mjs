@@ -216,6 +216,12 @@ export function moderation(db, user) {
     WHERE c.proved IS NOT NULL AND c.expires>? AND w.status IN ('active','paused') AND u.state='active'`
     )
     .all(Date.now())
+  const nominations = db
+    .prepare(
+      `SELECT id,url,title,pitch,campus_hint AS campusHint,submitted_at AS submittedAt
+    FROM nominations WHERE status='pending' ORDER BY id LIMIT 100`
+    )
+    .all()
   const events = db
     .prepare(
       `SELECT e.at,e.action,e.target,e.detail,u.name,json_extract(w.data,'$.name') AS title
@@ -228,6 +234,7 @@ export function moderation(db, user) {
     comments,
     reports,
     claims,
+    nominations,
     events,
     maintenance: Object.fromEntries(
       db
