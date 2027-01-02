@@ -63,6 +63,7 @@ html:has(.flow) { scrollbar-gutter:auto; overflow:hidden }
   .flow main { width:min(100% - 28px,540px) }
   .flow #spot { grid-template-columns:100%; grid-template-rows:minmax(94px,1fr) auto; max-height:950px }
   .flow #art { aspect-ratio:auto }
+  .flow #art:has(.site-cover) { aspect-ratio:auto; min-height:140px }
   .flow .copy { padding:20px 18px 10px }
   .flow #reason { font-size:12px; margin:0 0 8px }
   .flow .eyebrow { font-size:13px; margin-bottom:7px }

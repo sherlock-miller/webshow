@@ -234,8 +234,21 @@ function createStream() {
       remove(featured)
     }
     const site = after.at(-1) || pick()
-    // Only prepare first-party artwork. Never fetch a candidate URL or its favicon.
-    pending = site && {site, art:localArt(site,true)}
+    let resolvedCover = null
+    if (site && typeof siteCover !== 'undefined' && siteCover) {
+      resolvedCover = siteCover.resolve(site)
+      // Only pre-warm strictly same-origin local covers. Never touch third-party hosts.
+      if (resolvedCover && typeof Image !== 'undefined') {
+        try {
+          const resolvedUrl = new URL(resolvedCover, location.href)
+          if (resolvedUrl.protocol === location.protocol && (location.protocol === 'file:' || resolvedUrl.origin === location.origin)) {
+            new Image().src = resolvedCover
+          }
+        } catch {}
+      }
+    }
+    // Only prepare first-party artwork when there is no same-origin cover.
+    pending = site && {site, art: resolvedCover ? '' : localArt(site,true)}
     el('backSite').disabled = !before.length
     el('nextSite').disabled = !pending
     el('less').disabled = total < 2
