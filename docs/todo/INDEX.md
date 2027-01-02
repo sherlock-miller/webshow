@@ -58,7 +58,7 @@
 | **待办 40** | **`DONE`** | **`R2`** | `F8.3` | [`TODO-040` · 审核台集成变更复审对比摘要视图与标准化双项核验快捷批注](./TODO-040.md)（合入 `d4f5573`） | `live/public/review.js`, `live/public/main.css`, `test/live-browser.test.mjs` | [039](./TODO-039.md) 已合入 |
 | **待办 41** | **`DONE`** | **`R1`** | `F7.1` | [`TODO-041` · `creator_profiles` 创作者资料、简介先审后发与 3 枚同行邀请配额后端](./TODO-041.md)（合入 `a5bcf52`） | `live/db.mjs`, `live/auth.mjs`, `live/works.mjs`, `live/community.mjs`, `live/api.mjs`, `test/live.test.mjs` | [038](./TODO-038.md) |
 | **待办 42** | **`DONE`** | **`R1`** | `F7.2` | [`TODO-042` · 云同步个人圈子与「站长邻站书单（collections）」先审后发后端](./TODO-042.md)（合入 `a8a05f0`） | `live/db.mjs`, `live/community.mjs`, `live/api.mjs`, `test/live-circle.test.mjs` | [041](./TODO-041.md) |
-| **待办 43** | **`READY`** | **`R2`** | `F7.3` | [`TODO-043` · 创作者个人主页、站长邻站书单连续逛入口与同行邀请发码面板 UI](./TODO-043.md) | `live/public/circle.js`, `live/public/discovery.js`, `live/public/review.js`, `live/public/main.css`, `test/live-browser.test.mjs` | [040](./TODO-040.md)、[042](./TODO-042.md) 已合入（立即可认领） |
+| **待办 43** | **`DONE`** | **`R2`** | `F7.3` | [`TODO-043` · 创作者个人主页、站长邻站书单连续逛入口与同行邀请发码面板 UI](./TODO-043.md)（合入 `28112dc`） | `live/public/circle.js`, `live/public/discovery.js`, `live/public/review.js`, `live/public/main.css`, `test/live-browser.test.mjs` | [040](./TODO-040.md)、[042](./TODO-042.md) 已合入 |
 | **待办 44** | **`DONE`** | **`R2`** | `F5.3` | [`TODO-044` · 大学圈第三批高校个人站核验扩充（新增 15 校达 30 校里程碑）与城市筛选优化](./TODO-044.md)（合入 `3b51bc9`） | `showcase/library/campuses.js`, `showcase/library/circles.js`, `showcase/library/circles.css`, `docs/circles.md`, `test/library.test.mjs` | 无 |
 
 <a id="home-batch"></a>
@@ -89,7 +89,7 @@
 ## 二、 后续批次并行推进拓扑（`TODO-036` ~ `TODO-044`）与远期功能池
 
 ### 2.1 `TODO-036` ~ `TODO-044` 零冲突波次拓扑
-- **当前 `READY`（第 5 波收官单）**：`TODO-043`（`R2` · `F7.3` 创作者主页、站长邻站书单与同行邀请发码面板 UI）；`TODO-036`~`042`、`044` 均已合入 `main`。
+- **Phase 1~3（`TODO-001` ~ `TODO-044`）全部 44 单已收官合入 `main`**，当前无剩余 `READY` / `PLANNED` 业务待办。
 
 ### 2.2 待 `R0` 评审后拆解的远期功能池（`TODO-045` 起）
 
