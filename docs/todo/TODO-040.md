@@ -2,7 +2,7 @@
 id: 40
 slug: review-diff-brief-ui
 title: 审核台集成变更复审对比摘要视图与标准化双项核验快捷批注
-status: PLANNED
+status: READY
 min_role: R2
 branch: task/todo-040-review-diff-brief-ui
 allow:
