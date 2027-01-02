@@ -2,7 +2,7 @@
 id: 29
 slug: live-palette
 title: 账号版页面、表单与弹窗配色
-status: READY
+status: DONE
 min_role: R2
 branch: task/todo-029-live-palette
 allow:
