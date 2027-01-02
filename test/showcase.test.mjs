@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
 import { chromium } from 'playwright'
 import { mkdtemp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -457,4 +458,142 @@ test('选刊 · 期号归档系统（Vol.01 / Vol.02）卷首语与 #issue= 视�
   await p.goto(index + '#issue=invalid-999')
   await p.waitForFunction(() => $('issue').value === '' && items.length === picks.filter(recent).length)
   assert.ok(await p.locator('#issueLead').isHidden())
+})
+
+test('选刊 · 真实封面（og / logo / shot）渲染、坏图回退 SVG 与全视口 1.8:1 画幅零溢出', async t => {
+  const picksRaw = await readFile(new URL('picks.js', root), 'utf8')
+  const pickUrls = [...picksRaw.matchAll(/url:\s*'([^']+)'/g)].map(m => m[1]).slice(0, 4)
+  assert.equal(pickUrls.length, 4)
+
+  const testCovers = {
+    v: 1,
+    base: 'covers/',
+    extBase: '',
+    items: {
+      [pickUrls[0]]: ['og', '1111111111111111.webp', '#e8efe6', '2027-01-01', 0],
+      [pickUrls[1]]: ['logo', '2222222222222222.webp', '#d9e3f0', '2027-01-01', 0],
+      [pickUrls[2]]: ['shot', '3333333333333333.webp', '#eef1f6', '2027-01-01', 0],
+      [pickUrls[3]]: ['og', '4444444444444444.webp', '#f5f2ea', '2027-01-01', 0],
+    },
+  }
+  const tinyWebp = Buffer.from('UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=', 'base64')
+  const mimeTypes = {
+    '.html': 'text/html; charset=utf-8',
+    '.js': 'application/javascript; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.svg': 'image/svg+xml',
+    '.png': 'image/png',
+    '.webp': 'image/webp',
+  }
+  const server = createServer(async (req, res) => {
+    const reqPath = new URL(req.url, 'http://127.0.0.1').pathname
+    if (reqPath === '/covers-data.js') {
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' })
+      res.end('const coversPicks = ' + JSON.stringify(testCovers))
+      return
+    }
+    if (['/covers/1111111111111111.webp', '/covers/2222222222222222.webp', '/covers/3333333333333333.webp'].includes(reqPath)) {
+      res.writeHead(200, { 'Content-Type': 'image/webp' })
+      res.end(tinyWebp)
+      return
+    }
+    if (reqPath === '/covers/4444444444444444.webp') {
+      res.writeHead(200, { 'Content-Type': 'image/webp' })
+      res.end(Buffer.from('not-a-valid-webp'))
+      return
+    }
+    const rel = reqPath === '/' ? 'index.html' : reqPath.replace(/^\/+/, '')
+    if (rel.includes('..')) {
+      res.writeHead(403)
+      res.end()
+      return
+    }
+    try {
+      const body = await readFile(new URL(rel, root))
+      const ext = rel.slice(rel.lastIndexOf('.'))
+      res.writeHead(200, { 'Content-Type': mimeTypes[ext] || 'application/octet-stream' })
+      res.end(body)
+    } catch {
+      res.writeHead(404)
+      res.end()
+    }
+  })
+
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => new Promise(resolve => server.close(resolve)))
+  const port = server.address().port
+  const origin = `http://127.0.0.1:${port}`
+
+  const browser = await chromium.launch({ channel: process.env.WEBSHOW_BROWSER_CHANNEL || undefined })
+  t.after(() => browser.close())
+  const errors = []
+  const externalRequests = []
+  const p = await browser.newPage({ hasTouch: true })
+  p.setDefaultTimeout(5000)
+  p.on('pageerror', e => errors.push(e.message))
+  p.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
+  await p.context().route(/^https?:/, route => {
+    const reqUrl = route.request().url()
+    if (reqUrl.startsWith(origin + '/')) return route.continue()
+    externalRequests.push(reqUrl)
+    return route.abort()
+  })
+
+  await p.setViewportSize({ width: 1280, height: 840 })
+  await p.goto(`${origin}/index.html`)
+
+  // 焦点卡默认选中第一条（og），eager 加载且完整渲染
+  await p.locator('#picture .site-cover--og img.site-cover-img').waitFor({ state: 'visible' })
+  assert.equal(await p.evaluate(() => {
+    const img = document.querySelector('#picture .site-cover--og img.site-cover-img')
+    return Boolean(img && img.getAttribute('loading') === 'eager' && img.getAttribute('src') === 'covers/1111111111111111.webp' && img.complete && img.naturalWidth > 0)
+  }), true)
+
+  // 网格缩略卡：第 1 条 og（lazy）、第 2 条 logo 纸质品牌卡、第 3 条 shot、第 4 条坏图回退 SVG
+  const cards = p.locator('#cards button')
+  await cards.nth(3).locator('svg').waitFor({ state: 'visible' })
+  assert.equal(await cards.nth(0).locator('.site-cover--og img.site-cover-img').getAttribute('loading'), 'lazy')
+  assert.equal(await cards.nth(1).locator('.site-cover--logo .site-logo-badge img.site-logo-img').count(), 1)
+  assert.equal(await cards.nth(2).locator('.site-cover--shot img.site-cover-img').count(), 1)
+  assert.equal(await cards.nth(3).locator('.site-cover').count(), 0)
+
+  // 切换焦点卡至 logo 纸质品牌卡
+  await cards.nth(1).click()
+  await p.locator('#picture .site-cover--logo img.site-logo-img').waitFor({ state: 'visible' })
+  const expectedHost = new URL(pickUrls[1]).hostname.replace(/^www\./, '')
+  assert.equal(await p.locator('#picture .site-logo-host').innerText(), expectedHost)
+  assert.equal(await p.evaluate(() => {
+    const img = document.querySelector('#picture .site-cover--logo img.site-logo-img')
+    return Boolean(img && img.complete && img.naturalWidth > 0)
+  }), true)
+
+  // 切换焦点卡至 shot 页面预览
+  await cards.nth(2).click()
+  await p.locator('#picture .site-cover--shot img.site-cover-img').waitFor({ state: 'visible' })
+  assert.equal(await p.evaluate(() => {
+    const img = document.querySelector('#picture .site-cover--shot img.site-cover-img')
+    return Boolean(img && img.complete && img.naturalWidth > 0)
+  }), true)
+
+  // 切换焦点卡至坏图用例，应自动降级回 SVG
+  await cards.nth(3).click()
+  await p.locator('#picture svg').waitFor({ state: 'visible' })
+  assert.equal(await p.locator('#picture .site-cover').count(), 0)
+
+  // 320px 与 1280px 视口下严格保持 1.8:1 画幅且零横向溢出
+  for (const width of [1280, 320]) {
+    await p.setViewportSize({ width, height: 840 })
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${width}px overflow`)
+    const badTiles = await cards.evaluateAll(tiles => tiles.flatMap(tile => {
+      const box = tile.firstElementChild.getBoundingClientRect()
+      if (Math.abs(box.width / box.height - 1.8) > 0.02 || tile.scrollWidth > tile.clientWidth + 1) {
+        return [`${tile.innerText} (${box.width}x${box.height})`]
+      }
+      return []
+    }))
+    assert.deepEqual(badTiles, [], `${width}px tile aspect/overflow`)
+  }
+
+  assert.deepEqual(errors, [])
+  assert.deepEqual(externalRequests, [])
 })
