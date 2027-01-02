@@ -2,7 +2,7 @@
 id: 34
 slug: live-flow-home
 title: 账号版首页切换、发现入口与发布冒烟
-status: PLANNED
+status: READY
 min_role: R1
 branch: task/todo-034-live-flow-home
 allow:

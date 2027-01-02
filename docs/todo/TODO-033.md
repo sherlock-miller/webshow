@@ -2,7 +2,7 @@
 id: 33
 slug: public-flow-home
 title: 公开版首页切换与选刊直达兼容
-status: PLANNED
+status: READY
 min_role: R1
 branch: task/todo-033-public-flow-home
 allow:

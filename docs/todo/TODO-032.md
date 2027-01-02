@@ -2,7 +2,7 @@
 id: 32
 slug: flow-shell
 title: 目录、连续逛外观控件与账号导航桥接
-status: READY
+status: DONE
 min_role: R2
 branch: task/todo-032-flow-shell
 allow:

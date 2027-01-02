@@ -47,9 +47,9 @@
 | **待办 29** | **`DONE`** | **`R2`** | `F1.4` | [`TODO-029` · 账号版页面、表单与弹窗配色](./TODO-029.md)（合入 b3e081a） | `live/public/main.css`, `live/public/directory.css`, `test/live-palette.test.mjs` | 无 |
 | **待办 30** | **`DONE`** | **`R2`** | `F1.4` | [`TODO-030` · 网站库、大学圈与圈子编辑器配色](./TODO-030.md)（合入 c6035e4） | `showcase/library/library.css`, `showcase/library/circles.css`, `test/directory-palette.test.mjs` | 无 |
 | **待办 31** | **`DONE`** | **`R2`** | `F1.4` | [`TODO-031` · 朋友页接入外观与首页入口](./TODO-031.md)（合入 `91653a2`） | `showcase/community.html`, `showcase/community.css`, `test/community-appearance.test.mjs` | [025](./TODO-025.md)、[028](./TODO-028.md) |
-| **待办 32** | **`READY`** | **`R2`** | `F1.4` | [`TODO-032` · 目录、连续逛外观控件与账号导航桥接](./TODO-032.md) | `showcase/library/index.html`, `showcase/library/stream.css`, `live/public/directory.js`, `test/flow-shell.test.mjs` | [025](./TODO-025.md)、[026](./TODO-026.md)、[027](./TODO-027.md)、[028](./TODO-028.md)、[030](./TODO-030.md) |
-| **待办 33** | **`PLANNED`** | **`R1`** | `F3.4` | [`TODO-033` · 公开版首页切换与选刊直达兼容](./TODO-033.md) | `showcase/index.html`, `showcase/app.js`, `test/public-circle.test.mjs`, `test/showcase.test.mjs` | [032](./TODO-032.md) |
-| **待办 34** | **`PLANNED`** | **`R1`** | `F3.4` | [`TODO-034` · 账号版首页切换、发现入口与发布冒烟](./TODO-034.md) | `live/public/index.html`, `live/public/app.js`, `scripts/smoke-live.mjs`, `test/live-browser.test.mjs` | [029](./TODO-029.md)、[032](./TODO-032.md) |
+| **待办 32** | **`DONE`** | **`R2`** | `F1.4` | [`TODO-032` · 目录、连续逛外观控件与账号导航桥接](./TODO-032.md)（合入 `af8cc83`） | `showcase/library/index.html`, `showcase/library/stream.css`, `live/public/directory.js`, `test/flow-shell.test.mjs` | [025](./TODO-025.md)、[026](./TODO-026.md)、[027](./TODO-027.md)、[028](./TODO-028.md)、[030](./TODO-030.md) |
+| **待办 33** | **`READY`** | **`R1`** | `F3.4` | [`TODO-033` · 公开版首页切换与选刊直达兼容](./TODO-033.md) | `showcase/index.html`, `showcase/app.js`, `test/public-circle.test.mjs`, `test/showcase.test.mjs` | [032](./TODO-032.md) |
+| **待办 34** | **`READY`** | **`R1`** | `F3.4` | [`TODO-034` · 账号版首页切换、发现入口与发布冒烟](./TODO-034.md) | `live/public/index.html`, `live/public/app.js`, `scripts/smoke-live.mjs`, `test/live-browser.test.mjs` | [029](./TODO-029.md)、[032](./TODO-032.md) |
 | **待办 35** | **`PLANNED`** | **`R2`** | `F3.4` | [`TODO-035` · 双版首页与外观联合验收](./TODO-035.md) | `test/home-appearance-e2e.test.mjs` | [031](./TODO-031.md)、[033](./TODO-033.md)、[034](./TODO-034.md) |
 
 <a id="home-batch"></a>
