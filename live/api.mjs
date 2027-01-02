@@ -28,11 +28,13 @@ import { githubActions } from './github.mjs'
 import { directoryEntry } from './directory.mjs'
 import {
   circle,
+  deleteCollection,
   findPerson,
   follow,
   discussion,
   importSaves,
   interaction,
+  listCollections,
   manage,
   moderateComment,
   moderation,
@@ -42,7 +44,9 @@ import {
   publicProfile,
   removeComment,
   resolveReport,
+  reviewCollection,
   reviewProfile,
+  saveCollection,
   updateProfile,
 } from './community.mjs'
 
@@ -118,6 +122,9 @@ export function createAPI(db, checks, config, githubFetch, dir = dataRoot()) {
           fail(400, '无效用户名。')
         }
         return publicProfile(db, name, user, origin)
+      }
+      if (path === '/api/collections') {
+        return listCollections(db, user, searchParams)
       }
       const thread = path.match(/^\/api\/works\/([\w-]+)\/comments$/)
       if (thread)
@@ -247,6 +254,18 @@ export function createAPI(db, checks, config, githubFetch, dir = dataRoot()) {
       if (path === '/api/saves/import') {
         limit('saves-import:' + user.id, 6, 10 * 60000)
         return importSaves(db, user, body.urls)
+      }
+      if (path === '/api/collections') {
+        limit('collections:' + user.id, 20, 10 * 60000)
+        return saveCollection(db, user, body)
+      }
+      const deleteCollectionRoute = path.match(/^\/api\/collections\/([\w-]+)\/delete$/)
+      if (deleteCollectionRoute) {
+        return deleteCollection(db, user, deleteCollectionRoute[1])
+      }
+      const reviewCollectionRoute = path.match(/^\/api\/review\/collections\/([\w-]+)$/)
+      if (reviewCollectionRoute) {
+        return reviewCollection(db, user, reviewCollectionRoute[1], body)
       }
       if (path === '/api/notices/read') {
         db.prepare('UPDATE notices SET seen=1 WHERE user=? AND id<=?').run(user.id, positiveId(body.through))

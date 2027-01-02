@@ -336,3 +336,142 @@ test('POST /api/saves/import 校验并批量导入本机收藏，过滤非法或
   assert.equal(again.imported, 0)
   assert.equal(again.skipped, 2)
 })
+
+test('云同步个人圈子与站长邻站书单：在架校验、认领门槛、先审后发、复审退回与删除权限', async (t) => {
+  const { client, account, db } = await fixture(t)
+  const guest = client()
+  const member = await account('策展读者')
+  const creator = await account('认领站长', 'reviewer')
+  const peer = await account('审核同伴', 'reviewer')
+  const dirUrl = 'https://optical.toys/'
+
+  // 1. 游客查询 mine=1 返回 401；公开列表初始为空
+  await guest('collections?mine=1', undefined, 401)
+  assert.deepEqual((await guest('collections?public=1')).collections, [])
+
+  // 2. 会员创建私有 circle 成功，混入未收录外链返回 400
+  await member(
+    'collections',
+    {
+      kind: 'circle',
+      title: '私链测试',
+      items: [{ url: 'https://unlisted.example/', note: '不该通过' }],
+    },
+    400
+  )
+  const { collection: privateCircle } = await member('collections', {
+    kind: 'circle',
+    title: '视觉小玩具',
+    intro: '个人日常收藏',
+    items: [
+      { url: 'https://optical.toys', note: '光学错觉合集' },
+      { url: dirUrl, note: '重复地址自动去重' },
+    ],
+  })
+  assert.equal(privateCircle.kind, 'circle')
+  assert.equal(privateCircle.visibility, 'private')
+  assert.equal(privateCircle.items.length, 1)
+  assert.equal(privateCircle.items[0].url, dirUrl)
+  assert.equal(privateCircle.items[0].note, '光学错觉合集')
+  await guest('collections?id=' + privateCircle.id, undefined, 404)
+  assert.equal((await member('collections?mine=1')).collections.length, 1)
+
+  // 3. 未认领用户尝试创建 neighbours 书单返回 403
+  await member(
+    'collections',
+    {
+      kind: 'neighbours',
+      title: '未认领书单',
+      items: [{ url: dirUrl }],
+    },
+    403
+  )
+
+  // 4. 创作者发布并认领一件在架作品，获得创建 neighbours 书单资格
+  const activeUrl = example.url + 'neighbour-item'
+  const { id: workId } = await creator('studio', { ...example, url: activeUrl })
+  const submission = (await creator('studio')).items.find((item) => item.id === workId)
+  await peer('works/' + workId + '/review', { ...submission, ...approve })
+  db.prepare('UPDATE works SET verified_until=? WHERE id=?').run(Date.now() + 30 * 86400000, workId)
+
+  const { collection: neighbours } = await creator('collections', {
+    kind: 'neighbours',
+    title: '站长私房邻站',
+    intro: '平时最常串门的几个站',
+    requestPublic: true,
+    items: [
+      { url: dirUrl, note: '很好玩的视觉实验' },
+      { url: activeUrl, note: '自荐在架作品' },
+    ],
+  })
+  assert.equal(neighbours.kind, 'neighbours')
+  assert.equal(neighbours.visibility, 'pending_public')
+  assert.equal(neighbours.items.length, 2)
+
+  // 每人最多 1 份 neighbours 书单
+  await creator(
+    'collections',
+    {
+      kind: 'neighbours',
+      title: '第二份书单',
+      items: [{ url: dirUrl }],
+    },
+    409
+  )
+
+  // 待审公开期间：游客不可见（id / public / 创作者主页均不可见），审核台可见
+  await guest('collections?id=' + neighbours.id, undefined, 404)
+  assert.equal((await guest('collections?public=1')).collections.length, 0)
+  assert.equal((await guest('users/' + encodeURIComponent('认领站长'))).collections.length, 0)
+  const queue = await peer('review')
+  assert.ok(queue.collections.some((c) => c.id === neighbours.id && c.self === false))
+
+  // 5. 本人不能自审（403），另一名审核员批准后游客可通过 collections 与 users/:name 读取
+  await creator('review/collections/' + neighbours.id, { decision: 'approve' }, 403)
+  await peer('review/collections/' + neighbours.id, { decision: 'approve' })
+
+  const guestDetail = (await guest('collections?id=' + neighbours.id)).collection
+  assert.equal(guestDetail.visibility, 'public')
+  assert.equal(guestDetail.title, '站长私房邻站')
+  assert.equal(guestDetail.ownerName, '认领站长')
+  assert.equal(guestDetail.items.length, 2)
+  assert.equal((await guest('collections?public=1')).collections.length, 1)
+  const profile = await guest('users/' + encodeURIComponent('认领站长'))
+  assert.equal(profile.collections.length, 1)
+  assert.equal(profile.collections[0].id, neighbours.id)
+
+  // 6. 收录作品撤回下架后，书单展示自动过滤已下架站点
+  await creator('works/' + workId + '/withdraw', (await creator('studio')).items.find((i) => i.id === workId))
+  assert.equal((await guest('collections?id=' + neighbours.id)).collection.items.length, 1)
+
+  // 7. 重新恢复认领在架作品后，再次编辑书单文案申请公开，自动退回 pending_public，游客不可见；退回审核则回到 private
+  const { id: secondId } = await creator('studio', { ...example, url: activeUrl + '2' })
+  await peer('works/' + secondId + '/review', {
+    ...(await creator('studio')).items.find((item) => item.id === secondId),
+    ...approve,
+  })
+  db.prepare('UPDATE works SET verified_until=? WHERE id=?').run(Date.now() + 30 * 86400000, secondId)
+
+  const { collection: edited } = await creator('collections', {
+    id: neighbours.id,
+    kind: 'neighbours',
+    title: '站长私房邻站（更新版）',
+    intro: '换了新导语',
+    requestPublic: true,
+    items: [{ url: dirUrl, note: '新推荐语' }],
+  })
+  assert.equal(edited.visibility, 'pending_public')
+  await guest('collections?id=' + neighbours.id, undefined, 404)
+  await peer('review/collections/' + neighbours.id, { decision: 'reject', reason: '请补充更多说明' })
+  assert.equal((await creator('collections?id=' + neighbours.id)).collection.visibility, 'private')
+
+  // 8. 删除权限校验：非本人普通会员返回 403，本人可删，注销账号自动级联清理
+  await member('collections/' + neighbours.id + '/delete', {}, 403)
+  await creator('collections/' + neighbours.id + '/delete', {})
+  await creator('collections?id=' + neighbours.id, undefined, 404)
+  assert.equal(db.prepare('SELECT count(*) n FROM collection_items WHERE collection=?').get(neighbours.id).n, 0)
+
+  await member('auth/delete', { password: member.password })
+  assert.equal(db.prepare('SELECT count(*) n FROM collections WHERE id=?').get(privateCircle.id).n, 0)
+  assert.equal(db.prepare('SELECT count(*) n FROM collection_items WHERE collection=?').get(privateCircle.id).n, 0)
+})

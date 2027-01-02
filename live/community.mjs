@@ -1,5 +1,5 @@
 import { DAY, fail, logEvent, notify } from './db.mjs'
-import { input, reviewer, admin, issueInvite, setAccess, username } from './auth.mjs'
+import { input, requireUser, reviewer, admin, issueInvite, setAccess, token, username } from './auth.mjs'
 import { creatorWorks, publicWork, reviewQueue, syncCreatorQuota } from './works.mjs'
 import { directoryWork, resolveSaveTarget, savedDirectoryEntry } from './directory.mjs'
 
@@ -74,6 +74,15 @@ export function publicProfile(db, name, viewer, origin) {
   const works = creatorWorks(db, user.id, origin)
   const featuredWork =
     row?.featured_work && works.some((w) => w.id === row.featured_work) ? row.featured_work : null
+  const collections = db
+    .prepare(
+      `SELECT c.id,c.owner,u.name AS ownerName,c.kind,c.title,c.intro,c.visibility,c.updated,c.reviewed
+       FROM collections c JOIN users u ON u.id=c.owner
+       WHERE c.owner=? AND c.visibility='public'
+       ORDER BY c.kind='neighbours' DESC,c.reviewed DESC,c.updated DESC,c.id`
+    )
+    .all(user.id)
+    .map((entry) => formatCollection(db, entry))
   const result = {
     id: user.id,
     name: user.name,
@@ -82,6 +91,7 @@ export function publicProfile(db, name, viewer, origin) {
     campus: row?.campus ?? '',
     featuredWork,
     works,
+    collections,
   }
   if (self) {
     result.pendingBio = row?.pending_bio ?? null
@@ -164,6 +174,202 @@ export function reviewProfile(db, user, targetUserId, body) {
     db.prepare('UPDATE creator_profiles SET pending_bio=NULL WHERE user=?').run(id)
     logEvent(db, user.id, '退回简介审核', String(id), reason)
     notify(db, id, '你的创作者简介未通过审核。' + reason)
+    return { ok: true }
+  }
+  fail(400, '不支持的审核决定。')
+}
+
+function formatCollection(db, row) {
+  const items = []
+  for (const item of db
+    .prepare('SELECT target_url,note FROM collection_items WHERE collection=? ORDER BY pos')
+    .all(row.id)) {
+    const target = resolveSaveTarget(db, item.target_url)
+    if (!target) continue
+    items.push({
+      url: item.target_url,
+      note: item.note,
+      workId: target.id,
+      directory: target.directory,
+    })
+  }
+  return {
+    id: row.id,
+    owner: row.owner,
+    ownerName: row.ownerName,
+    kind: row.kind,
+    title: row.title,
+    intro: row.intro,
+    visibility: row.visibility,
+    updated: row.updated,
+    reviewed: row.reviewed,
+    items,
+  }
+}
+
+export function listCollections(db, user, query) {
+  if (query.get('mine') === '1') {
+    requireUser(user)
+    const rows = db
+      .prepare(
+        `SELECT c.id,c.owner,u.name AS ownerName,c.kind,c.title,c.intro,c.visibility,c.updated,c.reviewed
+         FROM collections c JOIN users u ON u.id=c.owner
+         WHERE c.owner=?
+         ORDER BY c.kind='neighbours' DESC,c.updated DESC,c.id`
+      )
+      .all(user.id)
+    return { collections: rows.map((row) => formatCollection(db, row)) }
+  }
+  const rawId = query.get('id')
+  if (rawId !== null && rawId !== '') {
+    const id = input(rawId, '圈子编号', 40)
+    const row = db
+      .prepare(
+        `SELECT c.id,c.owner,u.name AS ownerName,c.kind,c.title,c.intro,c.visibility,c.updated,c.reviewed
+         FROM collections c JOIN users u ON u.id=c.owner
+         WHERE c.id=? AND u.state='active'`
+      )
+      .get(id)
+    if (!row) fail(404, '圈子不存在或暂不可用。')
+    const allowed =
+      row.visibility === 'public' ||
+      user?.id === row.owner ||
+      ['reviewer', 'admin'].includes(user?.role)
+    if (!allowed) fail(404, '圈子不存在或暂不可用。')
+    return { collection: formatCollection(db, row) }
+  }
+  const rows = db
+    .prepare(
+      `SELECT c.id,c.owner,u.name AS ownerName,c.kind,c.title,c.intro,c.visibility,c.updated,c.reviewed
+       FROM collections c JOIN users u ON u.id=c.owner
+       WHERE c.visibility='public' AND u.state='active'
+       ORDER BY c.reviewed DESC,c.updated DESC,c.id LIMIT 50`
+    )
+    .all()
+  return { collections: rows.map((row) => formatCollection(db, row)) }
+}
+
+export function saveCollection(db, user, body) {
+  requireUser(user)
+  const kind = body.kind
+  if (kind !== 'circle' && kind !== 'neighbours') fail(400, '请选择有效的圈子类型。')
+  const now = Date.now()
+  if (kind === 'neighbours') {
+    const claimed = db
+      .prepare(
+        "SELECT 1 FROM works WHERE owner=? AND kind='author' AND status='active' AND verified_until>? LIMIT 1"
+      )
+      .get(user.id, now)
+    if (!claimed) fail(403, '需至少拥有 1 件已认领的在架作品，才能创建站长邻站书单。')
+  }
+  const title = input(body.title, '圈名', 40)
+  let intro = ''
+  if (body.intro !== undefined && body.intro !== null) {
+    if (typeof body.intro !== 'string') fail(400, '策展导语格式无效。')
+    if (body.intro.trim() !== '') intro = input(body.intro, '策展导语', 200)
+  }
+  if (!Array.isArray(body.items) || !body.items.length) fail(400, '请至少添加 1 个在架收录站点。')
+  const maxItems = kind === 'neighbours' ? 12 : 24
+  const seen = new Set()
+  const normalized = []
+  for (const entry of body.items) {
+    if (!entry || typeof entry !== 'object' || typeof entry.url !== 'string') {
+      fail(400, '请提供有效的站点条目。')
+    }
+    const target = resolveSaveTarget(db, entry.url)
+    if (!target) fail(400, '仅支持收录当前在架的已核验站点。')
+    const href = new URL(entry.url.trim()).href
+    if (seen.has(href)) continue
+    seen.add(href)
+    let note = ''
+    if (entry.note !== undefined && entry.note !== null) {
+      if (typeof entry.note !== 'string') fail(400, '单站推荐语格式无效。')
+      if (entry.note.trim() !== '') note = input(entry.note, '单站推荐语', 140)
+    }
+    normalized.push({ url: href, note })
+  }
+  if (!normalized.length) fail(400, '请至少添加 1 个在架收录站点。')
+  if (normalized.length > maxItems) {
+    fail(400, kind === 'neighbours' ? '站长邻站书单最多收录 12 个站点。' : '个人圈子最多收录 24 个站点。')
+  }
+  const visibility = body.requestPublic === true ? 'pending_public' : 'private'
+  let id
+  let isUpdate = false
+  if (body.id !== undefined && body.id !== null && body.id !== '') {
+    id = input(body.id, '圈子编号', 40)
+    const existing = db.prepare('SELECT id,owner,kind FROM collections WHERE id=?').get(id)
+    if (!existing) fail(404, '圈子不存在。')
+    if (existing.owner !== user.id) fail(403, '只能编辑本人创建的圈子。')
+    if (existing.kind !== kind) fail(400, '不能修改已有圈子的类型。')
+    isUpdate = true
+    db.prepare(
+      'UPDATE collections SET title=?,intro=?,visibility=?,updated=?,reviewed=NULL WHERE id=?'
+    ).run(title, intro, visibility, now, id)
+  } else {
+    const count = db
+      .prepare('SELECT count(*) n FROM collections WHERE owner=? AND kind=?')
+      .get(user.id, kind).n
+    if (kind === 'neighbours' && count >= 1) {
+      fail(409, '每位创作者最多创建 1 份站长邻站书单，请直接编辑现有书单。')
+    }
+    if (kind === 'circle' && count >= 20) {
+      fail(409, '个人圈子数量已达 20 个上限。')
+    }
+    id = token(9)
+    db.prepare(
+      'INSERT INTO collections(id,owner,kind,title,intro,visibility,updated,reviewed) VALUES(?,?,?,?,?,?,?,NULL)'
+    ).run(id, user.id, kind, title, intro, visibility, now)
+  }
+  db.prepare('DELETE FROM collection_items WHERE collection=?').run(id)
+  const insertItem = db.prepare(
+    'INSERT INTO collection_items(collection,pos,target_url,note) VALUES(?,?,?,?)'
+  )
+  for (let i = 0; i < normalized.length; i++) {
+    insertItem.run(id, i, normalized[i].url, normalized[i].note)
+  }
+  logEvent(db, user.id, isUpdate ? '更新圈子' : '创建圈子', id, visibility)
+  const saved = db
+    .prepare(
+      `SELECT c.id,c.owner,u.name AS ownerName,c.kind,c.title,c.intro,c.visibility,c.updated,c.reviewed
+       FROM collections c JOIN users u ON u.id=c.owner WHERE c.id=?`
+    )
+    .get(id)
+  return { collection: formatCollection(db, saved) }
+}
+
+export function deleteCollection(db, user, id) {
+  requireUser(user)
+  const cid = input(id, '圈子编号', 40)
+  const row = db.prepare('SELECT id,owner FROM collections WHERE id=?').get(cid)
+  if (!row) fail(404, '圈子不存在。')
+  if (row.owner !== user.id && user.role !== 'admin') fail(403, '仅创建者本人或管理员可删除此圈子。')
+  db.prepare('DELETE FROM collections WHERE id=?').run(cid)
+  logEvent(db, user.id, '删除圈子', cid)
+  return { ok: true }
+}
+
+export function reviewCollection(db, user, id, body) {
+  reviewer(user)
+  const cid = input(id, '圈子编号', 40)
+  const row = db
+    .prepare(
+      `SELECT c.id,c.owner,c.title FROM collections c JOIN users u ON u.id=c.owner
+       WHERE c.id=? AND u.state='active' AND c.visibility='pending_public'`
+    )
+    .get(cid)
+  if (!row) fail(409, '该圈子已处理或未申请公开。')
+  if (row.owner === user.id) fail(403, '请由其他审核员审核本人创建的圈子。')
+  if (body.decision === 'approve') {
+    db.prepare("UPDATE collections SET visibility='public',reviewed=? WHERE id=?").run(Date.now(), cid)
+    logEvent(db, user.id, '通过圈子审核', cid)
+    notify(db, row.owner, '你的圈子《' + row.title + '》已通过审核并公开展示。')
+    return { ok: true }
+  }
+  if (body.decision === 'reject') {
+    const reason = input(body.reason ?? body.note, '退回原因', 240)
+    db.prepare("UPDATE collections SET visibility='private',reviewed=NULL WHERE id=?").run(cid)
+    logEvent(db, user.id, '退回圈子审核', cid, reason)
+    notify(db, row.owner, '你的圈子《' + row.title + '》未通过公开审核。' + reason)
     return { ok: true }
   }
   fail(400, '不支持的审核决定。')
@@ -358,6 +564,15 @@ export function moderation(db, user) {
     ORDER BY p.bio_updated,p.user LIMIT 100`
     )
     .all(user.id)
+  const collections = db
+    .prepare(
+      `SELECT c.id,c.owner,u.name AS ownerName,c.kind,c.title,c.intro,c.visibility,c.updated,c.reviewed
+    FROM collections c JOIN users u ON u.id=c.owner
+    WHERE c.visibility='pending_public' AND u.state='active'
+    ORDER BY c.updated,c.id LIMIT 100`
+    )
+    .all()
+    .map((entry) => ({ ...formatCollection(db, entry), self: entry.owner === user.id }))
   const events = db
     .prepare(
       `SELECT e.at,e.action,e.target,e.detail,u.name,json_extract(w.data,'$.name') AS title
@@ -372,6 +587,7 @@ export function moderation(db, user) {
     claims,
     nominations,
     profiles,
+    collections,
     events,
     maintenance: Object.fromEntries(
       db
