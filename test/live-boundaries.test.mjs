@@ -1,5 +1,7 @@
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
+import { existsSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fixture, example, approve, temp } from './live-helper.mjs'
 import {
   externalURL,
@@ -399,4 +401,90 @@ test('运维状态 · status 输出健康巡检摘要、积压与告警并在备
   const afterBackup = await runAdmin(['status'], dir)
   assert(!afterBackup.health.alerts.includes('BACKUP_STALE'))
   assert(afterBackup.health.backupAgeHours !== null && afterBackup.health.backupAgeHours < 1)
+})
+
+const TINY_WEBP = Buffer.from('UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=', 'base64')
+
+test('作品动态封面 · 路径穿越防护、WebP 严格校验、权限撤下与磁盘清理闭环', async (t) => {
+  const { db, dir, origin, account, client } = await fixture(t)
+  const workDir = temp(t)
+  const validWebp = join(workDir, 'valid.webp')
+  const fakeWebp = join(workDir, 'fake.webp')
+  const hugeWebp = join(workDir, 'huge.webp')
+  writeFileSync(validWebp, TINY_WEBP)
+  writeFileSync(fakeWebp, Buffer.from('not-a-webp-image-file'))
+  writeFileSync(hugeWebp, Buffer.concat([TINY_WEBP, Buffer.alloc(122881 - TINY_WEBP.length)]))
+
+  const author = await account('封面作者')
+  const reader = await account('普通读者')
+  const staff = await account('封面审核', 'reviewer')
+  const { id } = await author('studio', { ...example, url: 'https://cover.school.edu.cn/demo/' })
+  const item = (await author('studio')).items[0]
+  await staff('works/' + id + '/review', { ...item, ...approve })
+
+  // 1. 路径穿越与非法后缀均拒绝（400/404）
+  for (const badPath of [
+    '/media/covers/works/../webshow.sqlite',
+    '/media/covers/works/%2e%2e/webshow.sqlite',
+    '/media/covers/works/..%2fwebshow.sqlite',
+    '/media/covers/works/evil.js',
+    '/media/covers/works/evil.svg',
+    '/media/covers/works/curated-anagnoraxis-network-r1.png',
+  ]) {
+    const res = await fetch(origin + badPath)
+    assert([400, 404].includes(res.status), `${badPath} -> ${res.status}`)
+  }
+
+  // 2. set-cover 拒绝伪造非 WebP 与超 120 KiB 文件
+  await assert.rejects(runAdmin(['set-cover', id, 'og', fakeWebp], dir), /WebP/)
+  await assert.rejects(runAdmin(['set-cover', id, 'og', hugeWebp], dir), /120 KiB/)
+  await assert.rejects(runAdmin(['set-cover', id, 'invalid', validWebp], dir))
+
+  // 3. set-cover 合法写入并在 feed 与 /media/covers/works/ 透出安全响应头
+  const setRes = await runAdmin(['set-cover', id, 'og', validWebp, '#f5f2ea'], dir)
+  const expectedFile = `${id}-r1.webp`
+  assert.equal(setRes.cover.file, expectedFile)
+  const diskFile = join(dir, 'covers', expectedFile)
+  assert.equal(existsSync(diskFile), true)
+
+  const feedBefore = await client()('feed')
+  const workBefore = feedBefore.sites.find((s) => s.id === id)
+  assert.equal(workBefore.cover.kind, 'og')
+  assert.equal(workBefore.cover.url, '/media/covers/works/' + expectedFile)
+  assert.equal(workBefore.cover.bg, '#f5f2ea')
+
+  const imgRes = await fetch(origin + workBefore.cover.url)
+  assert.equal(imgRes.status, 200)
+  assert.equal(imgRes.headers.get('content-type'), 'image/webp')
+  assert.equal(imgRes.headers.get('x-content-type-options'), 'nosniff')
+  assert.equal(imgRes.headers.get('cross-origin-resource-policy'), 'same-origin')
+  assert.equal(imgRes.headers.get('x-frame-options'), 'DENY')
+  const etag = imgRes.headers.get('etag')
+  assert.ok(etag)
+  assert.equal((await fetch(origin + workBefore.cover.url, { headers: { 'If-None-Match': etag } })).status, 304)
+
+  // 4. 非审核员/未认领作者调用 cover/clear 返回 403
+  await reader('works/' + id + '/cover/clear', { reason: '无权清除' }, 403)
+  await author('works/' + id + '/cover/clear', { reason: '未认领作者' }, 403)
+  assert.equal(existsSync(diskFile), true)
+
+  // 5. 审核员调用成功清除 works.data.cover、删除磁盘文件并记录 history/events
+  const cleared = await staff('works/' + id + '/cover/clear', { reason: '版权方要求撤下' })
+  assert.equal(cleared.ok, true)
+  assert.equal(existsSync(diskFile), false)
+  assert.equal((await fetch(origin + workBefore.cover.url)).status, 404)
+  assert.equal(JSON.parse(db.prepare('SELECT data FROM works WHERE id=?').get(id).data).cover, undefined)
+  const feedAfter = await client()('feed')
+  assert.equal(feedAfter.sites.find((s) => s.id === id).cover, null)
+  assert.ok(db.prepare("SELECT id FROM history WHERE work=? AND action='清除封面'").get(id))
+  assert.ok(db.prepare("SELECT id FROM events WHERE target=? AND action='清除封面'").get(id))
+
+  // 6. 已认领且在有效期的作者可自主清除封面，过期则拒绝
+  await runAdmin(['set-cover', id, 'logo', validWebp, '#eef2ec'], dir)
+  assert.equal(existsSync(diskFile), true)
+  db.prepare('UPDATE works SET verified_until=? WHERE id=?').run(Date.now() - 1000, id)
+  await author('works/' + id + '/cover/clear', {}, 403)
+  db.prepare('UPDATE works SET verified_until=? WHERE id=?').run(Date.now() + DAY, id)
+  assert.equal((await author('works/' + id + '/cover/clear', { reason: '作者自行替换' })).ok, true)
+  assert.equal(existsSync(diskFile), false)
 })

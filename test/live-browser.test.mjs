@@ -1,11 +1,14 @@
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
+import { writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { chromium } from 'playwright'
-import { fixture, example, approve } from './live-helper.mjs'
+import { fixture, example, approve, temp } from './live-helper.mjs'
 import { issueInvite } from '../live/auth.mjs'
 import { directoryFiles } from '../live/directory.mjs'
 import { adaptShowcaseHTML } from '../live/server.mjs'
+import { runAdmin } from '../live/admin.mjs'
 
 const get = (page, name) => page.getByRole('button', { name, exact: typeof name === 'string' })
 const nav = async (page, name) => {
@@ -575,4 +578,59 @@ test('正式页面 · ICP 备案号页脚规范链接、侵权撤下指引弹窗
   assert.equal(await p2.locator('footer #policy script').count(), 0)
   assert.equal(await p2.locator('footer #policy a').getAttribute('href'), 'https://beian.miit.gov.cn/')
   assert.equal(await p2.locator('footer #policy').textContent(), '<script>window.__pwned=1</script>京ICP备2027000002号')
+})
+
+test('正式页面 · 外部作品动态封面真实加载、零外网请求、logo 品牌卡与撤下后无缝回退海报', { timeout: 60000 }, async (t) => {
+  const { origin, dir, account } = await fixture(t)
+  const workDir = temp(t)
+  const webpPath = join(workDir, 'cover.webp')
+  writeFileSync(
+    webpPath,
+    Buffer.from('UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=', 'base64')
+  )
+  const staff = await account('封面巡检', 'reviewer')
+  const workId = 'curated-anagnoraxis-network'
+  await runAdmin(['set-cover', workId, 'og', webpPath, '#ece8dc'], dir)
+
+  const create = await browser(t)
+  const p = await create(1280)
+  await opened(p, origin)
+  assert.match(await p.locator('#name').innerText(), /网络检测/)
+
+  const coverImg = p.locator('#frame img.cover-img')
+  await visible(coverImg)
+  const loaded = await coverImg.evaluate((img) => ({
+    complete: img.complete,
+    naturalWidth: img.naturalWidth,
+    src: new URL(img.src).pathname,
+  }))
+  assert.equal(loaded.complete, true)
+  assert.ok(loaded.naturalWidth > 0)
+  assert.equal(loaded.src, `/media/covers/works/${workId}-r1.webp`)
+  assert.equal(await p.locator('#frame .poster-copy').count(), 0)
+
+  for (const width of [320, 390, 768, 1280]) {
+    await p.setViewportSize({ width, height: 860 })
+    assert.equal(
+      await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      true,
+      '动态封面横向溢出 ' + width
+    )
+  }
+
+  // 切换为 logo 纸质品牌卡
+  await runAdmin(['set-cover', workId, 'logo', webpPath, '#f5f2ea'], dir)
+  await p.setViewportSize({ width: 1280, height: 860 })
+  await p.reload()
+  await visible(p.locator('#frame .cover-logo .cover-logo-badge img.cover-img'))
+  assert.equal(
+    await p.locator('#frame img.cover-img').evaluate((img) => img.complete && img.naturalWidth > 0),
+    true
+  )
+
+  // 审核员撤下封面后刷新，自动回退原有海报
+  await staff('works/' + workId + '/cover/clear', { reason: '测试撤下' })
+  await p.reload()
+  await visible(p.locator('#frame .external .poster-copy'))
+  assert.equal(await p.locator('#frame img.cover-img').count(), 0)
 })

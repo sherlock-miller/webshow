@@ -1,8 +1,48 @@
 import { backup, DatabaseSync } from 'node:sqlite'
-import { existsSync, readdirSync, mkdirSync, chmodSync, linkSync, unlinkSync, statSync } from 'node:fs'
+import {
+  existsSync,
+  readdirSync,
+  mkdirSync,
+  chmodSync,
+  linkSync,
+  unlinkSync,
+  statSync,
+  readFileSync,
+  writeFileSync,
+  renameSync,
+  rmSync,
+} from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { dataRoot, DB_FILE, openDB, atomic, checkClock, verifyDB, logEvent, DAY } from './db.mjs'
 import { issueInvite, setAccess, token } from './auth.mjs'
+import { COVER_MAX_BYTES } from './directory.mjs'
+import { WORK_COVER_FILE_PATTERN, WORK_COVER_KINDS } from './works.mjs'
+
+const COVER_BG_PATTERN = /^#[0-9a-f]{6}$/i
+
+function readValidWebp(webpPath) {
+  const src = resolve(webpPath)
+  let stat
+  try {
+    stat = statSync(src)
+  } catch {
+    throw new Error('找不到封面文件。')
+  }
+  if (!stat.isFile()) throw new Error('封面路径必须是普通文件。')
+  if (stat.size <= 0 || stat.size > COVER_MAX_BYTES) {
+    throw new Error('封面文件大小必须在 1 字节到 120 KiB 之间。')
+  }
+  const buf = readFileSync(src)
+  if (
+    buf.length < 12 ||
+    buf.length > COVER_MAX_BYTES ||
+    buf.subarray(0, 4).toString('ascii') !== 'RIFF' ||
+    buf.subarray(8, 12).toString('ascii') !== 'WEBP'
+  ) {
+    throw new Error('封面文件不是有效的 WebP 格式。')
+  }
+  return buf
+}
 
 function readVerified(path) {
   const db = new DatabaseSync(path, { readOnly: true })
@@ -44,7 +84,8 @@ async function snapshot(db, dest, restore) {
   }
 }
 
-export async function runAdmin([command, arg, value], root = dataRoot()) {
+export async function runAdmin(argv, root = dataRoot()) {
+  const [command, arg, value, extra1, extra2] = argv
   if (command === 'restore') {
     if (!arg || !value) throw new Error('用法：restore 备份文件 全新目录')
     const target = resolve(value)
@@ -95,6 +136,88 @@ export async function runAdmin([command, arg, value], root = dataRoot()) {
             unlinkSync(file)
         }
       return { backup: dest, integrity: 'ok' }
+    }
+    if (command === 'set-cover') {
+      if (!arg || !value || !extra1) throw new Error('用法：set-cover 作品ID og|logo|shot 图片路径 [#rrggbb]')
+      if (!WORK_COVER_KINDS.has(value)) throw new Error('封面类型必须为 og、logo 或 shot。')
+      const bg = extra2 === undefined ? '#f5f2ea' : String(extra2).trim()
+      if (!COVER_BG_PATTERN.test(bg)) throw new Error('背景色格式必须为 #rrggbb。')
+      const buf = readValidWebp(extra1)
+      const work = db.prepare("SELECT * FROM works WHERE id=? AND kind!='lab' AND id NOT GLOB 'dir-*'").get(arg)
+      if (!work) throw new Error('找不到对应的外站作品。')
+      const file = `${work.id}-r${work.rev}.webp`
+      if (!WORK_COVER_FILE_PATTERN.test(file)) throw new Error('作品编号不符合封面文件命名规则。')
+      const coversDir = join(root, 'covers')
+      mkdirSync(coversDir, { recursive: true, mode: 0o700 })
+      const dest = join(coversDir, file)
+      const temp = dest + '.' + token(8) + '.tmp'
+      try {
+        writeFileSync(temp, buf, { mode: 0o600 })
+        chmodSync(temp, 0o600)
+        renameSync(temp, dest)
+      } finally {
+        if (existsSync(temp)) unlinkSync(temp)
+      }
+      const cover = {
+        kind: value,
+        file,
+        bg: bg.toLowerCase(),
+        captured: new Date().toISOString().slice(0, 10),
+      }
+      let oldFile = null
+      try {
+        atomic(db, () => {
+          const latest = db.prepare("SELECT * FROM works WHERE id=? AND kind!='lab' AND id NOT GLOB 'dir-*'").get(arg)
+          if (!latest) throw new Error('找不到对应的外站作品。')
+          const data = JSON.parse(latest.data)
+          if (typeof data.cover?.file === 'string' && WORK_COVER_FILE_PATTERN.test(data.cover.file)) {
+            oldFile = data.cover.file
+          }
+          data.cover = cover
+          const now = Math.max(Date.now(), latest.updated + 1)
+          db.prepare('UPDATE works SET data=?,updated=? WHERE id=?').run(JSON.stringify(data), now, arg)
+          db.prepare('INSERT INTO history(at,work,action,note,rev,release) VALUES(?,?,?,?,?,?)').run(
+            now,
+            arg,
+            '更新封面',
+            `${cover.kind} · ${cover.file}`,
+            latest.rev,
+            null
+          )
+          logEvent(db, null, '更新封面', arg, cover.file)
+        })
+      } catch (error) {
+        if (oldFile !== file) rmSync(dest, { force: true })
+        throw error
+      }
+      if (oldFile && oldFile !== file) rmSync(join(coversDir, oldFile), { force: true })
+      return { ok: true, id: arg, cover }
+    }
+    if (command === 'clear-cover') {
+      if (!arg) throw new Error('用法：clear-cover 作品ID')
+      let oldFile = null
+      atomic(db, () => {
+        const work = db.prepare("SELECT * FROM works WHERE id=? AND kind!='lab' AND id NOT GLOB 'dir-*'").get(arg)
+        if (!work) throw new Error('找不到对应的外站作品。')
+        const data = JSON.parse(work.data)
+        if (typeof data.cover?.file === 'string' && WORK_COVER_FILE_PATTERN.test(data.cover.file)) {
+          oldFile = data.cover.file
+        }
+        delete data.cover
+        const now = Math.max(Date.now(), work.updated + 1)
+        db.prepare('UPDATE works SET data=?,updated=? WHERE id=?').run(JSON.stringify(data), now, arg)
+        db.prepare('INSERT INTO history(at,work,action,note,rev,release) VALUES(?,?,?,?,?,?)').run(
+          now,
+          arg,
+          '清除封面',
+          '',
+          work.rev,
+          null
+        )
+        logEvent(db, null, '清除封面', arg)
+      })
+      if (oldFile) rmSync(join(root, 'covers', oldFile), { force: true })
+      return { ok: true, id: arg, removed: Boolean(oldFile) }
     }
     return atomic(db, () => {
       if (command === 'init' || command === 'bootstrap') {
@@ -161,7 +284,7 @@ export async function runAdmin([command, arg, value], root = dataRoot()) {
         }
       }
       throw new Error(
-        '命令：init | bootstrap | invite | access 用户名 reviewer|member|admin|disable|enable|signout | status | backup | verify | restore'
+        '命令：init | bootstrap | invite | access 用户名 reviewer|member|admin|disable|enable|signout | set-cover 作品ID og|logo|shot 图片路径 [#rrggbb] | clear-cover 作品ID | status | backup | verify | restore'
       )
     })
   } finally {

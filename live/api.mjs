@@ -1,6 +1,6 @@
-import { atomic, fail } from './db.mjs'
+import { atomic, dataRoot, fail } from './db.mjs'
 import { authenticate, identity, requireUser, reviewer, sessionCookie, sessionSecret, digest, token } from './auth.mjs'
-import { editWork, feed, releaseHook, reviewWork, studio, submit } from './works.mjs'
+import { clearCover, editWork, feed, releaseHook, reviewWork, studio, submit } from './works.mjs'
 import { settleClaim } from './checks.mjs'
 import { githubActions } from './github.mjs'
 import { directoryEntry } from './directory.mjs'
@@ -58,7 +58,7 @@ export function limiter(time = Date.now) {
   }
 }
 
-export function createAPI(db, checks, config, githubFetch) {
+export function createAPI(db, checks, config, githubFetch, dir = dataRoot()) {
   const limit = limiter()
   const github = githubActions(db, config, githubFetch)
   return async function api(req, res, url, client) {
@@ -174,6 +174,10 @@ export function createAPI(db, checks, config, githubFetch) {
     if (path === '/api/follow') {
       limit('follow:' + user.id, 30)
       return atomic(db, () => follow(db, user, body))
+    }
+    const coverClear = path.match(/^\/api\/works\/([\w-]+)\/cover\/clear$/)
+    if (coverClear) {
+      return clearCover(db, dir, user, coverClear[1], body.reason)
     }
     if (action === 'check') {
       reviewer(user)
