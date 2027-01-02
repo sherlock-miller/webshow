@@ -7,10 +7,14 @@ import { renderReview, renderAdmin } from './review.js'
 import { renderCircle, setupCircle, finishGithub } from './circle.js'
 
 const views = { circle: renderCircle, studio: renderStudio, review: renderReview, manage: renderAdmin }
+const flowHome = '/showcase/library/index.html#flow=1'
+const isBareHome = () => location.pathname === '/' && !location.search && !location.hash
 let callback
 if (location.pathname === '/github/callback') {
   callback = new URLSearchParams(location.search)
   history.replaceState(null, '', '/#circle')
+} else if (location.pathname === '/' && location.search && !location.hash) {
+  history.replaceState(null, '', '/' + location.search + '#discover')
 }
 let sequence = 0,
   last,
@@ -19,6 +23,10 @@ let sequence = 0,
   disconnected = false,
   lastAreaData
 async function refresh(quiet = false) {
+  if (isBareHome()) {
+    location.replace(flowHome)
+    return
+  }
   if (state.savingRecovery) return
   const key = ++sequence
   const tab = location.hash.slice(1) || 'discover'
@@ -134,6 +142,10 @@ async function refresh(quiet = false) {
 setupDiscovery(() => refresh())
 setupCircle(() => refresh())
 bindAccount(showWork)
+document.querySelector('.brand')?.addEventListener('click', (event) => {
+  event.preventDefault()
+  location.assign(flowHome)
+})
 window.addEventListener('hashchange', () => refresh())
 window.addEventListener('pageshow', (event) => {
   if (event.persisted) void refresh()

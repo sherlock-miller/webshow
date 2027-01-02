@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light">
+  <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#f5f2ea">
+  <script src="/showcase/shell.js" data-entry="live"></script>
   <meta name="description" content="在 Webshow 发现独立网站。试试个人创作的工具、科学实验与互动网页，直接访问作者原站。">
   <title>Webshow · 发现独立网站</title>
   <link rel="icon" href="/mark.svg">
@@ -20,6 +21,7 @@
   <div class="wrap top">
     <a href="/" class="brand" aria-label="Webshow 首页"><img src="/mark.svg" alt="" width="34" height="34">Webshow</a>
     <nav aria-label="浏览">
+      <a href="/showcase/library/index.html#flow=1">连续逛</a>
       <a href="#discover" aria-current="page">发现</a>
       <a href="/showcase/index.html">选刊</a>
       <a href="#circle">朋友</a>
@@ -31,6 +33,11 @@
       <a href="#manage" id="manage-link" hidden>管理</a>
     </nav>
     <div class="account">
+      <select data-appearance aria-label="外观">
+        <option value="system">跟随系统</option>
+        <option value="light">白天</option>
+        <option value="dark">夜间</option>
+      </select>
       <button id="notices" class="bare" aria-label="通知" hidden></button>
       <button id="account" class="outline" disabled>登录</button>
     </div>
