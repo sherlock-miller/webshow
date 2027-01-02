@@ -189,3 +189,67 @@ test('网站库 · 快速日期换算与北京时间第 90 天零点的过期判
     assert.equal(await p.evaluate(()=>fresh({expiry:expiryFor('2026-12-01')})),delta<0)
   }
 })
+
+test('分享基址 · 公开静态版保持默认地址，正式服注入同源基址并拒绝跨源覆盖',async t=>{
+  const b = await chromium.launch({channel:process.env.WEBSHOW_BROWSER_CHANNEL || undefined})
+  const p = await b.newPage({viewport:{width:360,height:800}})
+  p.setDefaultTimeout(12000)
+  const errors = []
+  t.after(async()=>{await b.close();assert.deepEqual(errors,[])})
+  p.on('pageerror', e=>errors.push(e.message))
+  await p.addInitScript(()=>{
+    Object.defineProperty(navigator,'share',{value:undefined})
+    Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.__copied=text}}})
+  })
+  const liveOrigin = 'https://live.example'
+  await p.route('**/*', async r=>{
+    const u = new URL(r.request().url())
+    if (u.href.startsWith(base)) {
+      let file = u.pathname.slice('/webshow/'.length)
+      if (!file || file.endsWith('/')) file += 'index.html'
+      if (!/^(library\/)?[\w.-]+$/.test(file)) return r.abort()
+      const body = await readFile(new URL('../showcase/'+file,import.meta.url))
+      const contentType = {js:'text/javascript',css:'text/css',svg:'image/svg+xml',html:'text/html; charset=utf-8'}[file.split('.').pop()]
+      return r.fulfill({body,contentType})
+    }
+    if (u.origin === liveOrigin) {
+      if (u.pathname === '/directory.js') {
+        const body = await readFile(new URL('../live/public/directory.js',import.meta.url))
+        return r.fulfill({body,contentType:'text/javascript'})
+      }
+      if (u.pathname.startsWith('/showcase/')) {
+        let file = u.pathname.slice('/showcase/'.length)
+        if (!file || file.endsWith('/')) file += 'index.html'
+        if (!/^(library\/)?[\w.-]+$/.test(file)) return r.abort()
+        let body = await readFile(new URL('../showcase/'+file,import.meta.url),'utf8')
+        if (file.endsWith('index.html')) {
+          body = body.replace('<!--webshow:live-head-slot-->','<script defer src="/directory.js"></script>')
+        }
+        const contentType = {js:'text/javascript',css:'text/css',svg:'image/svg+xml',html:'text/html; charset=utf-8'}[file.split('.').pop()]
+        return r.fulfill({body,contentType})
+      }
+    }
+    return r.abort()
+  })
+
+  for (const [path,expected] of [['',base+'#work-'],['library/',base+'library/#site=']]) {
+    await p.goto(base+path)
+    await p.locator('#share').click()
+    const copied = await p.evaluate(()=>window.__copied)
+    assert.ok(copied.startsWith(expected),`公开版应使用默认分享基址，实际为 ${copied}`)
+    await p.evaluate(()=>{window.webshowShareBase='https://evil.example/showcase/'})
+    await p.locator('#share').click()
+    const fallback = await p.evaluate(()=>window.__copied)
+    assert.ok(fallback.startsWith(expected),`跨源覆盖应被拒绝并回退，实际为 ${fallback}`)
+  }
+
+  for (const [path,expected] of [
+    ['/showcase/index.html',liveOrigin+'/showcase/#work-'],
+    ['/showcase/library/index.html',liveOrigin+'/showcase/library/#site=']
+  ]) {
+    await p.goto(liveOrigin+path)
+    await p.locator('#share').click()
+    const copied = await p.evaluate(()=>window.__copied)
+    assert.ok(copied.startsWith(expected),`正式服应使用同源规范基址，实际为 ${copied}`)
+  }
+})
