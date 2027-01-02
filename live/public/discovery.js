@@ -98,20 +98,26 @@ const supports = (site) => site.device !== (small.matches ? '仅桌面' : '仅�
 const current = () => state.sites.find((site) => site.id === selection)
 const inDiscovery = () => !$('discover-page').hidden
 
-export function artwork(site) {
+const workCoverUrlPattern = /^\/media\/covers\/works\/[a-z0-9-]{8,48}-r\d+\.webp$/
+const workCoverBgPattern = /^#[0-9a-f]{6}$/i
+
+function validWorkCover(site) {
+  if (!site?.external || !site.cover || typeof site.cover !== 'object') return null
+  if (!['og', 'logo', 'shot'].includes(site.cover.kind)) return null
+  if (typeof site.cover.url !== 'string' || !workCoverUrlPattern.test(site.cover.url)) return null
+  const bg =
+    typeof site.cover.bg === 'string' && workCoverBgPattern.test(site.cover.bg)
+      ? site.cover.bg
+      : '#f5f2ea'
+  return { kind: site.cover.kind, url: site.cover.url, bg }
+}
+
+function posterArtwork(site, withCopy = false) {
   const type = site.external ? 'external mode-' + categories.indexOf(site.type) : site.id
   const art = el('span', 'art ' + type, el('i'), el('i'), el('i'), el('i'))
   art.setAttribute('aria-hidden', 'true')
-  return art
-}
-function frame(site) {
-  const box = $('frame')
-  const key = site.id + '/' + site.version
-  if (box.dataset.key === key) return
-  box.dataset.key = key
-  if (site.external) {
+  if (withCopy && site.external) {
     const url = new URL(site.url)
-    const art = artwork(site)
     art.append(
       el(
         'div',
@@ -121,7 +127,43 @@ function frame(site) {
         el('span', '', site.device + '   ·   ' + site.login)
       )
     )
-    box.replaceChildren(art)
+  }
+  return art
+}
+
+export function artwork(site, { eager = false, withCopy = false } = {}) {
+  const cover = validWorkCover(site)
+  if (!cover) return posterArtwork(site, withCopy)
+  const art = el('span', 'art cover-art cover-' + cover.kind)
+  art.setAttribute('aria-hidden', 'true')
+  art.style.backgroundColor = cover.bg
+  const img = el('img', 'cover-img')
+  img.alt = ''
+  img.loading = eager ? 'eager' : 'lazy'
+  img.decoding = 'async'
+  img.addEventListener(
+    'error',
+    () => {
+      art.replaceWith(posterArtwork(site, withCopy))
+    },
+    { once: true }
+  )
+  img.src = cover.url
+  if (cover.kind === 'logo') {
+    const host = new URL(site.url).hostname.replace(/^www\./, '')
+    art.append(el('span', 'cover-logo-badge', img), el('span', 'cover-logo-host', el('bdi', '', host)))
+  } else {
+    art.append(img)
+  }
+  return art
+}
+function frame(site) {
+  const box = $('frame')
+  const key = site.id + '/' + site.version + '/' + (site.cover?.url || '')
+  if (box.dataset.key === key) return
+  box.dataset.key = key
+  if (site.external) {
+    box.replaceChildren(artwork(site, { eager: true, withCopy: true }))
   } else {
     const frame = el('iframe')
     frame.setAttribute('sandbox', 'allow-scripts')

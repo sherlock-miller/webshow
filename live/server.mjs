@@ -7,7 +7,7 @@ import { renderSite } from '../sites.mjs'
 import { createAPI } from './api.mjs'
 import { digest } from './auth.mjs'
 import { createChecks } from './checks.mjs'
-import { openDB, fail, checkClock } from './db.mjs'
+import { openDB, fail, checkClock, dataRoot } from './db.mjs'
 import { relayServer } from './relay.mjs'
 import { COVER_MAX_BYTES, coverFiles, directoryFiles } from './directory.mjs'
 
@@ -27,6 +27,7 @@ const types = {
 }
 const textTypes = new Set(['html', 'js', 'css', 'svg', 'txt'])
 const mediaCoverRoute = /^\/media\/covers\/([a-f0-9]{16}\.webp)$/
+const workCoverRoute = /^\/media\/covers\/works\/([a-z0-9-]{8,48}-r\d+\.webp)$/
 
 export function configFromEnv(env = process.env, local = false) {
   const port = Number(env.WEBSHOW_LIVE_PORT ?? 4310)
@@ -136,8 +137,29 @@ function json(res, status, value) {
   res.end(JSON.stringify(value))
 }
 
+function serveCoverFile(req, res, filePath) {
+  let body
+  try {
+    const stat = statSync(filePath)
+    if (!stat.isFile() || stat.size <= 0 || stat.size > COVER_MAX_BYTES) fail(404, '页面不存在。')
+    body = readFileSync(filePath)
+  } catch (error) {
+    if (error.status) throw error
+    fail(404, '页面不存在。')
+  }
+  const tag = '"' + digest(body) + '"'
+  res.setHeader('X-Frame-Options', 'DENY')
+  res.setHeader('Content-Type', types.webp)
+  res.setHeader('Cache-Control', 'public, max-age=604800, immutable')
+  res.setHeader('ETag', tag)
+  if (req.headers['if-none-match'] === tag) res.writeHead(304).end()
+  else if (req.method === 'HEAD') res.writeHead(200).end()
+  else res.end(body)
+}
+
 export async function start({ config = configFromEnv(), dir, probe, githubFetch, auto = true } = {}) {
   const assets = staticFiles()
+  const storageDir = dir || dataRoot()
   const db = openDB(dir)
   const relay = config.relay
     ? await relayServer(dir).catch((error) => {
@@ -150,7 +172,7 @@ export async function start({ config = configFromEnv(), dir, probe, githubFetch,
     probe: relay?.probe ?? probe,
     connected: relay?.connected,
   })
-  const api = createAPI(db, checks, config, githubFetch)
+  const api = createAPI(db, checks, config, githubFetch, storageDir)
   let origin,
     closing = false
   const server = createServer(
@@ -200,27 +222,15 @@ export async function start({ config = configFromEnv(), dir, probe, githubFetch,
           return json(res, 200, data)
         }
         if (req.method === 'POST') fail(405, '不支持的请求方法。')
+        const workCoverMatch = workCoverRoute.exec(path)
+        if (workCoverMatch) {
+          serveCoverFile(req, res, join(storageDir, 'covers', workCoverMatch[1]))
+          return
+        }
         const coverMatch = mediaCoverRoute.exec(path)
         if (coverMatch) {
           if (!config.coversDir) fail(404, '页面不存在。')
-          const filePath = join(config.coversDir, coverMatch[1])
-          let body
-          try {
-            const stat = statSync(filePath)
-            if (!stat.isFile() || stat.size > COVER_MAX_BYTES) fail(404, '页面不存在。')
-            body = readFileSync(filePath)
-          } catch (error) {
-            if (error.status) throw error
-            fail(404, '页面不存在。')
-          }
-          const tag = '"' + digest(body) + '"'
-          res.setHeader('X-Frame-Options', 'DENY')
-          res.setHeader('Content-Type', types.webp)
-          res.setHeader('Cache-Control', 'public, max-age=604800, immutable')
-          res.setHeader('ETag', tag)
-          if (req.headers['if-none-match'] === tag) res.writeHead(304).end()
-          else if (req.method === 'HEAD') res.writeHead(200).end()
-          else res.end(body)
+          serveCoverFile(req, res, join(config.coversDir, coverMatch[1]))
           return
         }
         const asset = assets.get(path)

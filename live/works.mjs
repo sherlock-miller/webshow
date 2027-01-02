@@ -1,11 +1,34 @@
+import { rmSync } from 'node:fs'
+import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { submissionChoices } from '../public/choices.js'
 import { catalog, reviewedSubmissions } from '../catalog.mjs'
-import { DAY, fail, logEvent, notify } from './db.mjs'
+import { atomic, DAY, fail, logEvent, notify } from './db.mjs'
 import { digest, input, reviewer, token } from './auth.mjs'
 import { externalURL } from './probe.mjs'
 import { REVIEW_LIFE } from './checks.mjs'
 import { mergeDirectory } from './directory.mjs'
+
+export const WORK_COVER_FILE_PATTERN = /^[a-z0-9-]{8,48}-r\d+\.webp$/
+export const WORK_COVER_KINDS = new Set(['og', 'logo', 'shot'])
+const COVER_BG_PATTERN = /^#[0-9a-f]{6}$/i
+const COVER_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+
+export function normalizeCover(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  if (!WORK_COVER_KINDS.has(raw.kind)) return null
+  if (typeof raw.file !== 'string' || !WORK_COVER_FILE_PATTERN.test(raw.file)) return null
+  if (raw.bg !== undefined && (typeof raw.bg !== 'string' || !COVER_BG_PATTERN.test(raw.bg))) return null
+  if (raw.captured !== undefined && (typeof raw.captured !== 'string' || !COVER_DATE_PATTERN.test(raw.captured))) {
+    return null
+  }
+  return {
+    kind: raw.kind,
+    file: raw.file,
+    bg: raw.bg ? raw.bg.toLowerCase() : '#f5f2ea',
+    captured: raw.captured || '',
+  }
+}
 
 // Older databases did not store language. Only the original seed entries
 // have a known fallback. Never infer a submitted site's language from its pitch.
@@ -98,18 +121,57 @@ export function feed(db, origin) {
     ORDER BY (kind='lab'),reviewed DESC,w.rowid`
     )
     .all(Date.now() - REVIEW_LIFE)
-    .map((row) => ({
-      id: row.id,
-      ...workData(row),
-      external: row.kind !== 'lab',
-      url: new URL(row.url, origin).href,
-      version: row.rev,
-      reviewed: row.reviewed,
-      verified: row.verified_until > Date.now(),
-      creator: row.creatorId ? { id: row.creatorId, name: row.creatorName, github: row.github } : null,
-      likes: row.likes,
-      replies: row.replies,
-    }))
+    .map((row) => {
+      const data = workData(row)
+      const cover = row.kind !== 'lab' ? normalizeCover(data.cover) : null
+      return {
+        id: row.id,
+        ...data,
+        cover: cover
+          ? {
+              kind: cover.kind,
+              url: '/media/covers/works/' + cover.file,
+              bg: cover.bg,
+              captured: cover.captured,
+            }
+          : null,
+        external: row.kind !== 'lab',
+        url: new URL(row.url, origin).href,
+        version: row.rev,
+        reviewed: row.reviewed,
+        verified: row.verified_until > Date.now(),
+        creator: row.creatorId ? { id: row.creatorId, name: row.creatorName, github: row.github } : null,
+        likes: row.likes,
+        replies: row.replies,
+      }
+    })
+}
+
+export function clearCover(db, dir, user, id, reason = '') {
+  const note =
+    reason === undefined || reason === null || String(reason).trim() === ''
+      ? ''
+      : input(reason, '原因', 240)
+  let file = null
+  atomic(db, () => {
+    const work = db.prepare("SELECT * FROM works WHERE id=? AND kind!='lab' AND id NOT GLOB 'dir-*'").get(id)
+    if (!work) fail(404, '作品不存在。')
+    const isReviewer = Boolean(user && ['reviewer', 'admin'].includes(user.role))
+    const isVerifiedAuthor = Boolean(
+      user && work.owner === user.id && work.kind === 'author' && work.verified_until > Date.now()
+    )
+    if (!isReviewer && !isVerifiedAuthor) fail(403, '只有审核员或已认领作者可以清除作品封面。')
+    const data = JSON.parse(work.data)
+    if (typeof data.cover?.file === 'string' && WORK_COVER_FILE_PATTERN.test(data.cover.file)) {
+      file = data.cover.file
+    }
+    delete data.cover
+    const now = Math.max(Date.now(), work.updated + 1)
+    db.prepare('UPDATE works SET data=?,updated=? WHERE id=?').run(JSON.stringify(data), now, id)
+    record(db, id, user.id, '清除封面', note)
+  })
+  if (file && dir) rmSync(join(dir, 'covers', file), { force: true })
+  return { ok: true }
 }
 
 function privateWork(db, row) {
