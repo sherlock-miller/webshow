@@ -159,6 +159,30 @@ CREATE TABLE IF NOT EXISTS creator_profiles (
 CREATE TRIGGER IF NOT EXISTS clear_creator_profile AFTER UPDATE OF state ON users WHEN NEW.state='deleted' BEGIN
   DELETE FROM creator_profiles WHERE user=NEW.id;
 END;
+CREATE TABLE IF NOT EXISTS collections (
+  id TEXT PRIMARY KEY,
+  owner INTEGER NOT NULL REFERENCES users,
+  kind TEXT NOT NULL CHECK(kind IN ('circle','neighbours')),
+  title TEXT NOT NULL,
+  intro TEXT NOT NULL DEFAULT '',
+  visibility TEXT NOT NULL DEFAULT 'private'
+    CHECK(visibility IN ('private','pending_public','public')),
+  updated INTEGER NOT NULL,
+  reviewed INTEGER
+) STRICT;
+CREATE INDEX IF NOT EXISTS collections_owner ON collections(owner, kind);
+CREATE INDEX IF NOT EXISTS collections_public ON collections(visibility, reviewed);
+CREATE TABLE IF NOT EXISTS collection_items (
+  collection TEXT NOT NULL REFERENCES collections ON DELETE CASCADE,
+  pos INTEGER NOT NULL CHECK(pos >= 0 AND pos < 24),
+  target_url TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY(collection, pos),
+  UNIQUE(collection, target_url)
+) STRICT;
+CREATE TRIGGER IF NOT EXISTS clear_collections AFTER UPDATE OF state ON users WHEN NEW.state='deleted' BEGIN
+  DELETE FROM collections WHERE owner=NEW.id;
+END;
 `
 
 const schema = `
