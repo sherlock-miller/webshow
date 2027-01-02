@@ -265,4 +265,28 @@ const picks = [
     task: '在右上角 Example 菜单里选 Double Slit，看两道缝后面的波纹怎样排成条纹。',
     language: '英文', device: '建议电脑', checked: '2027-01-01',
   },
+  {
+    id: 'coupons', category: '工具', title: '实付 75 元，店里到底让了多少钱？',
+    name: '两张券谁出钱', author: '数码工具使用资料店 · AI 辅助',
+    url: 'https://excel-serial-rows.lihaopeng94.chatgpt.site/#coupons',
+    intro: '标价 100 元、顾客实付 75 元，少收的 25 元里商家和平台各出多少？这份作者自荐的虚构试算页可直接改数字，页内附有付费代做询价。',
+    task: '点「方案二」，看顾客实付仍是 75 元时，商家承担怎样从 15 元降到 5 元、平台怎样从 10 元涨到 20 元。',
+    language: '中文、英文', device: '免登录试算', checked: '2027-01-02',
+  },
+  {
+    id: 'feeshift', category: '工具', title: '一件货多花 6 毛，涨 7 毛 1 还不够？',
+    name: '费差表 · 美国站 FBA 配送费试算', author: '费差表 · AI 协助自荐',
+    url: 'https://feeshift-us.aze-0425.chatgpt.site/',
+    intro: '提价补运费时，佣金和价格分档也会跟着变。这份自荐工具用单件试算演示分段计费，单品计算免费，批量表格另收费。',
+    task: '填入原价 9.99、月销 800、基准费 3.00、新费 3.60、佣金率 15%，再把新费改成 3.85，比较两次候选价。',
+    language: '中文、英文', device: '免登录试算', checked: '2027-01-02',
+  },
+  {
+    id: 'ride', category: '探索', title: '同一句报站词，两种递耳机的方式',
+    name: '请从后门下车 · 17 路末班车', author: 'Yinghzzz · AI 生成',
+    url: 'https://sheet-match-lab.dreamyrice4096.chatgpt.site/ride.html',
+    intro: '明天全线换车，今晚车上只剩你和开车的爸，还有一盘七岁时录的报站磁带。一分钟中文交互短篇，页脚附定制询价入口。',
+    task: '先选把磁带收进口袋走到总站，再点「剧本」切到 A 线提前试听，对比总站递耳机的动作。',
+    language: '中文', device: '免登录试玩', checked: '2027-01-02',
+  },
 ]

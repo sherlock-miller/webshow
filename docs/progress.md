@@ -1,5 +1,9 @@
 # Webshow 开发进展
 
+## 2027-01-02 · 社区自荐三件作品收录
+
+公开选刊新增三件来自 [#1](https://github.com/sherlock-miller/webshow/issues/1) 的社区自荐作品：「工具」栏目收录[《实付 75 元，店里到底让了多少钱？》](https://sherlock-miller.github.io/webshow/#work-coupons)与[《一件货多花 6 毛，涨 7 毛 1 还不够？》](https://sherlock-miller.github.io/webshow/#work-feeshift)，「探索」栏目收录[《同一句报站词，两种递耳机的方式》](https://sherlock-miller.github.io/webshow/#work-ride)，选刊共 36 张卡片。三件作品均已在桌面 Chrome 与模拟手机视口（390 × 844）下完成免登录实测，并在卡片与核验记录中注明 AI 生成/辅助及页内付费询价边界。[实测记录及范围](field-notes.md)。
+
 ## 2027-01-01 · 公开页加载优化（待办 1）
 
 R1 验收时，评论弹窗改为从同源父页创建的 iframe 元素读取只读条目，网址参数仅标识选刊或网站。手工嵌入、跨源嵌入和直接访问均回退到公开目录。年份 0000–0099 沿用 ISO 日期解析，避免 Date.UTC 自动加上 1900 年。专项测试 28 项通过，逐条核对 13,515 条记录的主机名和过期时间，并比对 5,082 个日期边界样本，结果一致。
