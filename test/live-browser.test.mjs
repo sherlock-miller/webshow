@@ -951,3 +951,79 @@ test('正式页面 · 作者工作台临期一键申请续期与审核台临期�
   await visible(get(reviewer, '临期复核 0'))
   await visible(reviewer.getByText('当前没有相关记录。'))
 })
+
+test('正式页面 · 审核台复审核对对照区与快捷批注模板（含 320px 与夜间模式）', { timeout: 60000 }, async (t) => {
+  const { db, origin, account } = await fixture(t)
+  const authorClient = await account('对比作者')
+  const reviewerClient = await account('对比审核员', 'reviewer')
+
+  const { id } = await authorClient('studio', {
+    ...example,
+    name: '复审对比测试站',
+    url: 'https://compare-ui.example.edu.cn/',
+  })
+  const submission = (await authorClient('studio')).items.find((item) => item.id === id)
+  await reviewerClient('works/' + id + '/review', { ...submission, ...approve })
+  db.prepare('UPDATE works SET changed=1, checked=?, result=? WHERE id=?').run(
+    Date.now() - 3600000,
+    '页面文字有变化',
+    id
+  )
+
+  const create = await browser(t)
+  const reviewer = await create(1280)
+  const [rName, rVal] = reviewerClient.state.cookie.split('=')
+  await reviewer.context().addCookies([{ name: rName, value: rVal, url: origin }])
+  await opened(reviewer, origin)
+  await nav(reviewer, '审核台')
+
+  await get(reviewer, '待复核 1').click()
+  const card = reviewer.locator('article').filter({ hasText: '复审对比测试站' })
+  await visible(card)
+  const compare = card.locator('.review-compare')
+  await visible(compare)
+  await visible(compare.getByText('上次人工核验', { exact: true }))
+  await visible(compare.getByText('当前巡检信号', { exact: true }))
+  await visible(compare.getByText('核验依据　' + approve.note))
+  await visible(compare.getByText('正文摘要已变更，请重新实测核心操作'))
+  await visible(compare.getByText('自动巡检与离线差异简报仅供复核参考，不能替代人工实测核心操作。'))
+
+  await card.getByRole('button', { name: '重新核对' }).click()
+  await visible(reviewer.locator('dialog[open]'))
+  const modal = reviewer.locator('#modal')
+  const quickGroup = modal.getByRole('group', { name: '快捷批注模板' })
+  await visible(quickGroup)
+  await quickGroup.getByRole('button', { name: '实测核心操作与预期一致，署名清晰无登录墙' }).click()
+  assert.equal(await reviewer.locator('dialog[open]').count(), 1)
+  const noteInput = modal.locator('[name=note]')
+  assert.equal(await noteInput.inputValue(), '实测核心操作与预期一致，署名清晰无登录墙')
+  await quickGroup.getByRole('button', { name: '正文微调不影响核心试玩体验' }).click()
+  assert.equal(
+    await noteInput.inputValue(),
+    '实测核心操作与预期一致，署名清晰无登录墙；正文微调不影响核心试玩体验'
+  )
+  assert.equal(await modal.locator('[name=content]').isChecked(), false)
+  assert.equal(await modal.locator('[name=functional]').isChecked(), false)
+  await reviewer.locator('#close').click()
+  await reviewer.locator('dialog[open]').waitFor({ state: 'hidden' })
+
+  await reviewer.setViewportSize({ width: 320, height: 860 })
+  await reviewer.locator('select[data-appearance]').selectOption('dark')
+  assert.equal(await reviewer.evaluate(() => document.documentElement.dataset.theme), 'dark')
+  assert(
+    await reviewer.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    '320px 夜间模式复审对比卡片不应横向溢出'
+  )
+  await card.getByRole('button', { name: '重新核对' }).click()
+  await visible(reviewer.locator('dialog[open]'))
+  assert(
+    await reviewer.evaluate(() => {
+      const dialog = document.querySelector('dialog[open]')
+      return (
+        dialog.scrollWidth <= dialog.clientWidth + 1 &&
+        document.documentElement.scrollWidth <= innerWidth
+      )
+    }),
+    '320px 夜间模式审核弹窗快捷批注不应横向溢出'
+  )
+})

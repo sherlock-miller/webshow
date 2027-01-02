@@ -24,6 +24,16 @@ import { heading, entry, historyList } from './studio.js'
 import { submissionChoices } from './choices.js'
 
 let tab = '待审核'
+const APPROVE_NOTES = [
+  '实测核心操作与预期一致，署名清晰无登录墙',
+  '复审确认入口可达，核心交互未变',
+  '正文微调不影响核心试玩体验',
+]
+const REJECT_NOTES = [
+  '入口无法访问或返回错误，请修复后重投',
+  '原站新增强制登录/付费墙，不符合公开直达要求',
+  '核心操作与预期描述不符，请补充具体步骤',
+]
 function domainOf(url) {
   try {
     return new URL(url).hostname.replace(/^www\./, '')
@@ -60,7 +70,22 @@ export function renderReview(data, refresh) {
           placeholder: '仅填写原始 HTML 正文中的稳定文字',
         })
       )
-    fields.push(field(approve ? '审核依据（投稿人可见）' : '退回或暂停原因', 'note', { type: 'textarea' }))
+    const noteField = field(approve ? '审核依据（投稿人可见）' : '退回或暂停原因', 'note', { type: 'textarea' })
+    const noteInput = noteField.querySelector('textarea')
+    const quickNotes = el('div', 'quick-notes')
+    quickNotes.setAttribute('role', 'group')
+    quickNotes.setAttribute('aria-label', '快捷批注模板')
+    for (const tpl of approve ? APPROVE_NOTES : REJECT_NOTES) {
+      const chip = el('button', 'chip quick-note', tpl)
+      chip.type = 'button'
+      chip.onclick = () => {
+        const current = noteInput.value.trim()
+        noteInput.value = current ? current + '；' + tpl : tpl
+        noteInput.focus()
+      }
+      quickNotes.append(chip)
+    }
+    fields.push(quickNotes, noteField)
     modal(
       (approve ? '审核通过' : '退回处理') + ' · 第 ' + item.revision + ' 版',
       text(item.name),
@@ -71,6 +96,50 @@ export function renderReview(data, refresh) {
           ...body,
           decision: approve ? 'approve' : 'changes',
         })
+      )
+    )
+  }
+
+  function reviewCompare(item) {
+    const lastApproved = item.history?.find((e) => e.action === '审核通过' || e.action === '复审通过')
+    return el(
+      'section',
+      'review-compare',
+      el(
+        'div',
+        'review-compare-grid',
+        el(
+          'div',
+          'review-compare-col',
+          el('h4', '', '上次人工核验'),
+          hint('核验时间　' + time(item.reviewed)),
+          text('核验依据　' + (lastApproved?.note || '尚无人工依据记录')),
+          text('核心操作　' + item.task),
+          text('预期结果　' + item.expected)
+        ),
+        el(
+          'div',
+          'review-compare-col',
+          el('h4', '', '当前巡检信号'),
+          hint('巡检时间　' + time(item.checked)),
+          text(
+            '巡检状态　' +
+              (item.result || '尚无巡检记录') +
+              (item.failures ? '（连续失败 ' + item.failures + ' 次）' : '')
+          ),
+          text('约定文字　' + (item.assertion || '仅检查可达性')),
+          el(
+            'p',
+            item.changed ? 'error' : 'muted',
+            item.changed ? '正文摘要已变更，请重新实测核心操作' : '正文摘要未见变化'
+          )
+        )
+      ),
+      el(
+        'div',
+        'review-compare-foot',
+        copyBox('node scripts/review-diff-brief.mjs'),
+        hint('自动巡检与离线差异简报仅供复核参考，不能替代人工实测核心操作。')
       )
     )
   }
@@ -101,6 +170,7 @@ export function renderReview(data, refresh) {
     if (item.renewRequested) {
       card.append(el('p', 'notice-inline', '作者已申请续期：' + item.renewRequested.note))
     }
+    if (item.status !== 'pending') card.append(reviewCompare(item))
     if (item.self) actions.append(hint('本人投稿，需其他审核员复核。'))
     else {
       if (item.status === 'paused' && item.failures && item.assertion) {
