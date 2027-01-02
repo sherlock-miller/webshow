@@ -943,7 +943,7 @@ test('连续逛范围切换隔离回看记录，筛选范围不补入范围外�
 test('从第 2 页进入连续逛只增加一次历史并退出恢复页码、范围和浏览器前进后退',async t=>{
   const p=await setup(t)
   await p.goto(index+'#topic='+encodeURIComponent('互动游戏'))
-  if (await p.inputValue('#total')==='1') await p.goto(index)
+  assert.ok(Number(await p.textContent('#total'))>1)
   await p.click('#nextPage')
   const page=await p.inputValue('#page')
   const beforeLength=await p.evaluate(()=>history.length)
@@ -965,7 +965,33 @@ test('从第 2 页进入连续逛只增加一次历史并退出恢复页码、�
   await p.evaluate(()=>history.forward())
   await p.waitForFunction(()=>document.body.classList.contains('flow'))
   assert.equal(await p.evaluate(()=>new URLSearchParams(location.hash.slice(1)).get('flow')),'1')
-  assert.ok(scope.includes('topic=') || page==='2')
+  assert.ok(scope.includes('topic='))
+  assert.equal(page,'2')
+  assert.equal(await p.evaluate(()=>new URLSearchParams(location.hash.slice(1)).get('topic')),'互动游戏')
+})
+
+test('连续逛 · 刷新后按钮和 Esc 恢复原列表的位置与焦点',async t=>{
+  const p=await setup(t)
+  for (const key of ['button','Escape']) {
+    await p.goto(index+'#page=2')
+    await p.waitForFunction(()=>document.querySelector('#page').value==='2')
+    const top=await p.evaluate(()=>{
+      document.querySelector('#enterFlow').focus()
+      scrollTo(0,120)
+      return scrollY
+    })
+    assert.equal(top,120)
+    await p.keyboard.press('Enter')
+    await p.click('#nextSite')
+    await p.reload()
+    await p.waitForSelector('#flowBar')
+    if (key==='button') await p.click('#exitFlow')
+    else await p.keyboard.press(key)
+    await p.waitForFunction(y=>scrollY===y && document.activeElement.id==='enterFlow',top)
+    assert.equal(await p.inputValue('#page'),'2')
+    assert.ok(await p.isVisible('#browse'))
+    assert.equal(await p.evaluate(()=>history.state?.webshowFlowEntry),undefined)
+  }
 })
 
 test('连续逛冷启动 3 站微引导与快捷键速查面板正常展示、持久化且无溢出',async t=>{

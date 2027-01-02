@@ -114,10 +114,9 @@ function createStream() {
     catch { /* Private browsing may allow only in-memory navigation. */ }
   }
   function scopeKey() {
-    const params = new URLSearchParams(location.hash.slice(1))
-    for (const key of ['site','page','flow']) params.delete(key)
-    return [...params].sort(([a],[b])=>a.localeCompare(b))
-      .map(([k,v])=>encodeURIComponent(k)+'='+encodeURIComponent(v)).join('&')
+    const params = scopeParams()
+    params.sort()
+    return params.toString()
   }
   function weigh() {
     weights = new Map()
@@ -302,11 +301,8 @@ function createStream() {
   function checkScope() {
     if (pendingRows && items===catalogue && items.every(s=>hidden.has(s.host))) flushCatalogue()
   }
-  function enter(preferred, initial = false, fromList = false) {
-    if (!active) returnPoint = fromList ? {
-      page:Number(el('page').value)||1,scrollX,scrollY,
-      url:location.pathname+location.search+location.hash
-    } : null
+  function enter(preferred, initial = false) {
+    if (!active) returnPoint = history.state?.webshowReturn || null
     before = []
     after = []
     lastTopics = []
@@ -353,15 +349,23 @@ function createStream() {
     guideEl.hidden = true
     toggleHelp(false)
     document.body.classList.remove('flow')
+    const point = returnPoint
+    returnPoint = null
     if (update) {
       if (listPending) filter(featured,page,false)
+      if (point) {
+        const {webshowFlowEntry,webshowReturn,...rest} = history.state || {}
+        try { history.replaceState(rest,'') } catch { /* file preview */ }
+      }
       updateAddress()
       el('enterFlow').focus({preventScroll:true})
-      returnPoint=null
-    } else if (returnPoint) {
-      const point=returnPoint
-      returnPoint=null
-      requestAnimationFrame(()=>scrollTo(point.scrollX,point.scrollY))
+    }
+    if (point && (update || location.href===point.url)) {
+      requestAnimationFrame(()=>{
+        if (active) return
+        el('enterFlow').focus({preventScroll:true})
+        scrollTo(point.scrollX,point.scrollY)
+      })
     }
   }
   function step(delta) {
@@ -382,11 +386,12 @@ function createStream() {
     if (items.every(s=>hidden.has(s.host))) { settings(); return }
     try {
       history.pushState({...history.state,webshowFlowEntry:true,
-        webshowReturn:{page:Number(el('page').value)||1,scrollX,scrollY,url:location.href}},'',location.href)
+        webshowReturn:{scrollX,scrollY,url:location.href}},'',location.href)
     } catch { /* file preview */ }
-    enter(featured,false,true)
+    enter(featured)
   }
   el('exitFlow').onclick = () => {
+    if (!shortcutsEl.hidden) { toggleHelp(false); return }
     if (returnPoint && history.state?.webshowFlowEntry) history.back()
     else leave()
   }

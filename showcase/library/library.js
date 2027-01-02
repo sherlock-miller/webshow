@@ -296,12 +296,19 @@ function scheduleCatalogue() {
   if (window.requestIdleCallback) requestIdleCallback(step,{timeout:500})
   else setTimeout(step,0)
 }
-function updateAddress() {
+function scopeParams() {
   const params = circles.params()
   for (const [k,v] of Object.entries({q:el('q').value,lang:el('lang').value,net:el('net').value,source:el('source').value,
-      topic,fav:onlySaved?'1':'',page:page>1?page:'',site:featured?.host,flow:stream?.active?'1':''})) {
+      topic,fav:onlySaved?'1':''})) {
     if (v) params.set(k,v)
   }
+  return params
+}
+function updateAddress() {
+  const params = scopeParams()
+  if (page>1) params.set('page',page)
+  if (featured) params.set('site',featured.host)
+  if (stream?.active) params.set('flow','1')
   try { history.replaceState(history.state,'',location.pathname+location.search+(params.size?'#'+params:'')) } catch { /* file preview */ }
 }
 function restore(event) {
@@ -584,7 +591,6 @@ function init() {
     shareLink('#site='+featured.host,featured.title,'这条收录')
   }
   window.addEventListener('hashchange',restore)
-  window.addEventListener('popstate',restore)
   const refresh=()=>{
     if (circles.inHub) circles.renderHub()
     else if(networkDay!==siteNetwork.day() || catalogue.some(s=>!fresh(s))) filter(featured,page)
