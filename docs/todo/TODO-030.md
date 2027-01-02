@@ -2,7 +2,7 @@
 id: 30
 slug: directory-palette
 title: 网站库、大学圈与圈子编辑器配色
-status: READY
+status: DONE
 min_role: R2
 branch: task/todo-030-directory-palette
 allow:
