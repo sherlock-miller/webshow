@@ -29,7 +29,7 @@
 | **待办 11** | **`DONE`** | **`R2`** | `F8.1` | [`TODO-011` · 外站版本变更差异对比与复审简报生成器（`review-diff-brief.mjs`）](./TODO-011.md)（合入 `5209b4e`） | `scripts/review-diff-brief.mjs`, `test/review-diff-brief.test.mjs` | **无（立即可并行）** |
 | **待办 12** | **`DONE`** | **`R2`** | `F4.1` | [`TODO-012` · 收藏夹跨格式零锁定导出（标准浏览器书签 HTML + JSON）](./TODO-012.md)（合入 `d31680f`） | `showcase/library/library.js`, `live/public/discovery.js`, `test/library.test.mjs` | 待办 1、4、7 已合入，可由 R2 执行 |
 | **待办 13** | **`DONE`** | **`R1`** | `F4.2` | [`TODO-013` · 后端开放 `dir-*` 目录/选刊云收藏、`mergeDirectory` 迁移收藏与 `/api/saves/import`](./TODO-013.md)（合入 `8a839a1`） | `live/community.mjs`, `live/directory.mjs`, `live/api.mjs`, `test/live-circle.test.mjs` | **无（可由 R1 立即执行）** |
-| **待办 14** | **`READY`** | **`R1`** | `F4.3` | [`TODO-014` · 正式服前端跨视图统一收藏夹与一键导入合并本机游客收藏 UI](./TODO-014.md) | `live/server.mjs`, `live/public/directory.js`, `live/public/discovery.js`, `live/public/main.css`, `test/live-browser.test.mjs` | 待办 13、15、18 已合入，同源 CSP 修复由 R1 接手 |
+| **待办 14** | **`DONE`** | **`R1`** | `F4.3` | [`TODO-014` · 正式服前端跨视图统一收藏夹与一键导入合并本机游客收藏 UI](./TODO-014.md)（合入 43e1276） | `live/server.mjs`, `live/public/directory.js`, `live/public/discovery.js`, `live/public/main.css`, `test/live-browser.test.mjs` | 待办 13、15、18 已合入，同源 CSP 修复由 R1 接手 |
 | **待办 15** | **`DONE`** | **`R2`** | `F1.3` | [`TODO-015` · 动态规范分享基址适配（消除硬编码 `sherlock-miller.github.io` 分享链接）](./TODO-015.md)（合入 `66664d6`） | `showcase/app.js`, `showcase/library/library.js`, `live/public/directory.js`, `test/public-circle.test.mjs` | **无（立即可并行）** |
 | **待办 16** | **`DONE`** | **`R2`** | `F2.2` | [`TODO-016` · 选刊期号归档系统（`Vol.01 / Vol.02`）卷首语与 `#issue=` 单期分享视图](./TODO-016.md)（合入 `69bf642`） | `showcase/picks.js`, `showcase/app.js`, `showcase/style.css`, `showcase/index.html`, `test/showcase.test.mjs` | 待办 15 已合入，可由 R2 执行 |
 | **待办 17** | **`DONE`** | **`R2`** | `F3.3` | [`TODO-017` · 连续逛首次冷启动「3 站微引导角标」与键盘/手势速查面板](./TODO-017.md)（合入 `481621a`） | `showcase/library/stream.js`, `showcase/library/stream.css`, `test/library.test.mjs` | **无（立即可并行）** |
@@ -39,9 +39,9 @@
 | **待办 21** | **`DONE`** | **`R1`** | `F11.2` | [`TODO-021` · 四方静态封面契约升级、`showcase/covers.js` 共享渲染器与二进制分发底座](./TODO-021.md)（合入 `d7eb95d`） | `showcase/covers.js`, `showcase/covers-data.js`, `showcase/library/covers-data.js`, `live/directory.mjs`, `live/server.mjs`, `scripts/package-live.mjs`, `scripts/verify-gate.mjs`, `test/showcase.test.mjs`, `test/library.test.mjs` | 待办 13、17 已合入（R1 执行） |
 | **待办 22** | **`DONE`** | **`R2`** | `F11.3` | [`TODO-022` · 公开选刊（`showcase/`）接入原站封面、纸质品牌卡与截图展示](./TODO-022.md)（合入 `37e60e8`） | `showcase/index.html`, `showcase/app.js`, `showcase/style.css`, `test/showcase.test.mjs` | 待办 15、16、21 已合入，可由 R2 执行 |
 | **待办 23** | **`DONE`** | **`R2`** | `F11.4` | [`TODO-023` · 网站库、连续逛与大学圈（`showcase/library/`）接入真实封面与品牌卡展示](./TODO-023.md)（合入 `8b20040`） | `showcase/library/index.html`, `showcase/library/library.js`, `showcase/library/library.css`, `showcase/library/stream.js`, `showcase/library/stream.css`, `test/library.test.mjs` | 待办 15、17、21 已合入，可由 R2 执行 |
-| **待办 24** | **`DONE`** | **`R1`** | `F11.5` | [`TODO-024` · 正式服作品动态封面存储、安全路由、发现页渲染与审核撤下闭环](./TODO-024.md)（合入 `7d45989`） | `live/works.mjs`, `live/api.mjs`, `live/server.mjs`, `live/admin.mjs`, `live/public/discovery.js`, `live/public/main.css`, `test/live-browser.test.mjs`, `test/live-boundaries.test.mjs` | 待办 18、19、21 已合入（`R1` 已合入；待办 14 仍可独立并行） |
+| **待办 24** | **`DONE`** | **`R1`** | `F11.5` | [`TODO-024` · 正式服作品动态封面存储、安全路由、发现页渲染与审核撤下闭环](./TODO-024.md)（合入 `7d45989`） | `live/works.mjs`, `live/api.mjs`, `live/server.mjs`, `live/admin.mjs`, `live/public/discovery.js`, `live/public/main.css`, `test/live-browser.test.mjs`, `test/live-boundaries.test.mjs` | 待办 18、19、21 已合入（`R1` 已合入） |
 
-> **并行检查**：待办 14 已由 R1 接手，其余 23 项均已 `DONE`，暂无可认领的 R2 待办。
+> **并行检查**：待办 1 至 24 均已验收合入，暂无可认领的 R2 待办。
 
 ---
 
