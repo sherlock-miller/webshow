@@ -18,6 +18,7 @@
   <meta property="og:image:alt" content="Webshow 网站库，配图为太阳系、圆点和方波">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="../mark.svg" type="image/svg+xml">
+  <script src="../shell.js" data-entry="library"></script>
   <link rel="stylesheet" href="../style.css">
   <link rel="stylesheet" href="library.css">
   <link rel="stylesheet" href="stream.css">
@@ -48,6 +49,11 @@
       <a class="friends-link" href="../community.html">朋友</a>
       <a class="github" href="https://github.com/sherlock-miller/webshow/issues/1">推荐网站 ↗</a>
       <!--webshow:public-friends-end-->
+      <select id="libraryAppearance" data-appearance aria-label="外观">
+        <option value="system">跟随系统</option>
+        <option value="light">白天</option>
+        <option value="dark">夜间</option>
+      </select>
     </nav>
   </header>
   <main class="wrap">
@@ -87,6 +93,11 @@
       <a id="flowEdition" href="../index.html">选刊</a>
       <span id="scope"></span>
       <span id="accountNav" data-account-nav></span>
+      <select id="flowAppearance" data-appearance aria-label="外观">
+        <option value="system">跟随系统</option>
+        <option value="light">白天</option>
+        <option value="dark">夜间</option>
+      </select>
       <button id="tune" aria-haspopup="dialog">偏好设置</button>
     </div>
     <section id="spot" aria-labelledby="title" hidden>
