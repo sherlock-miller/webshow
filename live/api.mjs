@@ -1,6 +1,16 @@
 import { atomic, dataRoot, fail } from './db.mjs'
 import { authenticate, identity, requireUser, reviewer, sessionCookie, sessionSecret, digest, token } from './auth.mjs'
-import { clearCover, editWork, feed, releaseHook, reviewWork, studio, submit } from './works.mjs'
+import {
+  clearCover,
+  editWork,
+  feed,
+  handleNomination,
+  nominate,
+  releaseHook,
+  reviewWork,
+  studio,
+  submit,
+} from './works.mjs'
 import { settleClaim } from './checks.mjs'
 import { githubActions } from './github.mjs'
 import { directoryEntry } from './directory.mjs'
@@ -159,6 +169,10 @@ export function createAPI(db, checks, config, githubFetch, dir = dataRoot()) {
       limit('open:' + client, 45)
       return interaction(db, user, id, action, body)
     }
+    if (path === '/api/nominations') {
+      limit('nominate:' + client, 5, 3600000)
+      return atomic(db, () => nominate(db, body, config.origin))
+    }
     requireUser(user)
     limit('user:' + user.id, 75)
     const oauth = path.match(/^\/api\/github\/(start|exchange|confirm|cancel|unlink)$/)
@@ -207,6 +221,10 @@ export function createAPI(db, checks, config, githubFetch, dir = dataRoot()) {
       if (path === '/api/review/report') return resolveReport(db, user, body)
       if (path === '/api/review/claim') {
         return settleClaim(db, user, body.work, positiveId(body.user), body.approve === true, body.proved)
+      }
+      const nomination = path.match(/^\/api\/review\/nominations\/(\d+)$/)
+      if (nomination) {
+        return handleNomination(db, user, Number(nomination[1]), body)
       }
       const management = path.match(/^\/api\/manage\/(invite|revoke|access)$/)
       if (management) {
