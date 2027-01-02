@@ -18,7 +18,7 @@ test('公开选刊仅含静态资源，分享图和页面使用相同站点', as
   const names = (await readdir(root)).sort()
   if (names.includes('covers')) coverFiles()
   assert.deepEqual(names.filter((name) => name !== 'covers'),
-    ['.nojekyll', 'app.js', 'comments.js', 'community.css', 'community.html', 'community.js', 'cover.png', 'covers-data.js', 'covers.js', 'index.html', 'languages.js', 'library', 'mark.svg', 'network-data.js', 'network.js', 'picks.js', 'prints.js', 'style.css'])
+    ['.nojekyll', 'app.js', 'comments.js', 'community.css', 'community.html', 'community.js', 'cover.png', 'covers-data.js', 'covers.js', 'index.html', 'languages.js', 'library', 'mark.svg', 'network-data.js', 'network.js', 'picks.js', 'prints.js', 'shell.js', 'style.css'])
   const html = await readFile(new URL('index.html', root), 'utf8')
   assert.ok(html.includes(base + 'cover.png'))
   assert.doesNotMatch(html, /<iframe|<base\b|<script [^>]*src="https?:|<img [^>]*src="https?:|http:\/\//i)
@@ -412,6 +412,11 @@ test('封面目录校验与 live/server /media/covers 二进制同源分发', as
   assert.equal(staticCoverJs.status, 200)
   assert.equal(staticCoverJs.headers.get('content-type'), 'text/javascript; charset=utf-8')
   await staticCoverJs.text()
+
+  const shell = await fetch(app.origin + '/showcase/shell.js', { headers: { connection: 'close' } })
+  assert.equal(shell.status, 200)
+  assert.equal(shell.headers.get('content-type'), 'text/javascript; charset=utf-8')
+  assert.equal(await shell.text(), await readFile(new URL('shell.js', root), 'utf8'))
 })
 
 test('选刊 · 期号归档系统（Vol.01 / Vol.02）卷首语与 #issue= 视图及旧链接兼容', async t => {
@@ -596,4 +601,160 @@ test('选刊 · 真实封面（og / logo / shot）渲染、坏图回退 SVG 与�
 
   assert.deepEqual(errors, [])
   assert.deepEqual(externalRequests, [])
+})
+
+const shellOrigin = 'http://127.0.0.1:4310'
+const shellKey = 'webshow.appearance'
+
+async function shellFixture(t) {
+  const browser = await chromium.launch({ channel: process.env.WEBSHOW_BROWSER_CHANNEL || undefined })
+  const context = await browser.newContext({ colorScheme: 'light' })
+  const errors = []
+  t.after(async () => {
+    await browser.close()
+    assert.deepEqual(errors, [])
+  })
+  context.on('page', page => page.on('pageerror', err => errors.push(err.message)))
+  const script = await readFile(new URL('shell.js', root), 'utf8')
+  const select = '<select data-appearance aria-label="外观"><option value="system">跟随系统</option>' +
+    '<option value="light">白天</option><option value="dark">夜间</option></select>'
+  const documents = []
+  await context.route('**/*', route => {
+    const url = new URL(route.request().url())
+    if (url.origin !== shellOrigin) {
+      errors.push(url.href)
+      return route.abort()
+    }
+    if (url.pathname === '/shell.js') return route.fulfill({ contentType: 'text/javascript', body: script })
+    if (url.pathname === '/probe.js') return route.fulfill({
+      contentType: 'text/javascript',
+      body: 'window.firstTheme = document.documentElement.dataset.theme'
+    })
+    const path = url.pathname
+    documents.push(path)
+    const entry = path.includes('/library/') ? 'library' : path.includes('/friends/') ? 'community' :
+      path.startsWith('/webshow/') ? 'public' : 'live'
+    return route.fulfill({
+      contentType: 'text/html; charset=utf-8',
+      headers: { 'Content-Security-Policy': "default-src 'none'; script-src 'self'; base-uri 'none'" },
+      body: '<!doctype html><meta name="theme-color" content="#f5f2ea">' +
+        '<script src="/shell.js" data-entry="' + entry + '"></script>' +
+        '<script src="/probe.js"></script><body>' + select + '<input>' + select
+    })
+  })
+  return { context, documents }
+}
+
+test('共享入口 · 仅部署根跳转一次，保留明确栏目、作品、分享和回调', async t => {
+  const { context, documents } = await shellFixture(t)
+  for (const [from, to] of [['/', '/showcase/library/index.html#flow=1'],
+    ['/webshow/', '/webshow/library/index.html#flow=1']]) {
+    const page = await context.newPage()
+    await page.goto(shellOrigin + '/friends/')
+    documents.length = 0
+    await page.goto(shellOrigin + from, { waitUntil: 'commit' })
+    await page.waitForURL(shellOrigin + to)
+    assert.deepEqual(documents, [from, to.split('#')[0]])
+    await page.goBack()
+    assert.equal(page.url(), shellOrigin + '/friends/')
+    await page.close()
+  }
+  const page = await context.newPage()
+  for (const path of ['/webshow/index.html', '/webshow/#index', '/webshow/#join',
+    '/webshow/#issue=vol-02', '/webshow/#work-moon', '/webshow/?next=https://outside.invalid/',
+    '/webshow/library/', '/webshow/library/#circle=zju', '/friends/', '/showcase/index.html',
+    '/?work=waves', '/github/callback?code=test', '/github/callback', '/nested/',
+    '/#discover', '/#saved', '/#comments/123', '/#circle', '/#studio', '/#review', '/#manage']) {
+    // A new document for every fragment, so the head script actually runs.
+    await page.goto('about:blank')
+    await page.goto(shellOrigin + path)
+    assert.equal(page.url(), shellOrigin + path)
+    assert.equal(await page.evaluate(() => window.firstTheme), 'light')
+  }
+})
+
+async function checkAppearance(page, preference, theme) {
+  await page.waitForFunction(expected => document.documentElement.dataset.theme === expected.theme &&
+    document.querySelector('select').value === expected.preference, { preference, theme })
+  assert.deepEqual(await page.evaluate(() => ({
+    selected: [...document.querySelectorAll('select')].map(el => el.value),
+    scheme: [...document.querySelectorAll('meta[name=color-scheme]')].map(el => el.content),
+    color: [...document.querySelectorAll('meta[name=theme-color]')].map(el => el.content)
+  })), {
+    selected: [preference, preference], scheme: [theme],
+    color: [theme === 'dark' ? '#191a17' : '#f5f2ea']
+  })
+}
+
+test('共享外观 · 首绘、系统变化、双标签、清空和重复恢复时保持同步', async t => {
+  const { context } = await shellFixture(t)
+  await context.addInitScript(() => {
+    window.writes = 0
+    const save = Storage.prototype.setItem
+    Storage.prototype.setItem = function (...args) {
+      if (args[0] === 'webshow.appearance') window.writes++
+      return save.apply(this, args)
+    }
+  })
+  const a = await context.newPage()
+  const b = await context.newPage()
+  await a.goto(shellOrigin + '/webshow/index.html')
+  await checkAppearance(a, 'system', 'light')
+  await a.emulateMedia({ colorScheme: 'dark' })
+  await checkAppearance(a, 'system', 'dark')
+  await a.fill('input', '未提交')
+  await a.locator('select').last().selectOption('light')
+  await a.emulateMedia({ colorScheme: 'light' })
+  await a.emulateMedia({ colorScheme: 'dark' })
+  await checkAppearance(a, 'light', 'light')
+  await b.emulateMedia({ colorScheme: 'dark' })
+  await b.goto(shellOrigin + '/friends/')
+  assert.equal(await b.evaluate(() => window.firstTheme), 'light')
+  await checkAppearance(b, 'light', 'light')
+  await b.locator('select').first().selectOption('dark')
+  await checkAppearance(a, 'dark', 'dark')
+  await a.emulateMedia({ colorScheme: 'light' })
+  await checkAppearance(a, 'dark', 'dark')
+  await a.locator('select').first().selectOption('system')
+  await checkAppearance(a, 'system', 'light')
+  await checkAppearance(b, 'system', 'dark')
+  assert.equal(await b.evaluate(key => localStorage.getItem(key), shellKey), 'system')
+  await b.evaluate(key => localStorage.setItem(key, 'invalid'), shellKey)
+  await b.reload()
+  assert.equal(await b.evaluate(() => window.firstTheme), 'dark')
+  await checkAppearance(b, 'system', 'dark')
+  await b.locator('select').last().selectOption('dark')
+  await checkAppearance(a, 'dark', 'dark')
+  await b.evaluate(() => localStorage.clear())
+  await checkAppearance(a, 'system', 'light')
+  await a.evaluate(() => {
+    localStorage.setItem('webshow.appearance', 'dark')
+    for (let i = 0; i < 3; i++) window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
+  })
+  await checkAppearance(a, 'dark', 'dark')
+  await a.locator('select').last().selectOption('light')
+  await checkAppearance(b, 'light', 'light')
+  assert.equal(await a.evaluate(() => window.writes), 4)
+  assert.equal(await b.evaluate(() => window.writes), 1)
+  assert.equal(await a.inputValue('input'), '未提交')
+})
+
+test('共享外观 · 读取被拒或写入失败时仍可切换，恢复页面保留本页选择', async t => {
+  const { context } = await shellFixture(t)
+  for (const blockReads of [true, false]) {
+    const page = await context.newPage()
+    await page.addInitScript(block => {
+      const denied = () => { throw new DOMException('Storage disabled', 'SecurityError') }
+      if (block) Object.defineProperty(window, 'localStorage', { get: denied })
+      else Storage.prototype.setItem = denied
+    }, blockReads)
+    await page.goto(shellOrigin + '/webshow/library/')
+    await checkAppearance(page, 'system', 'light')
+    await page.locator('select').first().selectOption('dark')
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })))
+    await checkAppearance(page, 'dark', 'dark')
+    await page.locator('select').last().selectOption('system')
+    await checkAppearance(page, 'system', 'light')
+    await page.close()
+  }
 })

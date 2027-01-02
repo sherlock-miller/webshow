@@ -8,7 +8,7 @@ const directoryId = (url) => 'dir-' + digest(url)
 export const COVER_FILE_PATTERN = /^[a-f0-9]{16}\.webp$/
 export const COVER_MAX_BYTES = 122880
 export const directoryFiles = [
-  'index.html', 'style.css', 'app.js', 'covers.js', 'covers-data.js', 'languages.js', 'network.js', 'network-data.js', 'picks.js', 'prints.js', 'mark.svg',
+  'index.html', 'style.css', 'app.js', 'covers.js', 'covers-data.js', 'languages.js', 'network.js', 'network-data.js', 'picks.js', 'prints.js', 'shell.js', 'mark.svg',
   'library/index.html', 'library/library.css', 'library/library.js', 'library/sites.js', 'library/covers-data.js', 'library/network-data.js', 'library/credits.txt',
   'library/stream.css', 'library/stream.js',
   'library/campuses.js', 'library/circles.js', 'library/circles.css',

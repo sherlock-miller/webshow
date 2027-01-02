@@ -75,6 +75,7 @@ const EXPECTED_SHOWCASE_ROOT = [
   'network.js',
   'picks.js',
   'prints.js',
+  'shell.js',
   'style.css',
 ].sort()
 
