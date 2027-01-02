@@ -765,14 +765,14 @@ test('连续逛只恢复最近 24 张，清除浏览记录后刷新也不能回�
   })
   const history=()=>p.evaluate(()=>JSON.parse(sessionStorage.getItem('webshow-stream-v1')).trail)
   await p.reload()
-  assert.deepEqual(await history(),{current:hosts.at(-1),before:hosts.slice(-25,-1)})
+  assert.deepEqual(await history(),{current:hosts.at(-1),before:hosts.slice(-25,-1),scope:''})
   assert.ok(await p.isEnabled('#backSite'))
   await p.tap('#bookmark')
   await p.tap('#tune')
   await p.tap('#resetPrefs')
   const cleared=async()=>{
     assert.ok(await p.isDisabled('#backSite'))
-    assert.deepEqual(await history(),{current:hosts.at(-1),before:[]})
+    assert.deepEqual(await history(),{current:hosts.at(-1),before:[],scope:''})
     assert.equal(await p.getAttribute('#bookmark','aria-pressed'),'true')
   }
   await cleared()
@@ -891,7 +891,7 @@ test('连续逛冷启动恢复种子以外的历史，不截断偏好，补齐�
   await p.evaluate(({liked,current,previous})=>{
     const key='webshow-stream-v1'
     localStorage.setItem(key,JSON.stringify({liked}))
-    sessionStorage.setItem(key,JSON.stringify({viewed:[previous,current],trail:{before:[previous],current}}))
+    sessionStorage.setItem(key,JSON.stringify({viewed:[previous,current],trail:{before:[previous],current,scope:''}}))
   },{liked,current,previous})
   await start('#flow=1')
   assert.equal(await p.evaluate(()=>featured.host),current)
@@ -921,6 +921,51 @@ test('直接连续逛按需渲染列表，空闲前后退出都保留当前站�
     await p.selectOption('#lang','日文')
     assert.equal(await p.evaluate(()=>items.length),entries.filter(r=>r[3].split('、').includes('日文')).length)
   }
+})
+
+test('连续逛范围切换隔离回看记录，筛选范围不补入范围外站点',async t=>{
+  const p=await setup(t)
+  const topics=await p.evaluate(()=>[...new Set(all.map(s=>s.topic))]
+    .filter(topic=>all.filter(s=>s.topic===topic).length>1).slice(0,2))
+  assert.equal(topics.length,2)
+  await p.goto(index+'#topic='+encodeURIComponent(topics[0])+'&flow=1')
+  const firstScope=await p.evaluate(()=>JSON.parse(sessionStorage.getItem('webshow-stream-v1')).trail)
+  assert.ok(firstScope.scope.includes('topic='))
+  await p.click('#nextSite')
+  const oldHost=await p.evaluate(()=>featured.host)
+  await p.goto(index+'#topic='+encodeURIComponent(topics[1])+'&flow=1')
+  const secondScope=await p.evaluate(()=>JSON.parse(sessionStorage.getItem('webshow-stream-v1')).trail)
+  assert.notEqual(secondScope.scope,firstScope.scope)
+  assert.deepEqual(secondScope.before,[])
+  assert.notEqual(secondScope.current,oldHost)
+})
+
+test('从第 2 页进入连续逛只增加一次历史并退出恢复页码、范围和浏览器前进后退',async t=>{
+  const p=await setup(t)
+  await p.goto(index+'#topic='+encodeURIComponent('互动游戏'))
+  if (await p.inputValue('#total')==='1') await p.goto(index)
+  await p.click('#nextPage')
+  const page=await p.inputValue('#page')
+  const beforeLength=await p.evaluate(()=>history.length)
+  const scope=await p.evaluate(()=>location.hash)
+  await p.evaluate(()=>scrollTo(0,280))
+  await p.click('#enterFlow')
+  assert.equal(await p.evaluate(()=>history.length),beforeLength+1)
+  assert.equal(await p.evaluate(()=>history.state.webshowFlowEntry),true)
+  await p.click('#nextSite')
+  await p.click('#exitFlow')
+  await p.waitForFunction(()=>!document.body.classList.contains('flow'))
+  assert.equal(await p.inputValue('#page'),page)
+  assert.equal(await p.evaluate(()=>new URLSearchParams(location.hash.slice(1)).get('flow')),null)
+  assert.ok((await p.evaluate(()=>location.hash)).includes('page='+page))
+  await p.click('#enterFlow')
+  await p.evaluate(()=>history.back())
+  await p.waitForFunction(()=>!document.body.classList.contains('flow'))
+  assert.equal(await p.inputValue('#page'),page)
+  await p.evaluate(()=>history.forward())
+  await p.waitForFunction(()=>document.body.classList.contains('flow'))
+  assert.equal(await p.evaluate(()=>new URLSearchParams(location.hash.slice(1)).get('flow')),'1')
+  assert.ok(scope.includes('topic=') || page==='2')
 })
 
 test('连续逛冷启动 3 站微引导与快捷键速查面板正常展示、持久化且无溢出',async t=>{

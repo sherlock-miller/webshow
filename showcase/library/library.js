@@ -302,7 +302,7 @@ function updateAddress() {
       topic,fav:onlySaved?'1':'',page:page>1?page:'',site:featured?.host,flow:stream?.active?'1':''})) {
     if (v) params.set(k,v)
   }
-  try { history.replaceState(null,'',location.pathname+location.search+(params.size?'#'+params:'')) } catch { /* file preview */ }
+  try { history.replaceState(history.state,'',location.pathname+location.search+(params.size?'#'+params:'')) } catch { /* file preview */ }
 }
 function restore(event) {
   if (['#about','#browse'].includes(location.hash) && (items.length || circles.inHub)) return
@@ -337,8 +337,10 @@ function restore(event) {
     return
   }
   filter(byHost.get(host), Number(params.get('page')) || 1, false, params.get('lang') || '')
-  if (params.get('flow')==='1') stream.enter(host ? featured : null,!event)
-  if (host && host!==featured?.host) notify('这条收录已不可用，试试其他网站。')
+  const requested=host && byHost.get(host)
+  const invalidSite=!!host && (!requested || !fresh(requested) || !items.includes(requested))
+  if (params.get('flow')==='1' && !invalidSite) stream.enter(host ? featured : null,!event)
+  if (invalidSite) notify('这条收录已不可用或不在当前范围。已保留筛选，可调整条件或返回列表。')
 }
 function filter(preferred, target=1, update=true, language=el('lang').value) {
   listPending = false
@@ -392,7 +394,8 @@ function filter(preferred, target=1, update=true, language=el('lang').value) {
   el('clear').hidden = !(words.length || net || lang || src || topic || onlySaved)
   el('none').hidden = items.length>0
   el('none').textContent = !pool.length ? (circles.current ? '圈内站点待复查，暂无可用条目。' : '网站库正在复查，暂时没有可用条目。') :
-    onlySaved && !saved.size ? '还没有收藏。点卡片右上角的书签，留到下次再读。' : '没有匹配的网站。试试减少关键词或清除筛选。'
+    onlySaved && !saved.size ? '还没有收藏。点卡片右上角的书签，留到下次再读。' :
+      '当前范围没有匹配的网站。调整筛选，或返回列表查看此范围。'
   seen.clear()
   show(items.includes(preferred) ? preferred : items[0])
   showPage(target,update)
@@ -581,6 +584,7 @@ function init() {
     shareLink('#site='+featured.host,featured.title,'这条收录')
   }
   window.addEventListener('hashchange',restore)
+  window.addEventListener('popstate',restore)
   const refresh=()=>{
     if (circles.inHub) circles.renderHub()
     else if(networkDay!==siteNetwork.day() || catalogue.some(s=>!fresh(s))) filter(featured,page)
