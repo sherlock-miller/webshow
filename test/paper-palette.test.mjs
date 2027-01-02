@@ -57,6 +57,7 @@ function contrast(a,b) {
 test('公开版配色跟随系统，显式选择优先且主内容对比度达标', async t => {
   const page = await setup(t)
   await page.emulateMedia({colorScheme:'dark'})
+  await page.waitForFunction(() => getComputedStyle(document.documentElement).colorScheme === 'dark')
   let palette = await page.evaluate(() => {
     const s = getComputedStyle(document.documentElement)
     return {paper:s.getPropertyValue('--paper').trim(),panel:s.getPropertyValue('--panel').trim(),light:s.getPropertyValue('--light').trim(),mute:s.getPropertyValue('--mute').trim(),scheme:s.colorScheme}
