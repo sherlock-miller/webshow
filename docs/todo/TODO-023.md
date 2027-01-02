@@ -2,7 +2,7 @@
 id: 23
 slug: library-and-flow-real-covers
 title: 网站库、连续逛与大学圈（showcase/library/）接入真实封面与品牌卡展示
-status: READY
+status: DONE
 min_role: R2
 branch: task/todo-023-library-and-flow-real-covers
 allow:

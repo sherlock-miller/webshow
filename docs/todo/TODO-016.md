@@ -2,7 +2,7 @@
 id: 16
 slug: editorial-issue-archive
 title: 选刊期号归档系统（Vol.01 / Vol.02）卷首语与 #issue= 单期分享视图
-status: READY
+status: DONE
 min_role: R2
 branch: task/todo-016-editorial-issue-archive
 allow:

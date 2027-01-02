@@ -2,7 +2,7 @@
 id: 19
 slug: admin-status-health-summary
 title: webshow-admin status 运维健康巡检增强（待审积压、临期数、快照年龄摘要）
-status: READY
+status: DONE
 min_role: R1
 branch: task/todo-019-admin-status-health-summary
 allow:
