@@ -2,7 +2,7 @@
 id: 35
 slug: home-appearance-e2e
 title: 双版首页与外观联合验收
-status: PLANNED
+status: READY
 min_role: R2
 branch: task/todo-035-home-appearance-e2e
 allow:
