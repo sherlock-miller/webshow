@@ -37,9 +37,10 @@
 </head>
 <body>
   <header class="wrap">
-    <a class="brand" href="../index.html" aria-label="Webshow 首页"><img src="../mark.svg" alt="" width="34" height="34">Webshow</a>
+    <a class="brand" href="../" aria-label="Webshow 首页"><img src="../mark.svg" alt="" width="34" height="34">Webshow</a>
     <nav aria-label="主导航">
       <a href="../index.html"><span class="editorial-prefix">编辑</span>选刊</a>
+      <a href="#flow=1" id="flowNavLink">连续逛</a>
       <a href="#library" id="libraryNav" hidden>网站库</a>
       <a href="#circles" id="circlesNav">大学圈</a>
       <a href="#about" id="aboutNav">收录说明</a>
@@ -82,7 +83,10 @@
     <noscript>请启用 JavaScript，或前往 <a href="https://github.com/sherlock-miller/webshow/blob/main/docs/field-notes.md">文字版选刊</a>。</noscript>
     <div id="flowBar" class="flow-only">
       <button id="exitFlow">← 网站库</button>
+      <span id="flowCurrent" aria-current="page">连续逛</span>
+      <a id="flowEdition" href="../index.html">选刊</a>
       <span id="scope"></span>
+      <span id="accountNav" data-account-nav></span>
       <button id="tune" aria-haspopup="dialog">偏好设置</button>
     </div>
     <section id="spot" aria-labelledby="title" hidden>
