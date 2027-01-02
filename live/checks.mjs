@@ -7,6 +7,8 @@ import { verificationCandidates } from './probe.mjs'
 const worker = fileURLToPath(new URL('probe.mjs', import.meta.url))
 export const CHECK_INTERVAL = 12 * 3600000
 export const REVIEW_LIFE = 90 * DAY
+export const RENEW_WINDOW = 15 * DAY
+export const RENEW_REQUEST_WINDOW = 21 * DAY
 const hour = 3600000
 export function isolatedProbe(job) {
   return new Promise((resolve, reject) => {
@@ -86,6 +88,28 @@ export function expireReviews(db, now) {
     db.prepare("UPDATE works SET status='paused',reason='人工复审已到期' WHERE id=?").run(row.id)
     logEvent(db, null, '人工复审已到期', row.id)
     notify(db, row.owner, '《' + JSON.parse(row.data).name + '》已到复审日期，暂停推荐。', row.id)
+  }
+}
+
+export function warnExpiringReviews(db, now = Date.now()) {
+  const expiring = db
+    .prepare(
+      `SELECT id,owner,data,reviewed FROM works WHERE status='active' AND kind!='lab'
+    AND reviewed IS NOT NULL AND reviewed<=? AND reviewed>?`
+    )
+    .all(now - (REVIEW_LIFE - RENEW_WINDOW), now - REVIEW_LIFE)
+  const warned = db.prepare("SELECT 1 FROM events WHERE action='临期提醒' AND target=? AND at>=? LIMIT 1")
+  for (const row of expiring) {
+    if (warned.get(row.id, row.reviewed)) continue
+    logEvent(db, null, '临期提醒', row.id)
+    if (row.owner) {
+      notify(
+        db,
+        row.owner,
+        '《' + JSON.parse(row.data).name + '》距 90 天复审到期不足 15 天，若核心操作未变可在投稿记录中一键申请续期。',
+        row.id
+      )
+    }
   }
 }
 
@@ -196,7 +220,10 @@ export function createChecks(
       checkClock(db, time)
       const cleaned = db.prepare("SELECT value FROM maintenance WHERE key='cleanup'").get()
       if (!cleaned || cleaned.value < time - hour) cleanup(db, time)
-      atomic(db, () => expireReviews(db, time))
+      atomic(db, () => {
+        expireReviews(db, time)
+        warnExpiringReviews(db, time)
+      })
       if (online()) {
         const due = db
           .prepare(

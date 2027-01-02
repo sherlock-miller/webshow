@@ -6,7 +6,7 @@ import { catalog, reviewedSubmissions } from '../catalog.mjs'
 import { atomic, DAY, fail, logEvent, notify } from './db.mjs'
 import { digest, input, reviewer, token } from './auth.mjs'
 import { externalURL } from './probe.mjs'
-import { REVIEW_LIFE } from './checks.mjs'
+import { REVIEW_LIFE, RENEW_WINDOW, RENEW_REQUEST_WINDOW } from './checks.mjs'
 import { mergeDirectory } from './directory.mjs'
 
 export const WORK_COVER_FILE_PATTERN = /^[a-z0-9-]{8,48}-r\d+\.webp$/
@@ -237,12 +237,19 @@ export function clearCover(db, dir, user, id, reason = '') {
 }
 
 function privateWork(db, row) {
+  const now = Date.now()
   const history = db
     .prepare(
       `SELECT at,rev,action,note,release FROM history
     WHERE work=? ORDER BY id DESC LIMIT 12`
     )
     .all(row.id)
+  const renewRow = db
+    .prepare(
+      `SELECT at,note FROM history
+    WHERE work=? AND action='申请续期' AND at>=? ORDER BY id DESC LIMIT 1`
+    )
+    .get(row.id, row.reviewed ?? 0)
   return {
     id: row.id,
     url: row.url,
@@ -256,6 +263,14 @@ function privateWork(db, row) {
     result: row.result,
     checked: row.checked,
     reviewed: row.reviewed,
+    expiresAt: row.kind !== 'lab' && row.reviewed ? row.reviewed + REVIEW_LIFE : null,
+    expiringSoon: Boolean(
+      row.status === 'active' &&
+        row.kind !== 'lab' &&
+        row.reviewed &&
+        row.reviewed <= now - (REVIEW_LIFE - RENEW_WINDOW)
+    ),
+    renewRequested: renewRow ? { at: renewRow.at, note: renewRow.note } : null,
     history,
   }
 }
@@ -314,7 +329,8 @@ export function reviewWork(db, id, user, body) {
   if (work.owner === user.id) fail(403, '请让另一名审核员处理自己的作品。')
   checkView(work, body)
   if (work.checked !== body.checked) fail(409, '巡检结果已变化，请重新查看。')
-  const now = Math.max(Date.now(), work.updated + 1)
+  const lastHistory = db.prepare('SELECT max(at) AS at FROM history WHERE work=?').get(id)?.at ?? 0
+  const now = Math.max(Date.now(), work.updated + 1, lastHistory + 1)
   if (body.decision === 'assertion') {
     if (work.status !== 'paused' || !work.failures || !work.assertion) fail(409, '当前无需修正检查条件。')
     const assertion = body.assertion ? input(body.assertion, '页面核对文字', 100) : ''
@@ -388,6 +404,23 @@ export function releaseHook(db, id, secret, body) {
     .get(id, digest(secret), Date.now(), Date.now())
   if (!work) fail(401, '发布凭据无效或已过期。')
   return release(db, work, body, work.owner, true)
+}
+
+export function requestRenew(db, id, user, body) {
+  const work = db.prepare("SELECT * FROM works WHERE id=? AND owner=? AND kind!='lab'").get(id, user.id)
+  if (!work) fail(404, '没有可申请续期的投稿。')
+  const now = Date.now()
+  if (!(work.verified_until > now)) fail(403, '请先完成目录认领后再申请续期。')
+  if (work.status !== 'active' || !work.reviewed || work.reviewed > now - (REVIEW_LIFE - RENEW_REQUEST_WINDOW)) {
+    fail(409, '仅在架且距复审到期不足 21 天的作品可申请续期。')
+  }
+  const existing = db
+    .prepare("SELECT id FROM history WHERE work=? AND action='申请续期' AND at>=? LIMIT 1")
+    .get(id, work.reviewed)
+  if (existing) fail(409, '本复审周期内已提交过续期申请，请等待审核员复核。')
+  const note = input(body.note, '续期说明', 240)
+  record(db, id, user.id, '申请续期', note)
+  return { ok: true, id }
 }
 
 export function editWork(db, id, user, action, body) {

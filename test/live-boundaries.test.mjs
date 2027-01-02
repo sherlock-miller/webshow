@@ -11,7 +11,7 @@ import {
   inspectResponse,
   probe,
 } from '../live/probe.mjs'
-import { isolatedProbe, createChecks } from '../live/checks.mjs'
+import { isolatedProbe, createChecks, warnExpiringReviews, REVIEW_LIFE } from '../live/checks.mjs'
 import { configFromEnv } from '../live/server.mjs'
 import { limiter } from '../live/api.mjs'
 import { sessionCookie } from '../live/auth.mjs'
@@ -574,4 +574,79 @@ test('好站线索投递箱 · 免登录投递限流排重、零公开读取与�
     { ok: true }
   )
   await guest2('nominations', { url: 'https://nom-sixth.school.edu.cn/', pitch: '超限第 6 次触发 429' }, 429)
+})
+
+test('75 天临期预警与一键续期 · 单周期去重通知、窗口与认领校验、审核队列投影与复审清零', async (t) => {
+  const { db, account } = await fixture(t)
+  const author = await account('续期作者')
+  const other = await account('无关读者')
+  const staff = await account('续期审核', 'reviewer')
+
+  const { id } = await author('studio', {
+    ...example,
+    name: '力学演示站',
+    url: 'https://renew-demo.school.edu.cn/',
+  })
+  const initialItem = (await author('studio')).items.find((item) => item.id === id)
+  await staff('works/' + id + '/review', { ...initialItem, ...approve })
+
+  const authorId = db.prepare('SELECT id FROM users WHERE name=?').get('续期作者').id
+  const now = Date.now()
+
+  // 1. 距到期 14 天（第 76 天）：连续运行两次 warnExpiringReviews()，仅发 1 条站内通知与 1 条事件
+  const reviewed76DaysAgo = now - 76 * DAY
+  db.prepare('UPDATE works SET reviewed=? WHERE id=?').run(reviewed76DaysAgo, id)
+  warnExpiringReviews(db, now)
+  warnExpiringReviews(db, now)
+
+  const warnEvents = db
+    .prepare("SELECT * FROM events WHERE action='临期提醒' AND target=?")
+    .all(id)
+  assert.equal(warnEvents.length, 1)
+  const warnNotices = db
+    .prepare("SELECT * FROM notices WHERE user=? AND work=? AND message LIKE '%不足 15 天%'")
+    .all(authorId, id)
+  assert.equal(warnNotices.length, 1)
+
+  // 2. 非作者返回 404；未认领作者返回 403；已认领但未满 69 天（距到期 > 21 天）返回 409
+  await other('works/' + id + '/renew', { note: '他人越权申请' }, 404)
+  await author('works/' + id + '/renew', { note: '未认领尝试续期' }, 403)
+
+  db.prepare('UPDATE works SET verified_until=?,reviewed=? WHERE id=?').run(
+    now + 30 * DAY,
+    now - 60 * DAY,
+    id
+  )
+  await author('works/' + id + '/renew', { note: '未进入 21 天续期窗口' }, 409)
+
+  // 3. 已认领作者在临期窗口（第 76 天）申请续期成功，studio 与 reviewQueue 均返回临期与续期字段
+  db.prepare('UPDATE works SET reviewed=? WHERE id=?').run(reviewed76DaysAgo, id)
+  const renewRes = await author('works/' + id + '/renew', {
+    note: '原站核心交互稳定运行，申请快速续期复核',
+  })
+  assert.deepEqual(renewRes, { ok: true, id })
+
+  // 同周期重复申请被 409 拦截
+  await author('works/' + id + '/renew', { note: '重复提交续期' }, 409)
+
+  const studioItem = (await author('studio')).items.find((item) => item.id === id)
+  assert.equal(studioItem.expiresAt, reviewed76DaysAgo + REVIEW_LIFE)
+  assert.equal(studioItem.expiringSoon, true)
+  assert.equal(studioItem.renewRequested?.note, '原站核心交互稳定运行，申请快速续期复核')
+  assert.equal(typeof studioItem.renewRequested?.at, 'number')
+
+  const reviewItem = (await staff('review')).works.find((item) => item.id === id)
+  assert.equal(reviewItem.expiresAt, reviewed76DaysAgo + REVIEW_LIFE)
+  assert.equal(reviewItem.expiringSoon, true)
+  assert.equal(reviewItem.renewRequested?.note, '原站核心交互稳定运行，申请快速续期复核')
+
+  // 4. 审核员复审通过刷新 reviewed 后，expiringSoon 与 renewRequested 自动清零
+  await staff('works/' + id + '/review', { ...reviewItem, ...approve, note: '复核通过，准予续期' })
+  const afterStudio = (await author('studio')).items.find((item) => item.id === id)
+  const afterReview = (await staff('review')).works.find((item) => item.id === id)
+  assert.equal(afterStudio.expiringSoon, false)
+  assert.equal(afterStudio.renewRequested, null)
+  assert.equal(afterReview.expiringSoon, false)
+  assert.equal(afterReview.renewRequested, null)
+  assert.equal(afterReview.expiresAt, afterReview.reviewed + REVIEW_LIFE)
 })
