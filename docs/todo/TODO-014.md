@@ -3,9 +3,10 @@ id: 14
 slug: live-unified-saves-ui
 title: 正式服前端跨视图统一收藏夹与一键导入合并本机游客收藏 UI
 status: READY
-min_role: R2
+min_role: R1
 branch: task/todo-014-live-unified-saves-ui
 allow:
+  - live/server.mjs
   - live/public/directory.js
   - live/public/discovery.js
   - live/public/main.css
@@ -15,6 +16,10 @@ verify:
 ---
 
 # 待办 014：正式服前端跨视图统一收藏夹与一键导入合并本机游客收藏 UI
+
+## R1 接手范围（2027-01-02 主理人授权）
+
+账号版目录继承的公开页 meta CSP 以 default-src 'none' 拦截同源会话和收藏请求。仅允许 R1 在 live/server.mjs 的 adaptShowcaseHTML 中为账号版副本补充 connect-src 'self'，保留其余指令、HTTP 安全响应头与公开版原文。对两份模板增加策略隔离与异常契约测试，复查第三方请求、收藏持久化和本机导入。
 
 ## 1. 背景与预期效果
 > **前置依赖**：待办 13（后端 `dir-*` 云收藏与 `/api/saves/import`）、待办 15（动态规范基址，共用 `live/public/directory.js`）与待办 18（共用 `live/public/main.css` 与 `test/live-browser.test.mjs`）均合入 `main` 后，由 `R1` 将本单状态翻转为 `READY`。
@@ -56,6 +61,6 @@ verify:
 ## 5. 自检与门禁验收命令
 ```powershell
 $env:WEBSHOW_BROWSER_CHANNEL = 'chrome'
-npm run verify:gate -- --role R2 --todo 14
+npm run verify:gate -- --role R1 --todo 14 --full
 node --test test/live-browser.test.mjs
 ```
