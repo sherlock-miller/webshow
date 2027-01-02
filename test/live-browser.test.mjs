@@ -1,9 +1,13 @@
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import { writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
+const execFileAsync = promisify(execFile)
 import { fixture, example, approve, temp } from './live-helper.mjs'
 import { issueInvite } from '../live/auth.mjs'
 import { directoryFiles } from '../live/directory.mjs'
@@ -18,7 +22,9 @@ const nav = async (page, name) => {
 }
 const visible = async (node) => node.first().waitFor({ state: 'visible' })
 const opened = async (page, origin) => {
-  await page.goto(origin)
+  const url = new URL(origin)
+  if (url.pathname === '/' && !url.search && !url.hash) url.hash = 'discover'
+  await page.goto(url.href)
   await visible(page.locator('#name'))
 }
 async function browser(t) {
@@ -62,6 +68,9 @@ test('发现页沿用选刊的纸色与字体，登录弹窗不显示空值', as
   await visible(p.locator('#visit'))
   assert.deepEqual(await theme(), home)
   await p.click('.brand')
+  await p.waitForURL(origin + '/showcase/library/index.html#flow=1')
+  await visible(p.locator('#flowBar'))
+  await p.locator('#accountNav').getByRole('link', { name: '发现', exact: true }).click()
   await visible(p.locator('#name'))
 })
 
@@ -712,4 +721,69 @@ test('正式页面 · 游客本机收藏登录后一键导入合并并持久化'
   await p.reload()
   await visible(p.locator('#saved-directory').getByText(pickTitle, { exact: true }))
   assert.ok((await p.locator('#saved-directory a[target="_blank"]').evaluateAll(links => links.map(a => a.href))).includes(libraryUrl))
+})
+
+test('正式页面 · 根首页游客与登录态直达连续逛、慢会话不阻塞首卡、站标回流与夜间弹窗', { timeout: 60000 }, async (t) => {
+  const { origin, account } = await fixture(t)
+  const create = await browser(t)
+
+  // 游客访问根首页，慢会话不得阻塞连续逛首卡展示
+  const guest = await create(1280)
+  let releaseSession
+  const sessionHeld = new Promise((resolve) => { releaseSession = resolve })
+  await guest.route('**/api/session', async (route) => {
+    await sessionHeld
+    await route.continue()
+  })
+  await guest.goto(origin, { waitUntil: 'commit' })
+  await guest.waitForURL(origin + '/showcase/library/index.html#flow=1')
+  await visible(guest.locator('#flowBar'))
+  await visible(guest.locator('#open[href]'))
+  const firstGuestUrl = await guest.locator('#open').getAttribute('href')
+  await guest.locator('#nextSite').click()
+  assert.notEqual(await guest.locator('#open').getAttribute('href'), firstGuestUrl)
+  releaseSession()
+
+  // 从发现页点击站标回流，且夜间模式弹窗对比清晰
+  await guest.locator('#accountNav a', { hasText: '发现页账号' }).click()
+  await visible(guest.locator('#name'))
+  await visible(guest.locator('#account'))
+  await guest.locator('select[data-appearance]').selectOption('dark')
+  assert.equal(await guest.evaluate(() => document.documentElement.dataset.theme), 'dark')
+  await guest.locator('#account').click()
+  await visible(guest.locator('dialog[open]'))
+  assert.equal(
+    await guest.locator('dialog').evaluate((el) => getComputedStyle(el).backgroundColor),
+    'rgb(36, 37, 32)'
+  )
+  await guest.locator('#close').click()
+  await guest.locator('.brand').click()
+  await guest.waitForURL(origin + '/showcase/library/index.html#flow=1')
+  await visible(guest.locator('#flowBar'))
+  assert.equal(await guest.evaluate(() => document.documentElement.dataset.theme), 'dark')
+  await guest.goBack()
+  await visible(guest.locator('#name'))
+
+  // 登录态访问根首页同样直达连续逛
+  const reader = await account('首页直达读者')
+  const member = await create(390)
+  const [name, value] = reader.state.cookie.split('=')
+  await member.context().addCookies([{ name, value, url: origin }])
+  await member.goto(origin, { waitUntil: 'commit' })
+  await member.waitForURL(origin + '/showcase/library/index.html#flow=1')
+  await visible(member.locator('#flowBar'))
+  await visible(member.locator('#open[href]'))
+})
+
+test('发布冒烟 · smoke-live 针对本地回环服务验证根首页连续逛、发现页与全部实验交互', { timeout: 60000 }, async (t) => {
+  const { origin } = await fixture(t)
+  const scriptPath = fileURLToPath(new URL('../scripts/smoke-live.mjs', import.meta.url))
+  const { stdout } = await execFileAsync(process.execPath, [scriptPath, origin], {
+    env: { ...process.env },
+    timeout: 55000,
+  })
+  const summary = JSON.parse(stdout.trim())
+  assert.equal(summary.ready, true)
+  assert.ok(summary.works > 0)
+  assert.ok(Array.isArray(summary.interactions) && summary.interactions.length > 0)
 })
