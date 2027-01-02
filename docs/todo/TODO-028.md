@@ -2,7 +2,7 @@
 id: 28
 slug: paper-palette
 title: 公开版基础配色、选刊和朋友页样式
-status: READY
+status: DONE
 min_role: R2
 branch: task/todo-028-paper-palette
 allow:

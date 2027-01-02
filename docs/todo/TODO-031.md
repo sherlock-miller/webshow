@@ -2,7 +2,7 @@
 id: 31
 slug: community-appearance
 title: 朋友页接入外观与首页入口
-status: PLANNED
+status: READY
 min_role: R2
 branch: task/todo-031-community-appearance
 allow:

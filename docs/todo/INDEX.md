@@ -43,10 +43,10 @@
 | **待办 25** | **`DONE`** | **`R1`** | `F1.4` | [`TODO-025` · 共享首屏脚本与外观状态契约](./TODO-025.md)（合入 577fa4b） | `showcase/shell.js`, `live/directory.mjs`, `scripts/verify-gate.mjs`, `test/showcase.test.mjs` | 无 |
 | **待办 26** | **`READY`** | **`R2`** | `F3.4` | [`TODO-026` · 连续逛范围、回看与列表返回](./TODO-026.md) | `showcase/library/stream.js`, `showcase/library/library.js`, `test/library.test.mjs` | 无 |
 | **待办 27** | **`READY`** | **`R2`** | `F3.4` | [`TODO-027` · 连续逛首屏导航与触屏布局](./TODO-027.md) | `showcase/library/index.html`, `showcase/library/stream.css`, `test/flow-primary-nav.test.mjs` | 无 |
-| **待办 28** | **`READY`** | **`R2`** | `F1.4` | [`TODO-028` · 公开版基础配色、选刊和朋友页样式](./TODO-028.md) | `showcase/style.css`, `showcase/community.css`, `test/paper-palette.test.mjs` | 无 |
+| **待办 28** | **`DONE`** | **`R2`** | `F1.4` | [`TODO-028` · 公开版基础配色、选刊和朋友页样式](./TODO-028.md)（合入 4215a29） | `showcase/style.css`, `showcase/community.css`, `test/paper-palette.test.mjs` | 无 |
 | **待办 29** | **`READY`** | **`R2`** | `F1.4` | [`TODO-029` · 账号版页面、表单与弹窗配色](./TODO-029.md) | `live/public/main.css`, `live/public/directory.css`, `test/live-palette.test.mjs` | 无 |
 | **待办 30** | **`READY`** | **`R2`** | `F1.4` | [`TODO-030` · 网站库、大学圈与圈子编辑器配色](./TODO-030.md) | `showcase/library/library.css`, `showcase/library/circles.css`, `test/directory-palette.test.mjs` | 无 |
-| **待办 31** | **`PLANNED`** | **`R2`** | `F1.4` | [`TODO-031` · 朋友页接入外观与首页入口](./TODO-031.md) | `showcase/community.html`, `showcase/community.css`, `test/community-appearance.test.mjs` | [025](./TODO-025.md)、[028](./TODO-028.md) |
+| **待办 31** | **`READY`** | **`R2`** | `F1.4` | [`TODO-031` · 朋友页接入外观与首页入口](./TODO-031.md) | `showcase/community.html`, `showcase/community.css`, `test/community-appearance.test.mjs` | [025](./TODO-025.md)、[028](./TODO-028.md) |
 | **待办 32** | **`PLANNED`** | **`R2`** | `F1.4` | [`TODO-032` · 目录、连续逛外观控件与账号导航桥接](./TODO-032.md) | `showcase/library/index.html`, `showcase/library/stream.css`, `live/public/directory.js`, `test/flow-shell.test.mjs` | [025](./TODO-025.md)、[026](./TODO-026.md)、[027](./TODO-027.md)、[028](./TODO-028.md)、[030](./TODO-030.md) |
 | **待办 33** | **`PLANNED`** | **`R1`** | `F3.4` | [`TODO-033` · 公开版首页切换与选刊直达兼容](./TODO-033.md) | `showcase/index.html`, `showcase/app.js`, `test/public-circle.test.mjs`, `test/showcase.test.mjs` | [032](./TODO-032.md) |
 | **待办 34** | **`PLANNED`** | **`R1`** | `F3.4` | [`TODO-034` · 账号版首页切换、发现入口与发布冒烟](./TODO-034.md) | `live/public/index.html`, `live/public/app.js`, `scripts/smoke-live.mjs`, `test/live-browser.test.mjs` | [029](./TODO-029.md)、[032](./TODO-032.md) |
@@ -56,7 +56,7 @@
 
 ### 首页与外观的并行分工
 
-首批原始分组为 **025（R1）和 026、027、028、029、030（R2）**。当前可认领项以表中 READY 为准。每人独立 Worktree，分支名以各单文件头为准。所有任务的写入文件已按下列依赖隔离，禁止跨单顺手修改。
+首批原始分组为 **025（R1）和 026、027、028、029、030（R2）**。当前可认领项以表中 READY 为准。当前可认领项以表中 READY 为准。每人独立 Worktree，分支名以各单文件头为准。所有任务的写入文件已按下列依赖隔离，禁止跨单顺手修改。
 
 | 后续单 | 全部前置合入后解锁 | 负责范围 |
 | :--- | :--- | :--- |
