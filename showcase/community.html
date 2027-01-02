@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' https://giscus.app; script-src 'self' https://giscus.app; frame-src https://giscus.app; connect-src https://api.github.com; img-src 'self' https://avatars.githubusercontent.com; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#f5f2ea">
+  <script src="shell.js" data-entry="community"></script>
   <title>朋友 · Webshow</title>
   <link rel="icon" href="mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
@@ -15,7 +17,18 @@
 <body>
   <header class="wrap">
     <a href="./" class="brand"><img src="mark.svg" width="34" height="34" alt="">Webshow</a>
-    <nav><a href="./">选刊</a><a href="library/">网站库</a><a href="library/index.html#circles">大学圈</a><a href="community.html" class="browse-link">朋友</a></nav>
+    <nav aria-label="主导航">
+      <a href="library/index.html#flow=1">连续逛</a>
+      <a href="index.html">选刊</a>
+      <a href="library/">网站库</a>
+      <a href="library/index.html#circles">大学圈</a>
+      <a href="community.html" class="browse-link" aria-current="page">朋友</a>
+      <select data-appearance aria-label="外观">
+        <option value="system">跟随系统</option>
+        <option value="light">白天</option>
+        <option value="dark">夜间</option>
+      </select>
+    </nav>
   </header>
   <main class="wrap">
     <section id="circle" hidden>
