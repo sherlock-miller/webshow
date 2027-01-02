@@ -19,6 +19,14 @@
 | [CSS Diner](https://cssdiner.com/) · flukeout | 第一关输入 `plate` 回车，任务从选盘子变成选便当盒。 |
 | [CSS Grid 网格布局教程](https://www.ruanyifeng.com/blog/2019/03/grid-layout-tutorial.html) · 阮一峰 | 第 2.2 至 2.4 节文字可读，行列与单元格插图可加载。 |
 
+## 社区自荐 · 2027 年 1 月 2 日
+
+以下三件自荐作品均在桌面 Chrome（1280 × 800）和模拟手机视口（390 × 844）下免登录实测，页面加载正常且无横向溢出，未在手机真机上测试，未核验页内付费代做、批量表格或定制询价服务。
+
+- [两张券谁出钱](https://excel-serial-rows.lihaopeng94.chatgpt.site/#coupons) · 数码工具使用资料店（[lihaopeng94-pixel 在 #1 自荐](https://github.com/sherlock-miller/webshow/issues/1#issuecomment-8257305925)，自标广告与 AI 辅助）。初始「方案一」显示标价 100 元、顾客付 75 元、优惠 25 元，商家承担 15 元、平台承担 10 元；点击「方案二」后，商家承担变为 5 元、平台承担变为 20 元，顾客实付仍为 75 元。仅核验网页试算，未下载 Excel 试填表，未体验页内询价与原店跳转。
+- [费差表 · 美国站 FBA 配送费试算](https://feeshift-us.aze-0425.chatgpt.site/) · 费差表（[2257893726-art 在 #1 自荐](https://github.com/sherlock-miller/webshow/issues/1#issuecomment-8260690437)，自述由参与制作的 AI 助手提交）。依次填入原价 9.99、月销 800、基准配送费 3.00、2027 配送费 3.60、边际佣金率 15%，页面显示每月预计少赚 `$480.00`、保住原单件利润的候选价 `$10.70`（`+$0.71`），并提示调价跨过 `$10` 分档；将新配送费改为 3.85 后，结果更新为每月预计少赚 `$680.00`、候选价 `$10.99`（`+$1.00`）。仅核验单品试算，未下载 CSV，未核验批量表格与定制询价。
+- [请从后门下车 · 17 路末班车](https://sheet-match-lab.dreamyrice4096.chatgpt.site/ride.html) · Yinghzzz（[Yinghzzz 在 #1 自荐](https://github.com/sherlock-miller/webshow/issues/1#issuecomment-8277718707)，自述由 OpenAI Codex 制作，文字、插画与程序均由 AI 生成）。按 B 线选「把磁带收进上衣口袋」走到总站，界面显示「你往前挪了一排，递过耳机。爸，咱一块儿听第一遍吧。」随后合流至童声报站「请从后门下车。」与终点「谁也没动。」；点「剧本」选 A 线「提前试听」，总站变为「你把磁带倒回去，摘下左耳机，递给他。」随后同样合流至「请从后门下车。」。仅核验剧情体验与剧本弹窗展示，未测试音效播放、文件下载与页脚样片询价。
+
 ## 开源商学院 · 2026 年 12 月 31 日
 
 [AdamAIliu 在 #1 自荐](https://github.com/sherlock-miller/webshow/issues/1#issuecomment-8251970637)的[「老客户想再签一年」](https://adamailiu.github.io/ai-business-decisions/#zh/opening)是一道虚构的续约练习。桌面 Chrome 和模拟手机视口（390 × 844）均可免登录查看合同、交付记录和顾问的两份样本。点「去年到底做了多少份？」可见原计划 240 份，实际交付 480 份。
