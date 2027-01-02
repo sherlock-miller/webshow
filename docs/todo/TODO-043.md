@@ -2,7 +2,7 @@
 id: 43
 slug: creator-profile-neighbours-ui
 title: 创作者个人主页、站长邻站书单连续逛入口与同行邀请发码面板 UI
-status: PLANNED
+status: READY
 min_role: R2
 branch: task/todo-043-creator-profile-neighbours-ui
 allow:
