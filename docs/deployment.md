@@ -177,6 +177,6 @@ sudo systemctl start webshow webshow-edge webshow-backup.timer
 正式对公网开放是独立的运维决定，本仓库没有自动发布动作。
 
 1. 使用与私有项目、内部数据分离的受维护主机。核对域名、运营主体、正式联系方式、服务区域、内容许可和适用要求，配置时间同步、受限网络出口、异机备份和故障通知。
-2. 在测试环境把 [公开入口模板](../deploy/Caddyfile.public) 中的 `__DOMAIN__` 替换为正式域名。将 `WEBSHOW_LIVE_ORIGIN` 改成对应的 `https://域名`，去掉 `WEBSHOW_TUNNEL_PORT`，核对 `WEBSHOW_CONTACT` 与 `WEBSHOW_FOOTER`。仅向用户提供 HTTPS 代理，保持应用在回环监听。不要把私网内部 CA 当作公网证书。
+2. 在测试环境把 [公开入口模板](../deploy/Caddyfile.public) 中的 `__DOMAIN__` 替换为正式域名。将 `WEBSHOW_LIVE_ORIGIN` 改成对应的 `https://域名`，去掉 `WEBSHOW_TUNNEL_PORT`，核对 `WEBSHOW_CONTACT` 与 `WEBSHOW_FOOTER`（填写如 `京ICP备2027000001号-1` 时，页脚会自动将其渲染为指向工信部备案查询系统 `https://beian.miit.gov.cn/` 的规范链接）。仅向用户提供 HTTPS 代理，保持应用在回环监听。不要把私网内部 CA 当作公网证书。
 3. 确认 DNS 和证书签发条件后，由运营者按目标环境安排接入。验证反向代理转发的来源地址和协议，按实际容量配置入口限流。不要直接公开演示服务、数据库、备份或 SSH 管理端。
 4. 独立验证账号、权限分离、举报处理、真实作者认领、移动真机、异常站点处置、恢复与回退。先邀请小范围读者并核对审核人员值守能力。单机服务使用进程内限流和单个 SQLite 写入端，未按多实例高可用设计。
