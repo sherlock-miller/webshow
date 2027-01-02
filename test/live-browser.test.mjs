@@ -625,7 +625,7 @@ test('正式页面 · 外部作品动态封面真实加载、零外网请求、l
   // 切换为 logo 纸质品牌卡
   await runAdmin(['set-cover', workId, 'logo', webpPath, '#f5f2ea'], dir)
   await p.setViewportSize({ width: 1280, height: 860 })
-  await p.reload()
+  await p.goto(origin + '/?work=' + workId)
   await visible(p.locator('#frame .cover-logo .cover-logo-badge img.cover-img'))
   assert.equal(
     await p.locator('#frame img.cover-img').evaluate((img) => img.complete && img.naturalWidth > 0),
