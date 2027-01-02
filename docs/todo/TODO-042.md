@@ -2,7 +2,7 @@
 id: 42
 slug: collections-neighbours-backend
 title: 云同步个人圈子与「站长邻站书单（collections）」先审后发后端
-status: READY
+status: DONE
 min_role: R1
 branch: task/todo-042-collections-neighbours-backend
 allow:
