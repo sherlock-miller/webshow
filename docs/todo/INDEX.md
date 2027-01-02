@@ -37,11 +37,11 @@
 | **待办 19** | **`DONE`** | **`R1`** | `F9.2` | [`TODO-019` · `webshow-admin status` 运维健康巡检增强（待审积压、临期数、快照年龄摘要）](./TODO-019.md)（合入 `05cfe4d`） | `live/admin.mjs`, `test/live-boundaries.test.mjs` | **无（可由 R1 立即执行）** |
 | **待办 20** | **`DONE`** | **`R2`** | `F11.1` | [`TODO-020` · 离线三阶封面采集与无头截图兜底引擎（`collect-covers.mjs`）](./TODO-020.md)（合入 `d89ac5b`） | `scripts/collect-covers.mjs`, `test/collect-covers.test.mjs` | **无（立即可并行）** |
 | **待办 21** | **`DONE`** | **`R1`** | `F11.2` | [`TODO-021` · 四方静态封面契约升级、`showcase/covers.js` 共享渲染器与二进制分发底座](./TODO-021.md)（合入 `d7eb95d`） | `showcase/covers.js`, `showcase/covers-data.js`, `showcase/library/covers-data.js`, `live/directory.mjs`, `live/server.mjs`, `scripts/package-live.mjs`, `scripts/verify-gate.mjs`, `test/showcase.test.mjs`, `test/library.test.mjs` | 待办 13、17 已合入（R1 执行） |
-| **待办 22** | **`READY`** | **`R2`** | `F11.3` | [`TODO-022` · 公开选刊（`showcase/`）接入原站封面、纸质品牌卡与截图展示](./TODO-022.md) | `showcase/index.html`, `showcase/app.js`, `showcase/style.css`, `test/showcase.test.mjs` | 待办 15、16、21 已合入，可由 R2 执行 |
+| **待办 22** | **`DONE`** | **`R2`** | `F11.3` | [`TODO-022` · 公开选刊（`showcase/`）接入原站封面、纸质品牌卡与截图展示](./TODO-022.md)（合入 `37e60e8`） | `showcase/index.html`, `showcase/app.js`, `showcase/style.css`, `test/showcase.test.mjs` | 待办 15、16、21 已合入，可由 R2 执行 |
 | **待办 23** | **`DONE`** | **`R2`** | `F11.4` | [`TODO-023` · 网站库、连续逛与大学圈（`showcase/library/`）接入真实封面与品牌卡展示](./TODO-023.md)（合入 `8b20040`） | `showcase/library/index.html`, `showcase/library/library.js`, `showcase/library/library.css`, `showcase/library/stream.js`, `showcase/library/stream.css`, `test/library.test.mjs` | 待办 15、17、21 已合入，可由 R2 执行 |
-| **待办 24** | **`PLANNED`** | **`R1`** | `F11.5` | [`TODO-024` · 正式服作品动态封面存储、安全路由、发现页渲染与审核撤下闭环](./TODO-024.md) | `live/works.mjs`, `live/api.mjs`, `live/server.mjs`, `live/admin.mjs`, `live/public/discovery.js`, `live/public/main.css`, `test/live-browser.test.mjs`, `test/live-boundaries.test.mjs` | 待办 14 合入后由 `R1` 执行（18、19、21 已合入） |
+| **待办 24** | **`DONE`** | **`R1`** | `F11.5` | [`TODO-024` · 正式服作品动态封面存储、安全路由、发现页渲染与审核撤下闭环](./TODO-024.md)（合入 `7d45989`） | `live/works.mjs`, `live/api.mjs`, `live/server.mjs`, `live/admin.mjs`, `live/public/discovery.js`, `live/public/main.css`, `test/live-browser.test.mjs`, `test/live-boundaries.test.mjs` | 待办 18、19、21 已合入（`R1` 已合入；待办 14 仍可独立并行） |
 
-> **并行检查**：当前处于 `READY` 的 2 个 `R2` 待办（14、22）的 `allow` 文件白名单 **100% 互斥、零重叠**，支持多开终端并发施工！认领前仍须核对已有任务分支和工作树。
+> **并行检查**：当前处于 `READY` 的 `R2` 待办仅剩 **待办 14**（`TODO-001` ~ `TODO-024` 其余 23 项均已 `DONE`），认领前仍须核对已有任务分支和工作树。
 
 ---
 

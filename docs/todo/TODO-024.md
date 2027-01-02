@@ -2,7 +2,7 @@
 id: 24
 slug: live-works-dynamic-covers-and-takedown
 title: 正式服作品动态封面存储、安全路由、发现页渲染与审核撤下闭环
-status: PLANNED
+status: DONE
 min_role: R1
 branch: task/todo-024-live-works-dynamic-covers-and-takedown
 allow:

@@ -2,7 +2,7 @@
 id: 22
 slug: showcase-picks-real-covers
 title: 公开选刊（showcase/）接入原站封面、纸质品牌卡与截图展示
-status: READY
+status: DONE
 min_role: R2
 branch: task/todo-022-showcase-picks-real-covers
 allow:
