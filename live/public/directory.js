@@ -15,6 +15,30 @@
   const home = document.querySelector('.brand')
   home.href = '/'
 
+  const accountNav = document.querySelector('[data-account-nav]')
+  if (accountNav && !accountNav.childElementCount) {
+    for (const [label, href] of [
+      ['发现', '/#discover'],
+      ['收藏', '/#saved'],
+      ['投稿', '/#studio'],
+      ['发现页账号', '/#discover'],
+    ]) {
+      const link = document.createElement('a')
+      link.href = href
+      link.textContent = label
+      accountNav.append(link)
+    }
+  }
+  const headerNav = document.querySelector('header nav')
+  if (headerNav && !headerNav.querySelector('a[href="/#discover"]')) {
+    const discover = document.createElement('a')
+    discover.href = '/#discover'
+    discover.textContent = '发现'
+    const friendsLink = headerNav.querySelector('a[href="/#circle"]')
+    if (friendsLink) headerNav.insertBefore(discover, friendsLink)
+    else headerNav.append(discover)
+  }
+
   const saveBtn = document.querySelector('#save, #bookmark')
   if (!saveBtn) return
 
