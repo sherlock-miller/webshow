@@ -1027,3 +1027,91 @@ test('正式页面 · 审核台复审核对对照区与快捷批注模板（含 
     '320px 夜间模式审核弹窗快捷批注不应横向溢出'
   )
 })
+
+test('创作者个人主页、站长邻站书单连续逛与同行邀请发码端到端流程', { timeout: 60000 }, async (t) => {
+  const { origin, db, account } = await fixture(t)
+  const reviewerClient = await account('书单审核员', 'reviewer')
+  const authorClient = await account('邻站站长')
+  const { id } = await authorClient('studio', {
+    ...example,
+    name: '站长代表作',
+    url: 'https://owner-work.example.edu.cn/',
+  })
+  const submission = (await authorClient('studio')).items.find((item) => item.id === id)
+  await reviewerClient('works/' + id + '/review', { ...submission, ...approve })
+  db.prepare('UPDATE works SET verified_until=? WHERE id=?').run(Date.now() + 86400000 * 30, id)
+
+  const create = await browser(t)
+  const authorPage = await create(1280)
+  const [aName, aVal] = authorClient.state.cookie.split('=')
+  await authorPage.context().addCookies([{ name: aName, value: aVal, url: origin }])
+  await opened(authorPage, origin)
+  await nav(authorPage, '朋友')
+
+  await visible(get(authorPage, '邀请同行 (剩余 3)'))
+  await get(authorPage, '我的资料与书单').click()
+  await visible(authorPage.locator('dialog[open]'))
+  const modal = authorPage.locator('#modal')
+  await modal.locator('[name=campus]').fill('测试大学')
+  await modal.locator('[name=bio]').fill('专注静态网站与可视化实验。')
+  await get(authorPage, '保存个人资料').click()
+  await visible(modal.getByText('审核中的简介：专注静态网站与可视化实验。'))
+
+  await get(authorPage, '新建站长邻站书单').click()
+  await modal.locator('[name=title]').fill('常逛邻站')
+  await modal.locator('[name=intro]').fill('几位独立站长的作品')
+  await modal.locator('.collection-item-row input[type=url]').fill('https://owner-work.example.edu.cn/')
+  await modal.locator('.collection-item-row input[type=text]').fill('很有趣的交互设计')
+  await modal.locator('[name=requestPublic]').check()
+  await get(authorPage, '创建并保存').click()
+  await visible(modal.getByText('常逛邻站'))
+  await visible(modal.getByText('公开审核中'))
+  await authorPage.locator('#close').click()
+
+  await get(authorPage, '邀请同行 (剩余 3)').click()
+  await get(authorPage, '确认签发').click()
+  await visible(modal.locator('code.copy'))
+  await authorPage.locator('#close').click()
+  await visible(get(authorPage, '邀请同行 (剩余 2)'))
+
+  const reviewerPage = await create(1280)
+  const [rName, rVal] = reviewerClient.state.cookie.split('=')
+  await reviewerPage.context().addCookies([{ name: rName, value: rVal, url: origin }])
+  await opened(reviewerPage, origin)
+  await nav(reviewerPage, '审核台')
+  await get(reviewerPage, '简介与书单 2').click()
+  await visible(reviewerPage.getByText('待审新简介　专注静态网站与可视化实验。'))
+  await get(reviewerPage, '通过简介').click()
+  await get(reviewerPage, '确认公开').click()
+  await visible(get(reviewerPage, '简介与书单 1'))
+  await get(reviewerPage, '简介与书单 1').click()
+  await visible(reviewerPage.getByText('常逛邻站'))
+  await visible(reviewerPage.getByText('很有趣的交互设计'))
+  await get(reviewerPage, '通过公开').click()
+  await get(reviewerPage, '确认公开').click()
+  await visible(get(reviewerPage, '简介与书单 0'))
+
+  const guestPage = await create(1280)
+  await opened(guestPage, origin)
+  await guestPage.locator('#search').fill('站长代表作')
+  await visible(guestPage.getByRole('heading', { name: '站长代表作' }))
+  await guestPage.locator('#author').getByRole('button', { name: '邻站站长' }).click()
+  await visible(guestPage.locator('dialog[open]'))
+  const gModal = guestPage.locator('#modal')
+  await visible(gModal.getByText('测试大学', { exact: true }))
+  await visible(gModal.getByText('专注静态网站与可视化实验。'))
+  await visible(gModal.getByText('站长邻站书单 · 常逛邻站'))
+  await visible(gModal.getByText('很有趣的交互设计'))
+  await guestPage.setViewportSize({ width: 320, height: 860 })
+  await guestPage.locator('select[data-appearance]').selectOption('dark')
+  assert(
+    await guestPage.evaluate(() => {
+      const dialog = document.querySelector('dialog[open]')
+      return (
+        dialog.scrollWidth <= dialog.clientWidth + 1 &&
+        document.documentElement.scrollWidth <= innerWidth
+      )
+    }),
+    '320px 夜间模式创作者主页弹窗不应横向溢出'
+  )
+})

@@ -363,6 +363,94 @@ export function renderReview(data, refresh) {
     return card
   }
 
+  function profileOrCollection(item) {
+    if (item.kind === 'profile') {
+      const p = item.entry
+      const card = el(
+        'article',
+        'panel',
+        row(el('h3', '', p.name), el('span', 'tag', '创作者简介')),
+        hint('提交时间　' + time(p.updated)),
+        p.bio ? hint('当前已公开　' + p.bio) : null,
+        text('待审新简介　' + p.pendingBio)
+      )
+      if (p.self) card.append(hint('本人简介，需其他审核员复核。'))
+      else {
+        card.append(
+          row(
+            button(
+              '通过简介',
+              () =>
+                confirmAction('通过创作者简介', p.name + '：' + p.pendingBio, '确认公开', () =>
+                  post('/api/review/profiles/' + p.userId, { decision: 'approve' })
+                ),
+              'primary'
+            ),
+            button('退回简介', () =>
+              modal(
+                '退回创作者简介',
+                text(p.name),
+                form([field('退回原因', 'reason', { type: 'textarea', max: 240 })], '确认退回', (body) =>
+                  post('/api/review/profiles/' + p.userId, { decision: 'reject', ...body })
+                )
+              )
+            )
+          )
+        )
+      }
+      return card
+    }
+    const c = item.entry
+    const itemsList = el(
+      'ul',
+      'neighbour-list',
+      ...(c.items || []).map((entry) =>
+        el(
+          'li',
+          'neighbour-item',
+          link(domainOf(entry.url), entry.url),
+          entry.note ? hint(entry.note) : null
+        )
+      )
+    )
+    const card = el(
+      'article',
+      'panel',
+      row(
+        el('h3', '', c.title),
+        el('span', 'tag', c.kind === 'neighbours' ? '站长邻站书单' : '个人圈子')
+      ),
+      hint('创建者　' + c.ownerName + ' · 更新时间　' + time(c.updated)),
+      c.intro ? text('导语　' + c.intro) : null,
+      itemsList
+    )
+    if (c.self) card.append(hint('本人创建的书单，需其他审核员复核。'))
+    else {
+      card.append(
+        row(
+          button(
+            '通过公开',
+            () =>
+              confirmAction('公开书单', c.ownerName + ' · ' + c.title, '确认公开', () =>
+                post('/api/review/collections/' + encodeURIComponent(c.id), { decision: 'approve' })
+              ),
+            'primary'
+          ),
+          button('退回', () =>
+            modal(
+              '退回公开申请',
+              text(c.title),
+              form([field('退回原因', 'reason', { type: 'textarea', max: 240 })], '确认退回', (body) =>
+                post('/api/review/collections/' + encodeURIComponent(c.id), { decision: 'reject', ...body })
+              )
+            )
+          )
+        )
+      )
+    }
+    return card
+  }
+
   const tabs = {
     待审核: [data.works.filter((w) => w.status === 'pending'), reviewCard],
     待复核: [
@@ -382,6 +470,13 @@ export function renderReview(data, refresh) {
     反馈: [data.reports, report],
     认领: [data.claims, claim],
     线索: [data.nominations || [], nomination],
+    简介与书单: [
+      [
+        ...(data.profiles || []).map((entry) => ({ kind: 'profile', entry })),
+        ...(data.collections || []).map((entry) => ({ kind: 'collection', entry })),
+      ],
+      profileOrCollection,
+    ],
     记录: [
       data.events,
       (e) =>
