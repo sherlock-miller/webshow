@@ -787,3 +787,97 @@ test('发布冒烟 · smoke-live 针对本地回环服务验证根首页连续�
   assert.ok(summary.works > 0)
   assert.ok(Array.isArray(summary.interactions) && summary.interactions.length > 0)
 })
+
+test('正式页面 · 游客免登录投递好站线索与审核台采纳送审或忽略（含 320px 与夜间模式）', { timeout: 60000 }, async (t) => {
+  const { origin, account } = await fixture(t)
+  const create = await browser(t)
+
+  // 1. 游客在 320px 窄屏与夜间模式下打开「投递好站线索」提交两条线索
+  const guest = await create(320)
+  await opened(guest, origin)
+  await guest.locator('select[data-appearance]').selectOption('dark')
+  assert.equal(await guest.evaluate(() => document.documentElement.dataset.theme), 'dark')
+  assert(
+    await guest.evaluate(() => {
+      const btn = document.getElementById('nominate')
+      return (
+        document.documentElement.scrollWidth <= innerWidth &&
+        Boolean(btn) &&
+        btn.getBoundingClientRect().right <= innerWidth + 1
+      )
+    }),
+    '320px 发现页投递入口不应横向溢出'
+  )
+
+  await get(guest, '投递好站线索').click()
+  await visible(guest.locator('dialog[open]'))
+  assert(
+    await guest.evaluate(() => {
+      const dialog = document.querySelector('dialog[open]')
+      return (
+        dialog.scrollWidth <= dialog.clientWidth + 1 &&
+        document.documentElement.scrollWidth <= innerWidth
+      )
+    }),
+    '320px 投递弹窗不应横向溢出'
+  )
+
+  const form = guest.locator('#modal')
+  await form.getByLabel('公开页面地址 (HTTPS)').fill('https://www.wave-lab.example.edu.cn/fft/')
+  await form.getByLabel('进去先试哪一步 / 推荐看点').fill('拖动频率滑块观察实时频谱变化，直观理解傅里叶变换。')
+  await form.getByLabel('站名（选填）').fill('傅里叶频谱实验室')
+  await form.getByLabel('高校线索（选填）').fill('某大学信号课程组')
+  await get(guest, '投递线索').click()
+  await guest.locator('dialog[open]').waitFor({ state: 'hidden' })
+  await visible(guest.getByText('线索已收到，感谢分享。'))
+
+  // 第二条仅填必填项（无站名）
+  await get(guest, '投递好站线索').click()
+  await visible(guest.locator('dialog[open]'))
+  await form.getByLabel('公开页面地址 (HTTPS)').fill('https://optics.school.edu.cn/lens')
+  await form.getByLabel('进去先试哪一步 / 推荐看点').fill('调节焦距观察光线汇聚位置变化。')
+  await get(guest, '投递线索').click()
+  await guest.locator('dialog[open]').waitFor({ state: 'hidden' })
+  await visible(guest.getByText('线索已收到，感谢分享。'))
+
+  // 2. 审核员登录进入审核台「线索」标签页处理两条线索
+  const reviewerUser = await account('线索审核员', 'reviewer')
+  const reviewer = await create(1280)
+  const [name, value] = reviewerUser.state.cookie.split('=')
+  await reviewer.context().addCookies([{ name, value, url: origin }])
+  await opened(reviewer, origin)
+  await nav(reviewer, '审核台')
+
+  const pendingTab = get(reviewer, /^待审核 /)
+  const beforePending = Number((await pendingTab.innerText()).match(/\d+/)[0])
+  await get(reviewer, '线索 2').click()
+
+  const firstCard = reviewer.locator('article').filter({ hasText: '傅里叶频谱实验室' })
+  await visible(firstCard)
+  await visible(firstCard.getByText('某大学信号课程组'))
+  await firstCard.getByRole('button', { name: '采纳并送审' }).click()
+  await visible(reviewer.locator('dialog[open]'))
+
+  const promoteModal = reviewer.locator('#modal')
+  assert.equal(await promoteModal.getByLabel('作品名称').inputValue(), '傅里叶频谱实验室')
+  assert.equal(await promoteModal.getByLabel('作者署名').inputValue(), 'wave-lab.example.edu.cn')
+  assert.equal(
+    await promoteModal.getByLabel('一句话推荐理由').inputValue(),
+    '拖动频率滑块观察实时频谱变化，直观理解傅里叶变换。'
+  )
+  await promoteModal.getByLabel('进去先试哪一步？（核心操作）').fill('拖动频率滑块到 440Hz')
+  await promoteModal.getByLabel('会看到什么变化？（预期结果）').fill('右侧频谱主峰同步移动')
+  await promoteModal.getByLabel('以上信息可公开分享，不含私人链接或访问凭据。').check()
+  await get(reviewer, '采纳并提交审核').click()
+  await visible(get(reviewer, '线索 1'))
+  await visible(get(reviewer, '待审核 ' + (beforePending + 1)))
+
+  // 验证第二条（无站名时显示域名）被忽略后移除
+  const secondCard = reviewer.locator('article').filter({ hasText: 'optics.school.edu.cn' })
+  await visible(secondCard)
+  await secondCard.getByRole('button', { name: '忽略' }).click()
+  await visible(reviewer.locator('dialog[open]'))
+  await get(reviewer, '确认忽略').click()
+  await visible(get(reviewer, '线索 0'))
+  await visible(reviewer.getByText('当前没有相关记录。'))
+})
