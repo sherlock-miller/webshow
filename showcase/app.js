@@ -159,7 +159,10 @@ function address(hash) {
   if ($('issue').value) hash += (hash?'&':'#')+'issue='+encodeURIComponent($('issue').value)
   if ($('net').value) hash += (hash?'&':'#')+'net='+$('net').value
   if ($('lang').value) hash += (hash?'&':'#')+'lang='+encodeURIComponent($('lang').value)
-  try { history.replaceState(null, '', location.pathname + location.search + hash) } catch { /* local preview */ }
+  const pathname = !hash && ['http:', 'https:'].includes(location.protocol) && location.pathname.endsWith('/')
+    ? location.pathname + 'index.html'
+    : location.pathname
+  try { history.replaceState(null, '', pathname + location.search + hash) } catch { /* local preview */ }
 }
 function show(p, { focus = false, update = true } = {}) {
   if (!p || !items.includes(p)) return
@@ -206,6 +209,19 @@ function openShared() {
   else if (location.hash === '#join' || location.hash === '#index') $(location.hash.slice(1)).scrollIntoView()
 }
 window.addEventListener('hashchange', openShared)
+const brandLink = document.querySelector('.brand')
+if (brandLink) {
+  brandLink.addEventListener('click', e => {
+    if (
+      ['http:', 'https:'].includes(location.protocol) &&
+      !document.querySelector('script[src="/directory.js"]') &&
+      location.pathname.endsWith('/')
+    ) {
+      e.preventDefault()
+      location.assign(new URL('library/index.html#flow=1', location.href))
+    }
+  })
+}
 function refreshSelection() {
   if (networkDay!==siteNetwork.day() || items.some(p => !recent(p))) filter(group)
 }
