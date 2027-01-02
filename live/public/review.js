@@ -16,6 +16,7 @@ import {
   roleName,
   request,
   time,
+  prettyDate,
   actionPath,
   viewOf,
 } from './ui.js'
@@ -92,7 +93,14 @@ export function renderReview(data, refresh) {
         )
       )
     if (item.assertion) card.append(hint('页面匹配文字　' + item.assertion))
+    if (item.expiresAt && item.status === 'active') {
+      const daysLeft = Math.max(0, Math.ceil((item.expiresAt - Date.now()) / 86400000))
+      card.append(hint('复审到期　' + prettyDate(item.expiresAt) + '（剩余 ' + daysLeft + ' 天）'))
+    }
     if (item.changed) card.append(el('p', 'error', '页面文字有变化，建议重新核对。'))
+    if (item.renewRequested) {
+      card.append(el('p', 'notice-inline', '作者已申请续期：' + item.renewRequested.note))
+    }
     if (item.self) actions.append(hint('本人投稿，需其他审核员复核。'))
     else {
       if (item.status === 'paused' && item.failures && item.assertion) {
@@ -291,6 +299,12 @@ export function renderReview(data, refresh) {
       data.works.filter(
         (w) => w.status === 'paused' || (w.status === 'active' && (w.changed || w.failures))
       ),
+      reviewCard,
+    ],
+    临期复核: [
+      data.works
+        .filter((w) => w.status === 'active' && (w.expiringSoon || w.renewRequested))
+        .sort((a, b) => Boolean(b.renewRequested) - Boolean(a.renewRequested) || a.expiresAt - b.expiresAt),
       reviewCard,
     ],
     已收录: [data.works.filter((w) => w.status === 'active'), reviewCard],
