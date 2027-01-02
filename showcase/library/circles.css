@@ -47,6 +47,7 @@ nav:has(#circlesNav.active) a:first-child:not(:hover) { color:inherit }
 #circleEditor h2 { font-size:23px }
 #circleEditor label { display:block; margin:12px 0 0; color:var(--soft); font-size:14px }
 #circleEditor input { min-height:42px; background:var(--paper); font-size:16px; margin:5px 0; display:block; width:100% }
+#circleEditor input::placeholder { color:var(--mute) }
 #siteChoices { max-height:min(230px,29vh); overflow:auto; padding:5px 0; font-size:14px }
 #siteChoices button {
   width:100%; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px;
