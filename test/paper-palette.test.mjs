@@ -98,6 +98,7 @@ test('选刊筛选和弹窗在夜间可读，控件与卡片在 320–1707px 不
   assert.equal(await dialog.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(36, 37, 32)')
   await page.keyboard.press('Escape')
   await page.evaluate(() => {
+    if (document.querySelector('select[data-appearance]')) return
     const select = document.createElement('select')
     select.dataset.appearance = ''
     select.setAttribute('aria-label','外观')
