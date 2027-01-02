@@ -1412,6 +1412,8 @@ let includeOtherDevices = false
 let sites = []
 let searchIndex = new Map()
 let selection = session.getItem('webshow-current') || ''
+let shuffleIds = new Set()
+const seenThisRound = new Set()
 function readSaved() {
   try {
     const ids = JSON.parse(local.getItem('webshow-saved') || '[]')
@@ -1494,6 +1496,11 @@ function externalCard(site) {
 
 function renderFeed() {
   const { visible, restricted } = results()
+  // A refresh can replace or reorder the same works. Reset only on a membership change.
+  if (visible.length !== shuffleIds.size || visible.some(({ id }) => !shuffleIds.has(id))) {
+    shuffleIds = new Set(visible.map(({ id }) => id))
+    seenThisRound.clear()
+  }
   byId('device-note').hidden = !restricted && !includeOtherDevices
   const other = narrowScreen.matches ? '桌面' : '手机'
   byId('device-message').textContent = includeOtherDevices ? '正在显示所有设备的作品。'
@@ -1518,6 +1525,7 @@ function renderFeed() {
     return
   }
   selection = site.id
+  seenThisRound.add(selection)
   session.setItem('webshow-current', site.id)
   const previewKey = `${site.id}:${site.previewVersion}`
   if (wrapper.dataset.site !== previewKey) {
@@ -1817,8 +1825,15 @@ for (const id of views) byId(id + '-tab').onclick = () => openTab(id)
 byId('prev').onclick = () => advance(-1)
 byId('next').onclick = () => advance(1)
 byId('shuffle').onclick = () => {
-  const others = results().visible.filter(({ id }) => id !== selection)
-  if (others.length) select(others[Math.floor(Math.random() * others.length)].id)
+  const { visible } = results()
+  if (visible.length < 2) return
+  let pool = visible.filter(({ id }) => !seenThisRound.has(id))
+  if (!pool.length) {
+    seenThisRound.clear()
+    // The previous round's last work is eligible again after the first draw.
+    pool = visible.filter(({ id }) => id !== selection)
+  }
+  select(pool[Math.floor(Math.random() * pool.length)].id)
 }
 byId('search').oninput = () => {
   session.setItem('webshow-search', byId('search').value)

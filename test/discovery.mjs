@@ -35,6 +35,31 @@ export async function verifyTopics(page, totalWorks) {
   await page.getByRole('button', { name: '全部', exact: true }).click()
   assert.equal(await page.locator('#position').textContent(), `2 / ${totalWorks}`)
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), page.viewportSize().width)
+  await verifyShuffle(page, totalWorks)
+}
+
+async function verifyShuffle(page, totalWorks) {
+  const order = await page.evaluate((count) => {
+    const random = Math.random
+    const position = () => document.getElementById('position').textContent
+    const visits = [position()]
+    try {
+      // Prefer the first candidate, then try to repeat the last item at the boundary.
+      Math.random = () => visits.length === count ? 0.999 : 0
+      while (visits.length < 2 * count) {
+        document.getElementById('shuffle').click()
+        visits.push(position())
+        // Re-render the same results without changing the visible set.
+        document.getElementById('search').dispatchEvent(new Event('input'))
+      }
+      return visits
+    } finally {
+      Math.random = random
+    }
+  }, totalWorks)
+  assert.equal(new Set(order.slice(0, totalWorks)).size, totalWorks, order.join(' → '))
+  assert.notEqual(order[totalWorks], order[totalWorks - 1])
+  assert.equal(new Set(order.slice(totalWorks)).size, totalWorks)
 }
 
 export async function verifySearch(page) {
@@ -43,12 +68,14 @@ export async function verifySearch(page) {
   await search.fill('  ｐＡＬＥＴＴＥ　色值   ｒｇｂ  ')
   await title('色值工坊')
   assert.equal(await page.locator('#position').textContent(), '1 / 1')
+  assert.equal(await page.locator('#shuffle').isDisabled(), true)
   await search.fill('１２００  ４：３ 方格纸')
   await title('画幅换算器')
   await search.fill('手机 课程笔记 采样')
   await title('信号与系统笔记')
   await search.fill('笔记 公转')
   await page.getByText('没有符合条件的作品。').waitFor()
+  assert.equal(await page.locator('#shuffle').isDisabled(), true)
   await page.getByRole('button', { name: '清除筛选' }).click()
   assert.equal(await search.inputValue(), '')
   await page.evaluate(() => localStorage.setItem('webshow-saved', '{'))
