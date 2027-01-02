@@ -18,6 +18,7 @@
   <meta property="og:image:alt" content="Webshow 网站库，配图为太阳系、圆点和方波">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="../mark.svg" type="image/svg+xml">
+  <script src="../shell.js" data-entry="library"></script>
   <link rel="stylesheet" href="../style.css">
   <link rel="stylesheet" href="library.css">
   <link rel="stylesheet" href="stream.css">
@@ -37,9 +38,10 @@
 </head>
 <body>
   <header class="wrap">
-    <a class="brand" href="../index.html" aria-label="Webshow 首页"><img src="../mark.svg" alt="" width="34" height="34">Webshow</a>
+    <a class="brand" href="../" aria-label="Webshow 首页"><img src="../mark.svg" alt="" width="34" height="34">Webshow</a>
     <nav aria-label="主导航">
       <a href="../index.html"><span class="editorial-prefix">编辑</span>选刊</a>
+      <a href="#flow=1" id="flowNavLink">连续逛</a>
       <a href="#library" id="libraryNav" hidden>网站库</a>
       <a href="#circles" id="circlesNav">大学圈</a>
       <a href="#about" id="aboutNav">收录说明</a>
@@ -47,6 +49,11 @@
       <a class="friends-link" href="../community.html">朋友</a>
       <a class="github" href="https://github.com/sherlock-miller/webshow/issues/1">推荐网站 ↗</a>
       <!--webshow:public-friends-end-->
+      <select id="libraryAppearance" data-appearance aria-label="外观">
+        <option value="system">跟随系统</option>
+        <option value="light">白天</option>
+        <option value="dark">夜间</option>
+      </select>
     </nav>
   </header>
   <main class="wrap">
@@ -82,7 +89,15 @@
     <noscript>请启用 JavaScript，或前往 <a href="https://github.com/sherlock-miller/webshow/blob/main/docs/field-notes.md">文字版选刊</a>。</noscript>
     <div id="flowBar" class="flow-only">
       <button id="exitFlow">← 网站库</button>
+      <span id="flowCurrent" aria-current="page">连续逛</span>
+      <a id="flowEdition" href="../index.html">选刊</a>
       <span id="scope"></span>
+      <span id="accountNav" data-account-nav></span>
+      <select id="flowAppearance" data-appearance aria-label="外观">
+        <option value="system">跟随系统</option>
+        <option value="light">白天</option>
+        <option value="dark">夜间</option>
+      </select>
       <button id="tune" aria-haspopup="dialog">偏好设置</button>
     </div>
     <section id="spot" aria-labelledby="title" hidden>

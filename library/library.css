@@ -1,4 +1,4 @@
-:root { --soft:#57534a }
+:root { --soft:var(--mute) }
 html { scrollbar-gutter:stable }
 #about a:hover { color:var(--accent) }
 .mast { margin:32px 0 20px }

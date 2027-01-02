@@ -1,3 +1,9 @@
+header { min-height:76px; height:auto; flex-wrap:wrap; column-gap:16px; row-gap:4px; padding-block:10px }
+header nav { flex-wrap:wrap; gap:6px 18px }
+select[data-appearance] {
+  font:inherit; font-size:13px; color:var(--light); background:var(--panel);
+  border:1px solid var(--edge); border-radius:2px; padding:5px 8px; min-height:34px; cursor:pointer
+}
 main.wrap { max-width:900px; padding-bottom:72px }
 .mast { display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:center }
 h1 { letter-spacing:0 }
@@ -28,14 +34,23 @@ button:hover { border-color:var(--rule); background:var(--rule); color:var(--pap
 .contact .name { color:var(--light); font-weight:650; margin-right:auto }
 .contact small { font-size:12px }
 .contact button { padding:6px 10px }
-#cards-social { max-height:420px; overflow:auto }
+#cards-social { max-height:420px; overflow:auto; overscroll-behavior:contain }
+#cards-social > p { margin:12px 0 0; padding:14px; border:1px solid var(--line); background:var(--paper); border-radius:2px }
+#cards-social > button { margin-top:12px }
 #conversation { margin-block:34px }
 #links { gap:18px }
 .giscus-frame { width:100%; border:0; min-height:250px }
 .embedded header,.embedded #heading,.embedded #about,.embedded #links { display:none }
 .embedded #conversation,.embedded main.wrap { width:100%; margin:0; padding:0 }
 .embedded body { background:var(--panel) }
+@media(max-width:760px) {
+  header { min-height:60px; padding-block:8px }
+  header nav { gap:4px 12px; width:100% }
+  header nav a { padding-block:6px }
+  select[data-appearance] { margin-left:auto; min-height:32px; padding:4px 6px; font-size:12px }
+}
 @media(max-width:480px) {
+  header nav { gap:4px 9px }
   #views { gap:6px }
   #views button { padding:7px 8px; font-size:12px }
   .contact { gap:8px }

@@ -19,6 +19,7 @@ function createStream() {
   let guidedDone = prefs.guidedDone === true
   let focus
   let active = false, pending, undo, before = [], after = [], lastTopics = [], stepCount = 0
+  let returnPoint = null
   let buckets, weights, left, total
   const remember = (set, host, max) => {
     set.delete(host)
@@ -107,10 +108,15 @@ function createStream() {
   }
   function keepTab() {
     const trail = active && featured ? {
-      before:before.slice(-24).map(site=>site.host),current:featured.host
+      before:before.slice(-24).map(site=>site.host),current:featured.host,scope:scopeKey()
     } : undefined
     try { sessionStorage.setItem(key, JSON.stringify({viewed:[...viewed],opened:[...opened],trail})) }
     catch { /* Private browsing may allow only in-memory navigation. */ }
+  }
+  function scopeKey() {
+    const params = scopeParams()
+    params.sort()
+    return params.toString()
   }
   function weigh() {
     weights = new Map()
@@ -296,6 +302,7 @@ function createStream() {
     if (pendingRows && items===catalogue && items.every(s=>hidden.has(s.host))) flushCatalogue()
   }
   function enter(preferred, initial = false) {
+    if (!active) returnPoint = history.state?.webshowReturn || null
     before = []
     after = []
     lastTopics = []
@@ -313,7 +320,8 @@ function createStream() {
     document.body.classList.add('flow')
     const available = site=>site && items.includes(site) && fresh(site) && !hidden.has(site.host)
     const restoring = new URLSearchParams(location.hash.slice(1)).get('flow')==='1'
-    const trail = restoring ? read('sessionStorage').trail : null
+    const storedTrail = restoring ? read('sessionStorage').trail : null
+    const trail = storedTrail?.scope===scopeKey() ? storedTrail : null
     const requested = preferred || (trail && byHost.get(trail.current))
     const first = available(requested) ? requested : pick()
     if (first?.host===trail?.current && Array.isArray(trail.before)) {
@@ -341,10 +349,23 @@ function createStream() {
     guideEl.hidden = true
     toggleHelp(false)
     document.body.classList.remove('flow')
+    const point = returnPoint
+    returnPoint = null
     if (update) {
       if (listPending) filter(featured,page,false)
+      if (point) {
+        const {webshowFlowEntry,webshowReturn,...rest} = history.state || {}
+        try { history.replaceState(rest,'') } catch { /* file preview */ }
+      }
       updateAddress()
       el('enterFlow').focus({preventScroll:true})
+    }
+    if (point && (update || location.href===point.url)) {
+      requestAnimationFrame(()=>{
+        if (active) return
+        el('enterFlow').focus({preventScroll:true})
+        scrollTo(point.scrollX,point.scrollY)
+      })
     }
   }
   function step(delta) {
@@ -363,10 +384,17 @@ function createStream() {
   el('enterFlow').onclick = () => {
     checkScope()
     if (items.every(s=>hidden.has(s.host))) { settings(); return }
-    try { history.pushState(null,'',location.href) } catch { /* file preview */ }
+    try {
+      history.pushState({...history.state,webshowFlowEntry:true,
+        webshowReturn:{scrollX,scrollY,url:location.href}},'',location.href)
+    } catch { /* file preview */ }
     enter(featured)
   }
-  el('exitFlow').onclick = () => leave()
+  el('exitFlow').onclick = () => {
+    if (!shortcutsEl.hidden) { toggleHelp(false); return }
+    if (returnPoint && history.state?.webshowFlowEntry) history.back()
+    else leave()
+  }
   el('backSite').onclick = () => step(-1)
   el('nextSite').onclick = () => step(1)
   el('like').onclick = () => {
