@@ -237,6 +237,15 @@ footer span:empty { display:none }
 .thread>.stack { width:100% }
 .notice { border-top:1px solid var(--line); padding-top:14px; margin-top:3px; display:grid; gap:6px; min-width:0 }
 .notice-inline { width:100%; padding:10px 12px; border:1px solid var(--pending); border-left-width:3px; border-radius:2px; background:var(--paper); color:var(--light); font-size:13px; line-height:1.65; overflow-wrap:anywhere }
+.review-compare { width:100%; display:grid; gap:12px; padding:14px; border:1px solid var(--line); border-radius:2px; background:var(--paper); min-width:0 }
+.review-compare-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px }
+.review-compare-col { display:grid; gap:6px; align-content:start; min-width:0 }
+.review-compare-col h4 { margin:0; font:650 14px/1.4 var(--serif); color:var(--light) }
+.review-compare-foot { display:grid; gap:8px; border-top:1px solid var(--line); padding-top:10px; min-width:0 }
+.review-compare .copybox { background:var(--panel); border:1px solid var(--line); flex-wrap:wrap; padding:8px 10px; gap:8px }
+.quick-notes { display:flex; flex-wrap:wrap; gap:6px; min-width:0 }
+.quick-note { border:1px solid var(--edge); background:var(--paper); color:var(--light); white-space:normal; text-align:left; height:auto; line-height:1.45; padding:6px 10px; max-width:100% }
+.quick-note:hover { border-color:var(--accent); color:var(--accent) }
 .notice p { white-space:pre-wrap }
 .notice .row .muted { margin-right:auto }
 .panel>a,.panel>.row,.notice>.row { max-width:100% }
@@ -369,6 +378,7 @@ input[type="checkbox"] { flex:none; height:17px; width:17px; margin:3px 0 0; acc
   footer { column-gap:13px; row-gap:5px }
   footer span:first-child { width:100% }
   .triplet { grid-template-columns:1fr }
+  .review-compare-grid { grid-template-columns:1fr }
 }
 @media (max-width:389px) {
   .tags { gap:5px }
