@@ -40,7 +40,7 @@
 | **待办 22** | **`DONE`** | **`R2`** | `F11.3` | [`TODO-022` · 公开选刊（`showcase/`）接入原站封面、纸质品牌卡与截图展示](./TODO-022.md)（合入 `37e60e8`） | `showcase/index.html`, `showcase/app.js`, `showcase/style.css`, `test/showcase.test.mjs` | 待办 15、16、21 已合入，可由 R2 执行 |
 | **待办 23** | **`DONE`** | **`R2`** | `F11.4` | [`TODO-023` · 网站库、连续逛与大学圈（`showcase/library/`）接入真实封面与品牌卡展示](./TODO-023.md)（合入 `8b20040`） | `showcase/library/index.html`, `showcase/library/library.js`, `showcase/library/library.css`, `showcase/library/stream.js`, `showcase/library/stream.css`, `test/library.test.mjs` | 待办 15、17、21 已合入，可由 R2 执行 |
 | **待办 24** | **`DONE`** | **`R1`** | `F11.5` | [`TODO-024` · 正式服作品动态封面存储、安全路由、发现页渲染与审核撤下闭环](./TODO-024.md)（合入 `7d45989`） | `live/works.mjs`, `live/api.mjs`, `live/server.mjs`, `live/admin.mjs`, `live/public/discovery.js`, `live/public/main.css`, `test/live-browser.test.mjs`, `test/live-boundaries.test.mjs` | 待办 18、19、21 已合入（`R1` 已合入） |
-| **待办 25** | **`READY`** | **`R1`** | `F1.4` | [`TODO-025` · 共享首屏脚本与外观状态契约](./TODO-025.md) | `showcase/shell.js`, `live/directory.mjs`, `scripts/verify-gate.mjs`, `test/showcase.test.mjs` | 无 |
+| **待办 25** | **`DONE`** | **`R1`** | `F1.4` | [`TODO-025` · 共享首屏脚本与外观状态契约](./TODO-025.md)（合入 577fa4b） | `showcase/shell.js`, `live/directory.mjs`, `scripts/verify-gate.mjs`, `test/showcase.test.mjs` | 无 |
 | **待办 26** | **`READY`** | **`R2`** | `F3.4` | [`TODO-026` · 连续逛范围、回看与列表返回](./TODO-026.md) | `showcase/library/stream.js`, `showcase/library/library.js`, `test/library.test.mjs` | 无 |
 | **待办 27** | **`READY`** | **`R2`** | `F3.4` | [`TODO-027` · 连续逛首屏导航与触屏布局](./TODO-027.md) | `showcase/library/index.html`, `showcase/library/stream.css`, `test/flow-primary-nav.test.mjs` | 无 |
 | **待办 28** | **`READY`** | **`R2`** | `F1.4` | [`TODO-028` · 公开版基础配色、选刊和朋友页样式](./TODO-028.md) | `showcase/style.css`, `showcase/community.css`, `test/paper-palette.test.mjs` | 无 |
@@ -56,7 +56,7 @@
 
 ### 首页与外观的并行分工
 
-首批可同时分派 **025（R1）和 026、027、028、029、030（R2）**。每人独立 Worktree，分支名以各单文件头为准。所有任务的写入文件已按下列依赖隔离，禁止跨单顺手修改。
+首批原始分组为 **025（R1）和 026、027、028、029、030（R2）**。当前可认领项以表中 READY 为准。每人独立 Worktree，分支名以各单文件头为准。所有任务的写入文件已按下列依赖隔离，禁止跨单顺手修改。
 
 | 后续单 | 全部前置合入后解锁 | 负责范围 |
 | :--- | :--- | :--- |

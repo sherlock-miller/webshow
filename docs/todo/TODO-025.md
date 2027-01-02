@@ -2,7 +2,7 @@
 id: 25
 slug: shared-shell
 title: 共享首屏脚本与外观状态契约
-status: READY
+status: DONE
 min_role: R1
 branch: task/todo-025-shared-shell
 allow:
