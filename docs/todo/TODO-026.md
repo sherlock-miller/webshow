@@ -2,7 +2,7 @@
 id: 26
 slug: flow-return-scope
 title: 连续逛范围、回看与列表返回
-status: READY
+status: DONE
 min_role: R2
 branch: task/todo-026-flow-return-scope
 allow:
