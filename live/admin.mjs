@@ -106,14 +106,60 @@ export async function runAdmin([command, arg, value], root = dataRoot()) {
       }
       if (command === 'invite') return issueInvite(db, null)
       if (command === 'access' && arg && value) return setAccess(db, arg, value)
-      if (command === 'status')
+      if (command === 'status') {
+        const now = Date.now()
+        const expiringBefore = now - 75 * DAY
+        const maintenance = db.prepare('SELECT * FROM maintenance').all()
+        const pending = {
+          works: db.prepare("SELECT COUNT(*) n FROM works WHERE status='pending' AND kind!='lab'").get().n,
+          comments: db.prepare("SELECT COUNT(*) n FROM comments WHERE status='pending'").get().n,
+          reports: db.prepare('SELECT COUNT(*) n FROM reports WHERE resolution IS NULL').get().n,
+          claims: db
+            .prepare(
+              `SELECT COUNT(*) n FROM claims c JOIN works w ON c.work=w.id JOIN users u ON c.user=u.id
+              WHERE c.proved IS NOT NULL AND c.expires>? AND w.status IN ('active','paused') AND u.state='active'`
+            )
+            .get(now).n,
+        }
+        const expiringSoon = db
+          .prepare(
+            "SELECT COUNT(*) n FROM works WHERE status='active' AND kind!='lab' AND reviewed IS NOT NULL AND reviewed<=?"
+          )
+          .get(expiringBefore).n
+        const failingChecks = db
+          .prepare("SELECT COUNT(*) n FROM works WHERE status='active' AND kind!='lab' AND failures>0")
+          .get().n
+        const changedWorks = db
+          .prepare("SELECT COUNT(*) n FROM works WHERE status='active' AND kind!='lab' AND changed=1")
+          .get().n
+        const backupAt = maintenance.find((row) => row.key === 'backup')?.value ?? null
+        const tickAt = maintenance.find((row) => row.key === 'tick')?.value ?? null
+        const backupAgeHours =
+          backupAt === null ? null : Math.max(0, Math.round(((now - backupAt) / 3600000) * 10) / 10)
+        const tickAgeMinutes =
+          tickAt === null ? null : Math.max(0, Math.round(((now - tickAt) / 60000) * 10) / 10)
+        const alerts = []
+        if (backupAgeHours === null || backupAgeHours > 36) alerts.push('BACKUP_STALE')
+        if (pending.reports > 0) alerts.push('UNRESOLVED_REPORTS')
+        if (expiringSoon > 0) alerts.push('WORKS_EXPIRING_SOON')
+        if (failingChecks > 0) alerts.push('CHECKS_FAILING')
         return {
-          time: Date.now(),
+          time: now,
           integrity: 'ok',
           users: db.prepare('SELECT role,state,COUNT(*) count FROM users GROUP BY role,state').all(),
           works: db.prepare('SELECT status,COUNT(*) count FROM works GROUP BY status').all(),
-          maintenance: db.prepare('SELECT * FROM maintenance').all(),
+          maintenance,
+          health: {
+            pending,
+            expiringSoon,
+            failingChecks,
+            changedWorks,
+            backupAgeHours,
+            tickAgeMinutes,
+            alerts,
+          },
         }
+      }
       throw new Error(
         '命令：init | bootstrap | invite | access 用户名 reviewer|member|admin|disable|enable|signout | status | backup | verify | restore'
       )
