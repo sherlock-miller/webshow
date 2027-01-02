@@ -33,6 +33,7 @@ test('只读脱敏导出 · 仅导出有效期内已过审外站作品，序列�
   const state = async (id) => (await author('studio')).items.find((work) => work.id === id)
   const approveWork = async (id, note) => reviewer(route(id) + 'review', { ...(await state(id)), ...approve, note })
   const now = Date.parse('2027-01-01T04:00:00Z')
+  db.prepare("UPDATE works SET reviewed=? WHERE kind!='lab'").run(now - DAY)
 
   // 退过一次再通过：历史里同时存在退回意见和审核依据，导出只能带审核依据。
   const approved = await author('studio', submission())
