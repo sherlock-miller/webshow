@@ -1,7 +1,19 @@
 'use strict'
 const $ = id => document.getElementById(id)
 const key = 'webshow-editorial-saves-v1'
-const base = 'https://sherlock-miller.github.io/webshow/'
+const defaultBase = 'https://sherlock-miller.github.io/webshow/'
+function shareBase() {
+  const custom = window.webshowShareBase
+  if (typeof custom === 'string') {
+    try {
+      const url = new URL(custom)
+      if ((url.protocol === 'https:' || url.protocol === 'http:') && url.origin === location.origin && !url.search && !url.hash) {
+        return url.href
+      }
+    } catch {}
+  }
+  return defaultBase
+}
 const serial = n => String(n).padStart(2, '0')
 const saved = new Set()
 try {
@@ -17,13 +29,29 @@ function notify(text) {
 }
 
 let items = [], current, group = '全部', seen = new Set()
+const issueList = typeof editorialIssues !== 'undefined' && Array.isArray(editorialIssues) ? editorialIssues : []
+const issueMap = new Map(issueList.map(item => [item.id, item]))
+const defaultIssueId = issueList[0]?.id || 'vol-01'
+const pickIssue = p => (p.issue && issueMap.has(p.issue) ? p.issue : defaultIssueId)
+for (const issue of issueList) {
+  const option = document.createElement('option')
+  option.value = issue.id
+  option.textContent = issue.code + ' · ' + issue.title
+  $('issue').append(option)
+}
 const groups = ['全部', ...new Set(picks.map(p => p.category)), '收藏']
 const requested = () => picks.find(p => '#work-' + p.id === location.hash.split('&')[0])
 const recent = p => Date.now() < Date.parse(p.checked + 'T00:00:00+08:00') + 90 * 86400000
-const matches = p => recent(p) && (group === '全部' || group === p.category || group === '收藏' && saved.has(p.id))
-const artwork = (element, pick, prefix) => {
+const matches = p => recent(p) && (!$('issue').value || pickIssue(p) === $('issue').value) && (group === '全部' || group === p.category || group === '收藏' && saved.has(p.id))
+const fallbackArt = (el, pick, prefix) => {
   // Only internal geometric primitives from prints.js go into the SVG.
-  element.innerHTML = printFor(pick.id, prefix)
+  el.innerHTML = printFor(pick.id, prefix)
+}
+const artwork = (element, pick, prefix, eager = false) => {
+  if (typeof siteCover !== 'undefined' && siteCover.render(element, pick, el => fallbackArt(el, pick, prefix), { eager })) {
+    return
+  }
+  fallbackArt(element, pick, prefix)
 }
 const tiles = new Map()
 for (const item of picks) {
@@ -32,13 +60,14 @@ for (const item of picks) {
   const picture = document.createElement('span')
   const title = document.createElement('strong')
   const caption = document.createElement('span')
-  artwork(picture, item, 'tile-' + item.id)
+  artwork(picture, item, 'tile-' + item.id, false)
   title.textContent = item.title
   caption.title = item.language
   tile.append(picture, title, caption)
   tile.onclick = () => show(item, { focus: true })
   tiles.set(item, tile)
 }
+$('issue').onchange = () => filter(group)
 $('net').onchange = () => {
   siteNetwork.remember($('net').value)
   filter(group)
@@ -57,9 +86,32 @@ for (const label of groups) {
   $('filters').append(button)
 }
 
-function filter(next, preferred = current, update = true, language = $('lang').value) {
+function renderIssueLead(issueId) {
+  const meta = issueId ? issueMap.get(issueId) : null
+  const leadEl = $('issueLead')
+  if (!meta) {
+    leadEl.hidden = true
+    leadEl.replaceChildren()
+    return
+  }
+  const heading = document.createElement('strong')
+  heading.textContent = meta.code + ' · ' + meta.title
+  const date = document.createElement('span')
+  date.className = 'issue-date'
+  date.textContent = meta.published.replaceAll('-', '.')
+  const text = document.createElement('span')
+  text.className = 'issue-lead-text'
+  text.textContent = meta.lead
+  leadEl.replaceChildren(heading, date, text)
+  leadEl.hidden = false
+}
+
+function filter(next, preferred = current, update = true, language = $('lang').value, issue = $('issue').value) {
   networkDay = siteNetwork.day()
   group = next
+  const nextIssue = issue && issueMap.has(issue) ? issue : ''
+  $('issue').value = nextIssue
+  renderIssueLead(nextIssue)
   const pool = picks.filter(matches)
   const net = $('net').value
   const eligible = pool.filter(p=>siteNetwork.matches(p,net))
@@ -104,6 +156,7 @@ function filter(next, preferred = current, update = true, language = $('lang').v
 }
 
 function address(hash) {
+  if ($('issue').value) hash += (hash?'&':'#')+'issue='+encodeURIComponent($('issue').value)
   if ($('net').value) hash += (hash?'&':'#')+'net='+$('net').value
   if ($('lang').value) hash += (hash?'&':'#')+'lang='+encodeURIComponent($('lang').value)
   try { history.replaceState(null, '', location.pathname + location.search + hash) } catch { /* local preview */ }
@@ -114,7 +167,7 @@ function show(p, { focus = false, update = true } = {}) {
   current = p
   seen.add(p)
   for (const [item, tile] of tiles) tile.setAttribute('aria-pressed', item === p)
-  artwork($('picture'), p, 'cover')
+  artwork($('picture'), p, 'cover', true)
   $('number').textContent = serial(items.indexOf(p) + 1) + ' / ' + serial(items.length)
   $('kind').textContent = [p.category, siteLanguage.label(p.languages,$('lang').value), p.device].join('  ·  ')
   $('kind').title = p.language
@@ -140,10 +193,13 @@ function openShared() {
   const p = requested()
   const params = new URLSearchParams(location.hash.slice(1))
   const lang = params.get('lang') || ''
+  const rawIssue = params.get('issue') || ''
+  const validIssue = issueMap.has(rawIssue) ? rawIssue : ''
+  const issue = p && recent(p) && validIssue && pickIssue(p) !== validIssue ? '' : validIssue
   if (['#join','#index'].includes(location.hash) && networkDay!==undefined) return
   siteNetwork.options($('net'),[],siteNetwork.restore(params,!!p))
-  if (p && recent(p)) filter('全部', p, false,lang)
-  else filter('全部', null, false,lang)
+  if (p && recent(p)) filter('全部', p, false, lang, issue)
+  else filter('全部', null, false, lang, issue)
   if (p && !recent(p)) notify('这件作品已暂停推荐，等待复核。')
   else if (!p && location.hash.startsWith('#work-')) notify('找不到这条推荐，请看看其他作品。')
   if (p) $('feature').scrollIntoView({block:'start'})
@@ -183,7 +239,7 @@ $('save').onclick = () => {
   } catch { notify('浏览器未允许保存，本次更改只在当前页面有效。') }
 }
 $('share').onclick = async () => {
-  const url = base + '#work-' + current.id
+  const url = shareBase() + '#work-' + current.id
   if (navigator.share) {
     try { await navigator.share({ title: current.title + ' · Webshow', url }); return }
     catch (error) { if (error.name === 'AbortError') return }

@@ -93,5 +93,59 @@ const webshowCampuses = [
       {"url":"https://fx-hit.github.io/","title":"Fuxiang Yang","topic":"设计创作","lang":"英文","checked":"2026-12-29","note":"海报的版式怎样控制？从场景文字编辑看多模态生成研究。","keywords":"杨富祥"},
       {"url":"https://mikuz12.github.io/","title":"Zhiming Liu","topic":"个人主页","lang":"英文","checked":"2026-12-29","note":"按时间浏览研究动态，了解世界模型与具身智能。"}
     ]
+  },
+  {
+    "id":"hust","name":"华中科技大学","aliases":"华科 华中科大 HUST Huazhong University of Science and Technology","city":"武汉",
+    "sites":[
+      {"url":"https://lianmin-chen.github.io/","title":"Lianmin Chen","topic":"个人主页","lang":"中文、英文","checked":"2027-01-01","note":"从大语言模型与零阶优化的研究读起，再看作者在 NeurIPS 的工作。"},
+      {"url":"https://kevin-qaq.github.io/","title":"Wei Xie","topic":"个人主页","lang":"英文","checked":"2027-01-01","note":"从 RTKLIB 裁剪版读起，了解作者在卫星定位与算法可视化上的动手记录。","evidence":"https://github.com/Kevin-QAQ"},
+      {"url":"https://epsilonzyj.github.io/","title":"Yujie Zhou","topic":"个人主页","lang":"英文","checked":"2027-01-01","note":"图机器学习与 iOS 开发并行的个人站，还能翻到作者整理的华科学习资料。"},
+      {"url":"https://zc2023.github.io/","title":"Cheng Zhang","topic":"个人主页","lang":"英文","checked":"2027-01-01","note":"按项目看三维视觉与具身智能的研究，论文和代码入口都在首页。","keywords":"张诚"}
+    ]
+  },
+  {
+    "id":"buaa","name":"北京航空航天大学","aliases":"北航 BUAA Beihang University","city":"北京",
+    "sites":[
+      {"url":"https://pzhwuhu.github.io/","title":"pzhwuhu 的博客","topic":"编程技术","lang":"中文","checked":"2027-01-01","note":"从机器学习、数据库与计算机视觉的学习笔记读起，另有自制的 Typora 主题。","evidence":"https://github.com/pzhwuhu"},
+      {"url":"https://rookie-zgy1513.github.io/","title":"RooKie_Z","topic":"编程技术","lang":"中文","checked":"2027-01-01","note":"从 C 到 RISC-V 的编译器实现读起，再看作者在系统能力大赛的参赛记录。"},
+      {"url":"https://matrix53.github.io/","title":"Matrix53 的博客","topic":"编程技术","lang":"中文","checked":"2027-01-01","note":"从 Andrew Ng 机器学习课程笔记读起，再看并行程序设计实验与在线评测前端。","evidence":"https://github.com/Matrix53"},
+      {"url":"https://shuyuanwen.github.io/","title":"Shuyuan Wen","topic":"个人主页","lang":"英文","checked":"2027-01-01","note":"从目标检测、目标跟踪与视觉测量的研究读起，论文与代码入口都在首页。","keywords":"温书远"}
+    ]
+  },
+  {
+    "id":"uestc","name":"电子科技大学","aliases":"成电 UESTC University of Electronic Science and Technology of China","city":"成都",
+    "sites":[
+      {"url":"https://syxb2.github.io/","title":"syxb2 的博客","topic":"独立博客","lang":"中文","checked":"2027-01-01","note":"按时间翻技术与人文随笔，从强化学习在大模型中的应用读到 UART 的 Verilog 设计。","evidence":"https://github.com/syxb2"},
+      {"url":"https://ztxtech.github.io/","title":"Tianxiang Zhan","topic":"个人主页","lang":"英文","checked":"2027-01-01","note":"从时间序列预测与证据理论的研究读起，再看作者维护的零依赖实验管理库。"},
+      {"url":"https://cf020031308.github.io/","title":"Roy 的知识库","topic":"科学教育","lang":"中文","checked":"2027-01-01","note":"知识卡片、学术阅读笔记与译文分区整理，适合按主题跳读。"},
+      {"url":"https://fap8235.github.io/","title":"剑封余华","topic":"编程技术","lang":"中文","checked":"2027-01-01","note":"从游戏客户端开发的技术笔记读起，能看到仿战神战斗系统的实现过程。","evidence":"https://github.com/FaP8235"}
+    ]
+  },
+  {
+    "id":"seu","name":"东南大学","aliases":"东大 SEU Southeast University","city":"南京",
+    "sites":[
+      {"url":"https://dmmm1997.github.io/","title":"Ming Dai","topic":"个人主页","lang":"英文","checked":"2027-01-01","note":"从视觉定位与指代分割的研究读起，再看作者开源的无人机自定位代码。","keywords":"戴铭"},
+      {"url":"https://colorfulandcjy0806.github.io/","title":"Chen Junyang","topic":"个人主页","lang":"英文","checked":"2027-01-01","note":"多模态感知与强化学习蒸馏的研究主页，还能找到作者维护的论文追踪工具。","keywords":"陈骏扬"},
+      {"url":"https://ljj-007.github.io/","title":"Jiajun Liu","topic":"个人主页","lang":"英文","checked":"2027-01-01","note":"大语言模型知识蒸馏与知识图谱的研究主页，论文与代码对应清晰。"},
+      {"url":"https://qingweiji.github.io/","title":"Qingwei Ji","topic":"科学教育","lang":"中文","checked":"2027-01-01","note":"按论文与代码的中文笔记整理，适合想了解端侧投机解码的读者。","keywords":"纪清玮"}
+    ]
+  },
+  {
+    "id":"whu","name":"武汉大学","aliases":"武大 WHU Wuhan University","city":"武汉",
+    "sites":[
+      {"url":"https://house-yuyu.github.io/","title":"Xu Zhang","topic":"个人主页","lang":"英文","checked":"2027-01-01","note":"从一体化图像复原与生成式强化学习的研究读起，还能翻到作者整理的论文合集。","keywords":"张旭"},
+      {"url":"https://qianmingduowan.github.io/","title":"Ming Qian","topic":"个人主页","lang":"英文","checked":"2027-01-01","note":"三维视觉方向的个人主页，从卫星与地面图像对的密度学习读起。","keywords":"钱铭"},
+      {"url":"https://dreammr.github.io/","title":"Bill Wang","topic":"个人主页","lang":"英文","checked":"2027-01-01","note":"从多模态大模型的图像感知与空间推理读起，再看高分辨率感知与 AIGC 检测的代码。","keywords":"王文斌"},
+      {"url":"https://beibeihk.github.io/myblog/","title":"黄坤的空间","topic":"人文阅读","lang":"中文","checked":"2027-01-01","note":"财政学博士生的博客，计量经济学与因果推断的长文之外还记书、城市与生活。","evidence":"https://github.com/beibeihk"}
+    ]
+  },
+  {
+    "id":"sysu","name":"中山大学","aliases":"中大 SYSU Sun Yat-sen University","city":"广州",
+    "sites":[
+      {"url":"https://shuo-young.github.io/","title":"Shuo Yang","topic":"个人主页","lang":"英文","checked":"2027-01-01","note":"从智能合约与软件系统的安全分析读起，再看作者在智能体安全上的研究。","keywords":"杨硕"},
+      {"url":"https://narcissusex.github.io/","title":"Zixuan Chen","topic":"个人主页","lang":"英文","checked":"2027-01-01","note":"三维与四维世界模型的研究主页，从重建、理解到仿真按论文分区。","keywords":"陈子轩"},
+      {"url":"https://tsuidison.github.io/","title":"Dison Tsui","topic":"编程技术","lang":"中文","checked":"2027-01-01","note":"数值分析作业与自动驾驶环境的实验记录放在一起，适合按仓库顺序翻。"},
+      {"url":"https://yuzhuzhi.github.io/","title":"御伫之的博客","topic":"独立博客","lang":"中文","checked":"2027-01-01","note":"课程笔记、科普文章与代码小玩具混排，还能在首页看到作者的自我介绍。"}
+    ]
   }
 ]

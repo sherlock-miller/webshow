@@ -25,12 +25,15 @@
   <script defer src="../languages.js"></script>
   <script defer src="network-data.js"></script>
   <script defer src="../network.js"></script>
+  <script defer src="covers-data.js"></script>
+  <script defer src="../covers.js"></script>
   <script defer src="campuses.js"></script>
   <script defer src="sites.js"></script>
   <script defer src="circles.js"></script>
   <script defer src="stream.js"></script>
   <script defer src="library.js"></script>
-  <script defer src="../comments.js"></script>
+  <!--webshow:public-comments-start--><script defer src="../comments.js"></script><!--webshow:public-comments-end-->
+  <!--webshow:live-head-slot-->
 </head>
 <body>
   <header class="wrap">
@@ -40,8 +43,10 @@
       <a href="#library" id="libraryNav" hidden>网站库</a>
       <a href="#circles" id="circlesNav">大学圈</a>
       <a href="#about" id="aboutNav">收录说明</a>
+      <!--webshow:public-friends-start-->
       <a class="friends-link" href="../community.html">朋友</a>
       <a class="github" href="https://github.com/sherlock-miller/webshow/issues/1">推荐网站 ↗</a>
+      <!--webshow:public-friends-end-->
     </nav>
   </header>
   <main class="wrap">
@@ -137,7 +142,7 @@
     <h2>关于收录</h2>
     <p>网站库按站点去重。大学圈依据作者公开介绍整理，其余站点自动检查 HTTPS 响应和内容，主题与语言可能有误。未逐站实测功能，外站内容会变化，部分服务需注册或付费。想看逐条实测的作品，请去<a href="../index.html">编辑选刊</a>。</p>
     <p>网络标签只反映检查日的入口页面。大陆直连表示大陆线路首次取得页面，直连不稳表示重试后成功，代理可达表示大陆直连两次失败、代理线路成功。证据不足或满 30 天后标为待确认。结果会随运营商和时间变化，无法保证站内功能可用。</p>
-    <p>收录免费，不代表作者入驻或背书。题图由 Webshow 绘制。网站库的收藏和推荐偏好只存在本浏览器，和选刊分开保存。切换卡片不会加载原站，打开评论时会加载评论服务。</p>
+    <p><!--webshow:edition-label-start-->公开静态版。<!--webshow:edition-label-end-->收录免费，不代表作者入驻或背书。题图由 Webshow 绘制。网站库的收藏和推荐偏好只存在本浏览器，和选刊分开保存。切换卡片不会加载原站，打开评论时会加载评论服务。</p>
     <div>
       <a href="https://github.com/sherlock-miller/webshow/issues/new?template=entry.yml">纠错或撤下 ↗</a>
       <a href="https://github.com/sherlock-miller/webshow/blob/main/docs/library.md">数据来源与检查方法 ↗</a>

@@ -96,7 +96,7 @@ function createCircles() {
       count++
       total+=sites.length
       const terms=normalize([c.name,c.id,c.aliases,c.city].join(' '))
-      const matched=sites.filter(s=>query.every(w=>terms.includes(w) || s.terms.includes(w)))
+      const matched=sites.filter(s=>query.every(w=>terms.includes(w) || termsOf(s).includes(w)))
       if (!matched.length) continue
       const tile=node('a','circle-tile')
       tile.href=hash(c)+(matched.length<sites.length?'&site='+matched[0].host:'')
@@ -198,7 +198,7 @@ function createCircles() {
     const options=[]
     const candidates=words.length ? all : new Set([...saved].map(h=>byHost.get(h)).concat(...campuses.map(pool),all))
     for (const site of candidates) {
-      if (!site || !fresh(site) || !words.every(w=>site.terms.includes(w))) continue
+      if (!site || !fresh(site) || !words.every(w=>termsOf(site).includes(w))) continue
       const on=selection.has(site.host)
       const b=button('','',()=>toggle(site.host))
       b.append(node('strong','',site.title),node('span','',site.host))
@@ -245,7 +245,9 @@ function campusPrint(id) {
   const palette = {
     zju:['#98d8ff',0],pku:['#ffac96',1],thu:['#c7b1fa',2],
     sjtu:['#ffcf7b',3],fdu:['#9ee2c6',4],nju:['#f3b7e2',5],
-    ustc:['#afbcff',6],xjtu:['#f3c69b',7],hit:['#b9f783',8]
+    ustc:['#afbcff',6],xjtu:['#f3c69b',7],hit:['#b9f783',8],
+    hust:['#f6a9c0',9],buaa:['#8fd0d8',10],uestc:['#dce38d',11],
+    seu:['#b9a2e6',12],whu:['#ffbfa3',13],sysu:['#b4e8a0',14]
   }
   const [color,type]=palette[id] || ['#a3e6df',1]
   const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('')
@@ -260,7 +262,13 @@ function campusPrint(id) {
     '<path d="M211 107V54h68v53M195 54q15-1 29-22h42q14 21 29 22ZM222 32q10 0 23-18 13 18 23 18ZM217 61h56M228 107V72h34v35M245 72v35"/><circle cx="245" cy="45" r="5"/>',
     '<path d="M204 107V61h82v46M210 61a35 35 0 0 1 70 0ZM245 26v-8M220 61q0-27 25-35 25 8 25 35ZM241 28v32M249 28v32M204 69h82"/>'+repeat(6,i=>'<path d="M'+(213+12*i)+' 76v25"/>'),
     '<path d="M207 107V43h76v64M202 43l13-16h60l13 16zM207 50h76M216 107V57h58v50M225 107V82a20 20 0 0 1 40 0v25"/><path d="M222 34h46M215 38h60"/>',
-    '<path d="M201 107V50h18V31h16v-8h20v8h16v19h18v57M245 23V8M209 55h72M223 107V68h44v39M232 68v39M245 68v39M258 68v39"/><circle cx="245" cy="42" r="8"/><path d="M245 37v5l4 2"/>'
+    '<path d="M201 107V50h18V31h16v-8h20v8h16v19h18v57M245 23V8M209 55h72M223 107V68h44v39M232 68v39M245 68v39M258 68v39"/><circle cx="245" cy="42" r="8"/><path d="M245 37v5l4 2"/>',
+    '<path d="M200 107V62h30V34h34v28h30v45M196 62h38M230 34h34M236 44h22m-22 8h22m-22 8h22M232 107V82a14 12 0 0 1 28 0v25"/>',
+    '<path d="M203 107V64h84v43M198 64l24-12h48l24 12zM222 52a24 22 0 0 1 48 0zM246 30v-8M234 107V86a12 12 0 0 1 24 0v21"/>',
+    '<path d="M210 107V70h22V46h28v24h22v37M206 70h30M232 46h28M246 46V22M240 28h12M243 34h6M236 107V82h20v25"/>',
+    '<path d="M198 107V56h96v51M194 56l50-22 50 22v4H194zM214 54l32-14 32 14z"/>'+repeat(6,i=>'<path d="M'+(206+i*16)+' 62v45"/>')+'<path d="M236 107V80a10 10 0 0 1 20 0v27"/>',
+    '<path d="M200 107V64h92v43M192 64q10-2 16-14h76q6 12 16 14zM216 50q8-2 12-12h36q4 10 12 12zM240 38v-6M210 107V64m72 0v43M232 107V82a14 12 0 0 1 28 0v25"/>',
+    '<path d="M200 107V40h12v67M248 107V40h12v67M188 40h84v-8H188zM196 32h76M212 107V74a34 24 0 0 1 68 0v33M226 32V20h38v12"/>'
   ][type]
   return '<svg viewBox="0 0 360 124" aria-hidden="true"><rect width="360" height="124" fill="'+color+'"/>'+
     '<circle cx="305" cy="43" r="29" fill="#fff9df"/><g fill="none" stroke="#192829" stroke-width="1.7" stroke-linejoin="round">'+

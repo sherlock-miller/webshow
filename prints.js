@@ -189,6 +189,91 @@ function printFor(id, prefix) {
     grid() {
       return rect(0,0,720,440,'#ece6c6')+group('rotate(-12 360 220)',repeat(20,i=>rect(37+i%5*139,-44+Math.floor(i/5)*138,130,129,[blue,pink,ink,gold,'#559dc1',ink][i%6],4)))
     },
+    astar() {
+      return rect(0,0,720,440,'#232a52')+
+        repeat(10,i=>line('M'+(60+i*60)+' 20V420M20 '+(40+i*40)+'H700','#39407a',1))+
+        repeat(8,i=>rect([40,240,440,40,180,280,460,600][i],[60,60,40,220,140,330,300,220][i],120,80,'#4b5397',6))+
+        line('M100 360L220 360L220 260L400 260L400 140L580 140L580 80',gold,9,'stroke-linecap="round" stroke-linejoin="round"')+
+        dot(100,360,18,pink)+dot(100,360,7,ink)+
+        line('M562 62L598 98M598 62L562 98',cream,9,'stroke-linecap="round"')
+    },
+    polygons() {
+      const shape = (x,y,kind) => kind
+        ? '<path d="M'+x+' '+(y+20)+'L'+(x+22)+' '+(y-18)+'L'+(x+44)+' '+(y+20)+'Z" fill="'+gold+'" stroke="'+ink+'" stroke-width="3"/>'
+        : rect(x,y-18,44,36,blue,6)
+      const kinds = [0,0,0,1,1,1,1,1,0,0,0,0,1,1,1,1,0,0,0,1,1,1,1,0,0,0,1,1,1,1,0,0]
+      return rect(0,0,720,440,cream)+
+        repeat(32,i=>shape(74+(i%8)*74+(Math.floor(i/8)%2)*12,86+Math.floor(i/8)*90,kinds[i]))
+    },
+    sound() {
+      const wave = repeat(55,i=>'L'+(90+i*10)+' '+(352+26*Math.sin(i*.42)+9*Math.sin(i*1.3)).toFixed(1))
+      return rect(0,0,720,440,'#153f3f')+
+        line('M110 50H610V290H110Z',cream,4)+
+        repeat(42,i=>dot(140+(i*53)%440,78+(i*37)%190,4.5,[lime,cream,gold,pink][i%4],'opacity=".85"'))+
+        line('M90 352'+wave,lime,5)
+    },
+    eigen() {
+      return rect(0,0,720,440,cream)+
+        repeat(8,i=>line('M120 '+(80+i*40)+'H600M'+(180+i*60)+' 40V400','#e6d3a3',2))+
+        line('M120 40V400M120 360H600',ink,4)+
+        line('M120 360L600 80',pink,3,'stroke-dasharray="10 9"')+
+        line('M120 360L270 240',blue,9,'stroke-linecap="round"')+dot(270,240,11,blue)+
+        line('M120 360L330 320',lime,9,'stroke-linecap="round"')+dot(330,320,11,lime)+
+        line('M120 360L450 167',pink,9,'stroke-linecap="round"')+dot(450,167,14,pink)+
+        dot(570,97,13,gold)
+    },
+    desmos() {
+      const curve = repeat(41,i=>{const x=-6+i*.3;return (i?'L':'M')+(360+x*50)+' '+(400-x*x*9).toFixed(1)})
+      return rect(0,0,720,440,'#f7f3e8')+
+        repeat(13,i=>line('M'+(60+i*50)+' 20V420M20 '+(40+i*30)+'H700','#e2dcc8',2))+
+        line('M60 400H680M360 20V420',ink,3)+
+        line(curve,pink,7,'stroke-linecap="round"')+
+        dot(360,400,10,ink)
+    },
+    ripple() {
+      return rect(0,0,720,440,'#0e5a61')+
+        repeat(5,i=>ring(280,70,26+i*30,cream,2)+ring(440,70,26+i*30,cream,2))+
+        rect(40,146,230,16,ink)+rect(310,146,100,16,ink)+rect(450,146,230,16,ink)+
+        repeat(5,i=>ring(300,236,26+i*32,'#9be8dc',2)+ring(420,236,26+i*32,'#9be8dc',2))+
+        dot(280,70,9,gold)+dot(440,70,9,gold)
+    },
+    coupons() {
+      const stub = (x, y, w, c, label, val) =>
+        rect(x+8,y+10,w,128,ink,12) + rect(x,y,w,128,c,12) +
+        dot(x,y+64,14,'#efe5c8') + dot(x+w,y+64,14,'#efe5c8') +
+        '<g fill="'+ink+'" text-anchor="middle" font-family="monospace" font-weight="bold">'+
+        '<text x="'+(x+w/2)+'" y="'+(y+48)+'" font-size="22">'+label+'</text>'+
+        '<text x="'+(x+w/2)+'" y="'+(y+98)+'" font-size="46">'+val+'</text></g>'
+      return rect(0,0,720,440,'#efe5c8')+
+        repeat(12,i=>line('M0 '+(36*i+18)+'H720','#e2d4ad',1))+
+        stub(88,68,292,pink,'SHOP','15') + stub(396,68,236,blue,'PLAT','10') +
+        line('M88 222H632',ink,3,'stroke-dasharray="8 8"')+
+        stub(88,248,170,lime,'SHOP','5') + stub(274,248,358,gold,'PLAT','20')
+    },
+    feeshift() {
+      return rect(0,0,720,440,'#1f2948')+
+        repeat(9,i=>line('M'+(80+i*70)+' 36V396M60 '+(44+i*44)+'H660','#313e69',1))+
+        line('M60 220H660',pink,4,'stroke-dasharray="10 8"')+
+        rect(544,184,104,28,pink,6)+
+        '<text x="596" y="204" fill="'+ink+'" text-anchor="middle" font-family="monospace" font-weight="bold" font-size="18">$10.00</text>'+
+        line('M110 342H260V246H430V136H610',gold,8,'stroke-linejoin="round"')+
+        dot(185,342,16,lime)+dot(345,246,16,gold)+dot(520,136,18,pink)+
+        '<g fill="'+cream+'" font-family="monospace" font-weight="bold" font-size="26">'+
+        '<text x="142" y="384">$9.99</text><text x="298" y="290">$10.70</text><text x="470" y="106">$10.99</text></g>'
+    },
+    ride() {
+      const reel = x => dot(x,186,44,ink)+ring(x,186,28,cream,4)+
+        repeat(6,i=>group('translate('+x+' 186) rotate('+(i*60)+')',rect(-3,-22,6,12,cream,2)))+
+        dot(x,186,10,gold)
+      return rect(0,0,720,440,'#191d36')+stars+
+        rect(146,72,444,244,ink,20)+rect(134,60,444,244,cream,20)+
+        rect(158,84,396,52,pink,8)+rect(180,102,126,16,ink,4)+rect(482,96,52,28,gold,4)+
+        rect(180,148,352,76,'#2d3154',12)+reel(266)+reel(446)+
+        rect(240,264,232,40,ink,8)+
+        line('M120 384C230 384 260 338 360 338C460 338 490 384 600 384',lime,5)+
+        line('M120 384C230 384 260 416 360 416C460 416 490 384 600 384',gold,5,'stroke-dasharray="9 7"')+
+        dot(120,384,11,cream)+dot(600,384,13,pink)
+    },
   }
   const reading = () => {
     const seed = [...id].reduce((n, c) => n + c.charCodeAt(0), 0)

@@ -1,5 +1,28 @@
 // Independent editorial notes. No scraped metadata, iframe or third-party assets.
 // checked = date of last successful task check in Asia/Shanghai. Use stable IDs for shares.
+const editorialIssues = [
+  {
+    id: 'vol-01',
+    code: 'Vol.01',
+    title: '创刊号 · 亲手试一试',
+    published: '2026-12-28',
+    lead: '把太阳系、傅里叶波和系鞋带做成可以亲手摆弄的网页——点开任何一张卡片，都是作者的原站。',
+  },
+  {
+    id: 'vol-02',
+    code: 'Vol.02',
+    title: '第二期 · 课本上没法拖动的那张图',
+    published: '2027-01-01',
+    lead: '有些概念在黑板上永远是静止的，但在网页里拖一下滑块就能看见规律自己长出来。',
+  },
+  {
+    id: 'community-20270102',
+    code: '增刊',
+    title: '社区自荐 · 两份试算和一趟末班车',
+    published: '2027-01-02',
+    lead: '换一种分券方案，算一笔运费差额，或坐上 17 路末班车，听一段七岁时录下的报站词。',
+  },
+]
 const picks = [
   {
     id: 'moon', category: '探索', title: '如果月球只有 1 像素',
@@ -7,7 +30,7 @@ const picks = [
     url: 'https://www.joshworth.com/dev/pixelspace/pixelspace_solarsystem.html',
     intro: '把月球缩到屏幕上的一个点，地球离太阳还有多远？这张地图最值得看的地方，恰好是行星之间的空白。',
     task: '沿页面向右滚动，看看要滑多久才能离开太阳。',
-    language: '英文', device: '建议电脑', checked: '2026-12-28',
+    language: '英文', device: '建议电脑', checked: '2026-12-28', issue: 'vol-01',
   },
   {
     id: 'wave', category: '图解', title: '让一条曲线长出直角',
@@ -15,7 +38,7 @@ const picks = [
     url: 'https://www.jezzamon.com/fourier/zh-cn.html',
     intro: '几条圆滑的波叠在一起，怎么会越来越像方块？一篇可以边读边改的中文交互文章。',
     task: '找到方波合成图，把下方滑块拖到右端，比较拐角的变化。',
-    language: '中文', device: '建议横屏', checked: '2026-12-28',
+    language: '中文', device: '建议横屏', checked: '2026-12-28', issue: 'vol-01',
   },
   {
     id: 'dots', category: '探索', title: '一个圆里藏着什么？',
@@ -23,7 +46,7 @@ const picks = [
     url: 'https://www.koalastothemax.com/',
     intro: '一下子看不清的东西，拆成更小的部分反倒能看清。把鼠标当成画笔，慢慢揭开这张图。',
     task: '用鼠标扫过大圆，让它分成四个。再扫过其中一个小圆。',
-    language: '英文', device: '需要鼠标', checked: '2026-12-28',
+    language: '英文', device: '需要鼠标', checked: '2026-12-28', issue: 'vol-01',
   },
   {
     id: 'gradient', category: '设计', title: '两种颜色之间有几条路？',
@@ -31,7 +54,7 @@ const picks = [
     url: 'https://www.joshwcomeau.com/gradient-generator/',
     intro: '固定两端的颜色，换一种插值方式，就能让中间那段渐变改走另一条路。生成的 CSS 也会一起变。',
     task: '切到 HSL，调低一格 Precision，对比下方的颜色值。',
-    language: '英文', device: '建议电脑', checked: '2026-12-28',
+    language: '英文', device: '建议电脑', checked: '2026-12-28', issue: 'vol-01',
   },
   {
     id: 'knot', category: '探索', title: '重新学一次系鞋带',
@@ -39,7 +62,7 @@ const picks = [
     url: 'https://www.fieggen.com/shoelace/ianknot.htm',
     intro: '一个人能把系鞋带研究到多细？先跟着双色图看两根带子如何交错，再对照手指动作找出自己卡住的那一步。',
     task: '从 Step 1 看到 Step 7，再看下方带手指的分解图。',
-    language: '英文', device: '图文阅读', checked: '2026-12-28',
+    language: '英文', device: '图文阅读', checked: '2026-12-28', issue: 'vol-01',
   },
   {
     id: 'gears', category: '图解', title: '齿轮课从一台风扇开始',
@@ -47,7 +70,7 @@ const picks = [
     url: 'https://ciechanow.ski/gears/',
     intro: '同一片扇叶上，靠近轴心和靠近边缘的两点，谁走得更远？顺着这个问题往下读，就到了齿轮传动。',
     task: '找到第一台风扇，左右拖动它下面的滑块，观察叶片转速。',
-    language: '英文', device: '建议横屏', checked: '2026-12-28',
+    language: '英文', device: '建议横屏', checked: '2026-12-28', issue: 'vol-01',
   },
   {
     id: 'pond', category: '闯关', title: '用一行 CSS 渡过池塘',
@@ -55,7 +78,7 @@ const picks = [
     url: 'https://flexboxfroggy.com/',
     intro: '把一行里的元素靠右对齐，屏幕上的青蛙就能落到荷叶上。写下的每个布局规则都有一个看得见的结果。',
     task: '第一关输入 justify-content: flex-end; 等按钮亮起，再进入第二关。',
-    language: '英文、中文、日文、德文、韩文、法文、西班牙文、葡萄牙文、俄文', device: '建议键盘', checked: '2026-12-28',
+    language: '英文、中文、日文、德文、韩文、法文、西班牙文、葡萄牙文、俄文', device: '建议键盘', checked: '2026-12-28', issue: 'vol-01',
   },
   {
     id: 'sort', category: '图解', title: '最大的数怎样浮到右边？',
@@ -63,7 +86,7 @@ const picks = [
     url: 'https://www.hello-algo.com/chapter_sorting/bubble_sort/',
     intro: '先别急着读代码。每次只许比较相邻的两个数字，猜猜看一轮以后，哪个位置上的数字肯定不会再动。',
     task: '在第一组动画里前进一步，看看 4 和 1 怎样换位。',
-    language: '中文', device: '图文交互', checked: '2026-12-28',
+    language: '中文', device: '图文交互', checked: '2026-12-28', issue: 'vol-01',
   },
   {
     id: 'curve', category: '设计', title: '画出一个按钮的加速度',
@@ -71,7 +94,7 @@ const picks = [
     url: 'https://cubic-bezier.com/',
     intro: '同样走一秒钟，是慢慢出发，还是猛冲再刹住？拖出一条运动曲线，和常用的缓动效果并排跑一次。',
     task: '拖动一个控制点，观察顶部四个参数，再按 Go! 比较运动节奏。',
-    language: '英文', device: '建议电脑', checked: '2026-12-28',
+    language: '英文', device: '建议电脑', checked: '2026-12-28', issue: 'vol-01',
   },
   {
     id: 'hex', category: '图解', title: '游戏地图里的六边形',
@@ -79,7 +102,7 @@ const picks = [
     url: 'https://www.redblobgames.com/grids/hexagons/',
     intro: '六边形地图转一个角度，排列和坐标都要跟着变。这份图解从一个格子出发，一路讲到寻路。',
     task: '在 Geometry 一节切换 flat top 和 pointy top，看哪条边朝上。',
-    language: '英文', device: '建议电脑', checked: '2026-12-28',
+    language: '英文', device: '建议电脑', checked: '2026-12-28', issue: 'vol-01',
   },
   {
     id: 'dish', category: '闯关', title: '先把桌上的盘子选出来',
@@ -87,7 +110,7 @@ const picks = [
     url: 'https://cssdiner.com/',
     intro: '餐桌就是网页，餐具就是元素。先挑所有盘子，再试试只挑装着某样东西的那一只。',
     task: '第一关在左下方输入 plate 并按回车，看看下一关要选什么。',
-    language: '英文', device: '建议键盘', checked: '2026-12-28',
+    language: '英文', device: '建议键盘', checked: '2026-12-28', issue: 'vol-01',
   },
   {
     id: 'grid', category: '设计', title: '九宫格需要几条线？',
@@ -95,7 +118,7 @@ const picks = [
     url: 'https://www.ruanyifeng.com/blog/2019/03/grid-layout-tutorial.html',
     intro: '排版时说的第几列和第几条线，有时候只差一个数字。用一张九宫格把这件事弄清楚。',
     task: '读第 2.2 至 2.4 节，数一数三列格子由几条竖线分开。',
-    language: '中文', device: '图文阅读', checked: '2026-12-28',
+    language: '中文', device: '图文阅读', checked: '2026-12-28', issue: 'vol-01',
   },
   {
     id: 'renewal', category: '探索', title: '多做一份简报，怎么就亏了？',
@@ -103,7 +126,7 @@ const picks = [
     url: 'https://adamailiu.github.io/ai-business-decisions/#zh/opening',
     intro: '剧团想按原价续约，顾问却问「下半年还得每周六来吗？」在这道作者自荐的虚构练习里，你要在下午四点前给客户回信。',
     task: '点「去年到底做了多少份？」，展开「核算」，从 337 份切到 338 份。再按去年的实际交付量算一次，你还愿意原价续约吗？',
-    language: '中文、英文', device: '免登录试算', checked: '2026-12-31',
+    language: '中文、英文', device: '免登录试算', checked: '2026-12-31', issue: 'vol-01',
   },
   {
     id: 'moou-light', category: '阅读', title: '给同一只瓶子打两次光',
@@ -111,7 +134,7 @@ const picks = [
     url: 'https://blog.spkx.cn/blog/tutorials/ecommerce-white-bg-scene-change-studio-prompt-templates',
     intro: '白底图换了背景，瓶子怎么悬空了？魔偶 AI 产品团队自荐的这篇教程，教你用一句提示词补上瓶底的阴影。',
     task: '对照第三节的模板 A 和 B，找出主光分别从哪边来，再猜猜瓶子的影子会落在哪边。',
-    language: '中文', device: '免登录阅读', checked: '2026-12-29',
+    language: '中文', device: '免登录阅读', checked: '2026-12-29', issue: 'vol-01',
   },
   {
     id: 'resources', category: '工具', title: '先看样片目录，再决定练什么',
@@ -119,7 +142,7 @@ const picks = [
     url: 'https://resources.packscena.com/resources/',
     intro: '想练手机调色，手边却没有素材？先在公开目录里看看样片格式和大小。点收藏，下次用同一个浏览器就能找回这份清单。',
     task: '搜索「Apple Log」并回车，打开调色练习，找一条小于 1 GB 的 MOV 记录。无需领取或下载。',
-    language: '中文', device: '免登录查目录', checked: '2026-12-29',
+    language: '中文', device: '免登录查目录', checked: '2026-12-29', issue: 'vol-01',
   },
   {
     id: 'growth', category: '阅读', title: '自然常数 e 从哪来？',
@@ -127,7 +150,7 @@ const picks = [
     url: 'https://betterexplained.com/articles/an-intuitive-guide-to-exponential-functions-e/',
     intro: '从增长的直觉出发，重新理解那个常在公式里出现的数字。',
     task: '读开头，比较作者提出的问题和教科书的定义。',
-    language: '英文', device: '阅读正文', checked: '2026-12-28',
+    language: '英文', device: '阅读正文', checked: '2026-12-28', issue: 'vol-01',
   },
   {
     id: 'dom', category: '阅读', title: '网页为什么像一棵树？',
@@ -135,7 +158,7 @@ const picks = [
     url: 'https://zh.javascript.info/dom-nodes',
     intro: '把嵌套的 HTML 标签看成一家人，文本也有自己的位置。',
     task: '找出开篇提到的两种对象，想想文字属于谁。',
-    language: '中文', device: '阅读正文', checked: '2026-12-28',
+    language: '中文', device: '阅读正文', checked: '2026-12-28', issue: 'vol-01',
   },
   {
     id: 'calculus', category: '阅读', title: '从圆的面积走进微积分',
@@ -143,7 +166,7 @@ const picks = [
     url: 'https://www.3blue1brown.com/lessons/essence-of-calculus/',
     intro: '从熟悉的圆面积开始，重新发现求面积的方法。',
     task: '读课程简介，找出贯穿这一课的几何问题。',
-    language: '英文', device: '阅读正文', checked: '2026-12-28',
+    language: '英文', device: '阅读正文', checked: '2026-12-28', issue: 'vol-01',
   },
   {
     id: 'shell', category: '阅读', title: '让电脑接手重复劳动',
@@ -151,7 +174,7 @@ const picks = [
     url: 'https://missing.csail.mit.edu/2020/course-shell/',
     intro: '写程序时会想到自动化，每天用电脑时也可以这样想。',
     task: '读第一段，想一个每天重复的电脑操作。',
-    language: '英文', device: '阅读正文', checked: '2026-12-28',
+    language: '英文', device: '阅读正文', checked: '2026-12-28', issue: 'vol-01',
   },
   {
     id: 'practice', category: '阅读', title: '为什么学编程要十年？',
@@ -159,7 +182,7 @@ const picks = [
     url: 'https://www.norvig.com/21-days.html',
     intro: '在速成书和长期练习之间，作者提出了另一种学习节奏。',
     task: '找到 deliberate 或 deliberative practice，看看怎样选择练习难度。',
-    language: '英文', device: '阅读正文', checked: '2026-12-28',
+    language: '英文', device: '阅读正文', checked: '2026-12-28', issue: 'vol-01',
   },
   {
     id: 'tensor', category: '阅读', title: '造一块全是零的数据',
@@ -167,7 +190,7 @@ const picks = [
     url: 'https://zh.d2l.ai/chapter_preliminaries/ndarray.html',
     intro: '从一组形状相同、内容不同的数字开始认识张量。',
     task: '在正文里找 zeros 和 ones，比较两者的输出。',
-    language: '中文', device: '阅读正文', checked: '2026-12-28',
+    language: '中文', device: '阅读正文', checked: '2026-12-28', issue: 'vol-01',
   },
   {
     id: 'python', category: '阅读', title: '用例子速读 Python',
@@ -175,7 +198,7 @@ const picks = [
     url: 'https://learnxinyminutes.com/python/',
     intro: '把代码和解释放在一起，适合已经学过其他语言的人快速查阅。',
     task: '看看开头的代码，找出单行注释的起始符号。',
-    language: '英文', device: '阅读正文', checked: '2026-12-28',
+    language: '英文', device: '阅读正文', checked: '2026-12-28', issue: 'vol-01',
   },
   {
     id: 'uri', category: '阅读', title: '让十年前的链接还能打开',
@@ -183,7 +206,7 @@ const picks = [
     url: 'https://www.w3.org/Provider/Style/URI',
     intro: '网页换了技术、栏目和负责人，引用它的人还找得到它吗？',
     task: '读前几段，找出网站维护者可以控制的部分。',
-    language: '英文', device: '阅读正文', checked: '2026-12-28',
+    language: '英文', device: '阅读正文', checked: '2026-12-28', issue: 'vol-01',
   },
   {
     id: 'time', category: '阅读', title: '一场会占掉多少个小时？',
@@ -191,7 +214,7 @@ const picks = [
     url: 'https://paulgraham.com/makersschedule.html',
     intro: '同样一小时的会议，放进两类人的日程表里，代价很不一样。',
     task: '对照两种日程，看看哪一种更依赖连续的半天。',
-    language: '英文', device: '阅读正文', checked: '2026-12-28',
+    language: '英文', device: '阅读正文', checked: '2026-12-28', issue: 'vol-01',
   },
   {
     id: 'now', category: '阅读', title: '给自己建一张近况页',
@@ -199,7 +222,7 @@ const picks = [
     url: 'https://sive.rs/nowff',
     intro: '被反复问起最近在做什么时，作者决定用一个固定网址回答。',
     task: '从开篇找出这个短网址，给自己的近况页拟一句话。',
-    language: '英文', device: '阅读正文', checked: '2026-12-28',
+    language: '英文', device: '阅读正文', checked: '2026-12-28', issue: 'vol-01',
   },
   {
     id: 'easier', category: '阅读', title: '以前很难的事，现在呢？',
@@ -207,7 +230,7 @@ const picks = [
     url: 'https://jvns.ca/blog/2022/02/20/things-that-used-to-be-hard-and-are-now-easy/',
     intro: '有些技术难题已经变得容易，过时的印象却让人迟迟没有重试。',
     task: '读开头的谈话，找出作者想听的一类技术演讲。',
-    language: '英文', device: '阅读正文', checked: '2026-12-28',
+    language: '英文', device: '阅读正文', checked: '2026-12-28', issue: 'vol-01',
   },
   {
     id: 'ebooks', category: '阅读', title: '电子书图书馆从哪里开始？',
@@ -215,6 +238,78 @@ const picks = [
     url: 'https://www.gutenberg.org/about/',
     intro: '一座数字图书馆的介绍页，记录了创始人和电子书的早期历史。',
     task: '找到 Michael Hart 的名字和文中提到的年份。',
-    language: '英文', device: '阅读正文', checked: '2026-12-28',
+    language: '英文', device: '阅读正文', checked: '2026-12-28', issue: 'vol-01',
+  },
+  {
+    id: 'astar', category: '图解', title: '最短的那条路是怎么找到的？',
+    name: 'Introduction to the A* Algorithm', author: 'Amit Patel · Red Blob Games',
+    url: 'https://www.redblobgames.com/pathfinding/a-star/introduction.html',
+    intro: '把起点和终点拖到地图上任意位置，最短路会当场重算。这份图解从一个格子讲到 A*，每一步都能自己动手。',
+    task: '把开头地图上的红色起点拖到另一侧，看紫色路径怎样重新绕开墙壁。',
+    language: '英文', device: '建议电脑', checked: '2027-01-01', issue: 'vol-02',
+  },
+  {
+    id: 'polygons', category: '探索', title: '每个人都只偏一点点，会怎样？',
+    name: 'Parable of the Polygons', author: 'Vi Hart · Nicky Case',
+    url: 'https://ncase.me/polygons/',
+    intro: '方块和三角都只想让邻居里有三分之一像自己。每个人都只偏一点点，整张棋盘却会裂成两片。',
+    task: "在带 SEGREGATION 曲线的模拟里点 START MOVIN'，看隔离度读数从 0% 涨到多少。",
+    language: '英文、中文', device: '建议电脑', checked: '2027-01-01', issue: 'vol-02',
+  },
+  {
+    id: 'sound', category: '图解', title: '声音是一群撞来撞去的分子',
+    name: 'Sound', author: 'Bartosz Ciechanowski',
+    url: 'https://ciechanow.ski/sound/',
+    intro: '空气分子撞来撞去，宏观上就是声音。这篇长文把声音拆成可以拖动的分子、振动板和波形，边读边听。',
+    task: '找到「把盒子改大」那一节，拖动图下方的滑块，看同样多的空气分子怎样变稀。',
+    language: '英文', device: '建议电脑', checked: '2027-01-01', issue: 'vol-02',
+  },
+  {
+    id: 'eigen', category: '图解', title: '什么时候向量只被拉长、不转向？',
+    name: 'Eigenvectors and Eigenvalues Explained Visually', author: 'Victor Powell · Lewis Lehe',
+    url: 'https://setosa.io/ev/eigenvectors-and-eigenvalues/',
+    intro: '矩阵把一个向量送到新位置，什么时候它只是被拉长或缩短、方向不变？用几个可以拖动的点把这件事看清楚。',
+    task: '拖动红色的点 v，看另一个红点 Av 跟着移动，直到 v、Av 和原点落在同一条直线上。',
+    language: '英文', device: '建议电脑', checked: '2027-01-01', issue: 'vol-02',
+  },
+  {
+    id: 'desmos', category: '工具', title: '一行式子怎样变成一条曲线？',
+    name: 'Desmos Graphing Calculator', author: 'Desmos',
+    url: 'https://www.desmos.com/calculator',
+    intro: '不用安装，也不用登录，在浏览器里写一行式子就能看到曲线。界面会跟着浏览器语言切换。',
+    task: '在第一行输入 y=x^2 并回车，看坐标系里出现的那条抛物线。',
+    language: '英文、中文', device: '建议电脑', checked: '2027-01-01', issue: 'vol-02',
+  },
+  {
+    id: 'ripple', category: '探索', title: '水波穿过两道缝会怎样？',
+    name: 'Ripple Tank Simulation', author: 'Paul Falstad',
+    url: 'https://www.falstad.com/ripple/',
+    intro: '一个可以随手画墙的水波槽：换成双缝、加上障碍物，看波纹怎样绕过去、叠起来。',
+    task: '在右上角 Example 菜单里选 Double Slit，看两道缝后面的波纹怎样排成条纹。',
+    language: '英文', device: '建议电脑', checked: '2027-01-01', issue: 'vol-02',
+  },
+  {
+    id: 'coupons', category: '工具', title: '实付 75 元，店里到底让了多少钱？',
+    name: '两张券谁出钱', author: '数码工具使用资料店 · AI 辅助',
+    url: 'https://excel-serial-rows.lihaopeng94.chatgpt.site/#coupons',
+    intro: '标价 100 元、顾客实付 75 元，少收的 25 元里商家和平台各出多少？这份作者自荐的虚构试算页可直接改数字，页内附有付费代做询价。',
+    task: '点「方案二」，看顾客实付仍是 75 元时，商家承担怎样从 15 元降到 5 元、平台怎样从 10 元涨到 20 元。',
+    language: '中文、英文', device: '免登录试算', checked: '2027-01-02', issue: 'community-20270102',
+  },
+  {
+    id: 'feeshift', category: '工具', title: '一件货多花 6 毛，涨 7 毛 1 还不够？',
+    name: '费差表 · 美国站 FBA 配送费试算', author: '费差表 · AI 协助自荐',
+    url: 'https://feeshift-us.aze-0425.chatgpt.site/',
+    intro: '提价补运费时，佣金和价格分档也会跟着变。这份自荐工具用单件试算演示分段计费，单品计算免费，批量表格另收费。',
+    task: '填入原价 9.99、月销 800、基准费 3.00、新费 3.60、佣金率 15%，再把新费改成 3.85，比较两次候选价。',
+    language: '中文、英文', device: '免登录试算', checked: '2027-01-02', issue: 'community-20270102',
+  },
+  {
+    id: 'ride', category: '探索', title: '同一句报站词，两种递耳机的方式',
+    name: '请从后门下车 · 17 路末班车', author: 'Yinghzzz · AI 生成',
+    url: 'https://sheet-match-lab.dreamyrice4096.chatgpt.site/ride.html',
+    intro: '明天全线换车，今晚车上只剩你和开车的爸，还有一盘七岁时录的报站磁带。一分钟中文交互短篇，页脚附定制询价入口。',
+    task: '先选把磁带收进口袋走到总站，再点「剧本」切到 A 线提前试听，对比总站递耳机的动作。',
+    language: '中文', device: '免登录试玩', checked: '2027-01-02', issue: 'community-20270102',
   },
 ]

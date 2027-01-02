@@ -236,16 +236,7 @@
     widget({mapping:'number',term:'7','emit-metadata':'1'})
   } else {
     if (inFrame) document.documentElement.classList.add('embedded')
-    const source = document.createElement('script')
-    source.src = pick ? 'picks.js' : 'library/sites.js'
-    source.onerror = () => { $('status').textContent = '目录加载失败，请刷新。' }
-    source.onload = () => {
-      const matches = url => new URL(url).hostname.replace(/^www\./,'') === host
-      const row = !pick && webshowSites.find(site=>matches(site[0]))
-      const campus = !pick && typeof webshowCampuses !== 'undefined' &&
-        webshowCampuses.flatMap(c=>c.sites).find(site=>matches(site.url))
-      const entry = pick ? picks.find(p=>p.id === pick) :
-        campus || (row && {url:row[0], title:row[1], checked:row[6]})
+    function conversation(entry) {
       const date = entry?.checked
       if (!date || !(Date.now() < Date.parse(date+'T00:00:00+08:00') + 90*86400000)) {
         $('conversation').replaceChildren(node('p','这条收录已过期或不在目录中。'))
@@ -259,6 +250,39 @@
       $('links').append(link('打开原站 ↗',url.href))
       widget({mapping:'specific',term:'Webshow · ' + url.href,strict:'1'})
     }
-    document.head.append(source)
+    // Only comments.js supplies a snapshot on the same-origin frame element.
+    // Never take the destination, title or verification date from the query.
+    function handed() {
+      const frame = window.frameElement
+      if (!frame || location.href !== canonical.href) return null
+      try {
+        const parent = window.parent.location
+        const root = new URL(pick ? './' : './library/',location.href)
+        if (parent.origin !== location.origin ||
+            (parent.pathname !== root.pathname && parent.pathname !== root.pathname+'index.html')) return null
+        const entry = frame.webshowEntry
+        if (!entry || entry.page !== location.href || !entry.title || !entry.checked) return null
+        const url = new URL(entry.url)
+        if (url.protocol !== 'https:' || url.username || url.password || url.port || url.search || url.hash) return null
+        if (!pick && url.hostname.replace(/^www\./,'') !== host) return null
+        return entry
+      } catch { return null }
+    }
+    const entry = handed()
+    if (entry) conversation(entry)
+    else {
+      const source = document.createElement('script')
+      source.src = pick ? 'picks.js' : 'library/sites.js'
+      source.onerror = () => { $('status').textContent = '目录加载失败，请刷新。' }
+      source.onload = () => {
+        const matches = url => new URL(url).hostname.replace(/^www\./,'') === host
+        const row = !pick && webshowSites.find(site=>matches(site[0]))
+        const campus = !pick && typeof webshowCampuses !== 'undefined' &&
+          webshowCampuses.flatMap(c=>c.sites).find(site=>matches(site.url))
+        conversation(pick ? picks.find(p=>p.id === pick) :
+          campus || (row && {url:row[0], title:row[1], checked:row[6]}))
+      }
+      document.head.append(source)
+    }
   }
 })()

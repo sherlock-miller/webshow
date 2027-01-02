@@ -9,26 +9,107 @@ function createStream() {
     catch { return {} }
   }
   const prefs = read('localStorage'), tab = read('sessionStorage')
-  const hosts = (values, limit) => new Set(Array.isArray(values)
+  // The number of hydrated sites is not a limit on saved preferences.
+  const hosts = (values, limit=Infinity) => new Set(Array.isArray(values)
     ? values.filter(host => byHost.has(host)).slice(-limit) : [])
-  const liked = hosts(prefs.liked, byHost.size), hidden = hosts(prefs.hidden, byHost.size)
+  const liked = hosts(prefs.liked), hidden = hosts(prefs.hidden)
   const viewed = hosts(tab.viewed, 160), opened = hosts(tab.opened, 40)
   let personal = prefs.personal !== false
   let language = [...siteLanguage.names,'off'].includes(prefs.language) ? prefs.language : 'auto'
+  let guidedDone = prefs.guidedDone === true
   let focus
-  let active = false, pending, undo, before = [], after = [], lastTopics = []
+  let active = false, pending, undo, before = [], after = [], lastTopics = [], stepCount = 0
   let buckets, weights, left, total
   const remember = (set, host, max) => {
     set.delete(host)
     set.add(host)
     if (set.size > max) set.delete(set.values().next().value)
   }
-  function persist() {
-    try { localStorage.setItem(key, JSON.stringify({liked:[...liked],hidden:[...hidden],personal,language})) }
-    catch { notify('无法保存偏好，刷新前仍然有效。') }
+  function persist(silent = false) {
+    try { localStorage.setItem(key, JSON.stringify({liked:[...liked],hidden:[...hidden],personal,language,guidedDone})) }
+    catch { if (!silent) notify('无法保存偏好，刷新前仍然有效。') }
+  }
+  const guideEl = document.createElement('div')
+  guideEl.id = 'flowGuide'
+  guideEl.className = 'flow-guide flow-only'
+  guideEl.setAttribute('role', 'status')
+  guideEl.hidden = true
+  const guideText = document.createElement('span')
+  const guideClose = document.createElement('button')
+  guideClose.type = 'button'
+  guideClose.className = 'flow-guide-close'
+  guideClose.setAttribute('aria-label', '关闭提示')
+  guideClose.textContent = '×'
+  guideEl.append(guideText, guideClose)
+  el('signals').after(guideEl)
+
+  const helpBtn = document.createElement('button')
+  helpBtn.type = 'button'
+  helpBtn.id = 'flowHelp'
+  helpBtn.setAttribute('aria-expanded', 'false')
+  helpBtn.setAttribute('aria-controls', 'flowShortcuts')
+  helpBtn.textContent = '操作说明'
+  el('tune').before(helpBtn)
+
+  const shortcutsEl = document.createElement('div')
+  shortcutsEl.id = 'flowShortcuts'
+  shortcutsEl.className = 'flow-shortcuts flow-only'
+  shortcutsEl.setAttribute('role', 'region')
+  shortcutsEl.setAttribute('aria-label', '连续逛操作说明')
+  shortcutsEl.hidden = true
+  const shortcutsTitle = document.createElement('p')
+  shortcutsTitle.className = 'flow-shortcuts-title'
+  shortcutsTitle.textContent = '快捷键与手势'
+  const shortcutsList = document.createElement('ul')
+  for (const [k, label] of [
+    ['↓ / 滚轮 / 上滑', '下一站'],
+    ['↑ / 下滑', '上一站'],
+    ['?', '打开或关闭说明'],
+    ['Esc', '关闭说明或退出连续逛']
+  ]) {
+    const li = document.createElement('li')
+    const kbd = document.createElement('kbd')
+    kbd.textContent = k
+    const desc = document.createElement('span')
+    desc.textContent = label
+    li.append(kbd, desc)
+    shortcutsList.append(li)
+  }
+  shortcutsEl.append(shortcutsTitle, shortcutsList)
+  el('flowBar').after(shortcutsEl)
+
+  function toggleHelp(force) {
+    const open = typeof force === 'boolean' ? force : shortcutsEl.hidden
+    shortcutsEl.hidden = !open
+    helpBtn.setAttribute('aria-expanded', String(open))
+  }
+  helpBtn.onclick = () => toggleHelp()
+  guideClose.onclick = () => {
+    guidedDone = true
+    guideEl.hidden = true
+    persist(true)
+  }
+  function updateGuide() {
+    if (!active || guidedDone || stepCount < 1 || stepCount > 3) {
+      guideEl.hidden = true
+      return
+    }
+    guideEl.hidden = false
+    if (stepCount <= 2) {
+      guideText.textContent = matchMedia('(pointer:coarse)').matches
+        ? '上滑换站 · 点进原站试一步'
+        : '滚轮或 ↓ 换下一站 · 点进原站试一步'
+    } else {
+      guideText.textContent = '已逛 3 站：遇到喜欢的点「收藏」，或在「偏好」里微调语言。'
+      guidedDone = true
+      persist(true)
+    }
   }
   function keepTab() {
-    try { sessionStorage.setItem(key, JSON.stringify({viewed:[...viewed],opened:[...opened]})) }
+    const trail = active && featured ? {
+      before:before.slice(-24).map(site=>site.host),current:featured.host
+    } : undefined
+    try { sessionStorage.setItem(key, JSON.stringify({viewed:[...viewed],opened:[...opened],trail})) }
     catch { /* Private browsing may allow only in-memory navigation. */ }
   }
   function weigh() {
@@ -45,10 +126,12 @@ function createStream() {
     }
     focus = personal && !el('lang').value ? siteLanguage.profile(signals,language) : null
   }
-  function build(skipRecent) {
-    buckets = new Map()
-    total = left = 0
-    for (const s of items) {
+  function build(skipRecent, extra) {
+    if (!extra) {
+      buckets = new Map()
+      total = left = 0
+    }
+    for (const s of extra || items) {
       if (hidden.has(s.host) || !fresh(s)) continue
       total++
       if (skipRecent && viewed.has(s.host)) continue
@@ -58,9 +141,16 @@ function createStream() {
       group.left++
       if (!group.topics.has(s.topic)) group.topics.set(s.topic,{guided:[],plain:[]})
       const bucket = group.topics.get(s.topic)
-      bucket[s.note ? 'guided' : 'plain'].push(s)
+      const list = bucket[s.note ? 'guided' : 'plain']
+      list.push(s)
+      if (extra) {
+        const j = Math.floor(Math.random()*list.length)
+        list[list.length-1] = list[j]
+        list[j] = s
+      }
       left++
     }
+    if (extra) return
     if (skipRecent && !left && total) return build(false)
     for (const {topics} of buckets.values()) {
       for (const bucket of topics.values()) {
@@ -72,6 +162,11 @@ function createStream() {
         }
       }
     }
+  }
+  function extend(extra) {
+    // Keep depleted buckets depleted, even for a round longer than the recent-history cap.
+    build(true,extra)
+    // The next card is already prepared. Draw from the expanded pool on the next step.
   }
   function remove(site) {
     const bucket = buckets.get(site.languages.join('、'))
@@ -130,23 +225,38 @@ function createStream() {
     if (personal && weights.get(featured.topic)>0) reasons.push('你感兴趣的主题')
     el('reason').textContent = reasons.join(' · ') || (featured.note ? '有探索提示' : '探索新站')
   }
-  function prepare(reweigh = true) {
+  function prepare(reweigh = true, initial = false) {
     if (!active) return
     if (reweigh) weigh()
+    if (!left && pendingRows && items===catalogue) flushCatalogue()
     if (!left && total > 1) {
       build(false)
       remove(featured)
     }
     const site = after.at(-1) || pick()
-    // Only prepare first-party artwork. Never fetch a candidate URL or its favicon.
-    pending = site && {site, art:localArt(site,true)}
+    let resolvedCover = null
+    if (site && typeof siteCover !== 'undefined' && siteCover) {
+      resolvedCover = siteCover.resolve(site)
+      // Only pre-warm strictly same-origin local covers. Never touch third-party hosts.
+      if (resolvedCover && typeof Image !== 'undefined') {
+        try {
+          const resolvedUrl = new URL(resolvedCover, location.href)
+          if (resolvedUrl.protocol === location.protocol && (location.protocol === 'file:' || resolvedUrl.origin === location.origin)) {
+            new Image().src = resolvedCover
+          }
+        } catch {}
+      }
+    }
+    // Only prepare first-party artwork when there is no same-origin cover.
+    pending = site && {site, art: resolvedCover ? '' : localArt(site,true)}
     el('backSite').disabled = !before.length
     el('nextSite').disabled = !pending
     el('less').disabled = total < 2
     el('undoLess').hidden = !undo
+    const count = summary && items===catalogue ? summary.total-hidden.size : total
     el('scope').textContent = [onlySaved ? '我的收藏' : circles.current?.name || topic || '连续逛',
-      siteNetwork.labels[el('net').value],el('lang').value,format(total)].filter(Boolean).join(' · ')
-    layout()
+      siteNetwork.labels[el('net').value],el('lang').value,format(count)].filter(Boolean).join(' · ')
+    if (!initial) layout()
   }
   function layout() {
     if (!active) return
@@ -156,19 +266,21 @@ function createStream() {
     el('hint').textContent = !pending ? '仅此一站' : !matchMedia('(pointer:coarse)').matches ?
       '滚轮或 ↑ ↓' : scrollable ? '在图上滑动' : '上滑换站'
   }
-  function paint(site, art, direction = 0) {
+  function paint(site, art, direction = 0, initial = false) {
     if (!eligible(site)) { filter(); return }
     remove(site)
     remember(viewed,site.host,160)
     lastTopics = [site.topic,...lastTopics.slice(0,1)]
-    keepTab()
+    stepCount++
     show(site,art)
+    keepTab()
     updateAddress()
     explain()
     syncLike()
-    prepare(false)
+    updateGuide()
+    prepare(false,initial)
     const spot = el('spot')
-    spot.scrollTop = 0
+    if (!initial) spot.scrollTop = 0
     if (direction && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       spot.getAnimations().forEach(a=>a.cancel())
       spot.animate([{transform:'translateY('+(direction*28)+'px)',opacity:0.65},{transform:'none',opacity:1}],
@@ -180,11 +292,16 @@ function createStream() {
     el('like').setAttribute('aria-pressed',on)
     el('like').textContent = on ? '♥ 已喜欢' : '♡ 喜欢'
   }
-  function enter(preferred) {
+  function checkScope() {
+    if (pendingRows && items===catalogue && items.every(s=>hidden.has(s.host))) flushCatalogue()
+  }
+  function enter(preferred, initial = false) {
     before = []
     after = []
     lastTopics = []
+    stepCount = 0
     undo = null
+    checkScope()
     weigh()
     build(true)
     if (!total) {
@@ -194,16 +311,38 @@ function createStream() {
     }
     active = true
     document.body.classList.add('flow')
-    const first = preferred && !hidden.has(preferred.host) ? preferred : pick()
-    paint(first)
-    el('title').focus({preventScroll:true})
+    const available = site=>site && items.includes(site) && fresh(site) && !hidden.has(site.host)
+    const restoring = new URLSearchParams(location.hash.slice(1)).get('flow')==='1'
+    const trail = restoring ? read('sessionStorage').trail : null
+    const requested = preferred || (trail && byHost.get(trail.current))
+    const first = available(requested) ? requested : pick()
+    if (first?.host===trail?.current && Array.isArray(trail.before)) {
+      const scope = new Set(items)
+      before = trail.before.slice(-24).map(host=>byHost.get(host))
+        .filter(site=>scope.has(site) && fresh(site) && !hidden.has(site.host))
+    }
+    paint(first,null,0,initial)
+    const focusTitle = () => el('title').focus({preventScroll:true})
+    if (!initial) focusTitle()
+    else {
+      // A fresh page starts at the top. Measure once before paint, after the
+      // browser has a chance to batch DOM changes, and respect early input.
+      requestAnimationFrame(()=>{
+        if (!active || featured!==first) return
+        layout()
+        if (document.activeElement===document.body) focusTitle()
+      })
+    }
   }
   function leave(update = true) {
     if (!active) return
     active = false
     pending = null
+    guideEl.hidden = true
+    toggleHelp(false)
     document.body.classList.remove('flow')
     if (update) {
+      if (listPending) filter(featured,page,false)
       updateAddress()
       el('enterFlow').focus({preventScroll:true})
     }
@@ -222,6 +361,7 @@ function createStream() {
     }
   }
   el('enterFlow').onclick = () => {
+    checkScope()
     if (items.every(s=>hidden.has(s.host))) { settings(); return }
     try { history.pushState(null,'',location.href) } catch { /* file preview */ }
     enter(featured)
@@ -262,7 +402,7 @@ function createStream() {
     notify('已恢复推荐')
   }
   for (const name of siteLanguage.names) {
-    if (all.some(s=>s.languages.includes(name)) || language===name)
+    if (language===name || (summary ? summary.counts.has(name) : catalogue.some(s=>s.languages.includes(name))))
       el('recommendLang').add(new Option('优先'+name,name))
   }
   function settingsHint() {
@@ -283,6 +423,7 @@ function createStream() {
     siteLanguage.options(el('flowLang'),languagePool.filter(available),el('lang').value,true)
   }
   function settings() {
+    flushCatalogue()
     scopeOptions()
     el('personalize').checked = personal
     el('recommendLang').value = language
@@ -319,6 +460,8 @@ function createStream() {
   }
   el('resetPrefs').onclick = () => {
     for (const set of [liked,hidden,viewed,opened]) set.clear()
+    // Clear the trail before keepTab saves it for enter() to restore.
+    before = []
     language = 'auto'
     persist()
     keepTab()
@@ -328,25 +471,60 @@ function createStream() {
   }
   document.addEventListener('keydown', e => {
     if (!active || e.altKey || e.ctrlKey || e.metaKey || document.querySelector('dialog[open]')) return
-    if (e.key==='Escape') leave()
+    if (e.key === '?' && !e.target.closest('input, textarea, select')) {
+      e.preventDefault()
+      toggleHelp()
+      return
+    }
+    if (e.key==='Escape') {
+      if (!shortcutsEl.hidden) { toggleHelp(false); return }
+      leave()
+    }
     if (['ArrowUp','ArrowDown'].includes(e.key)) {
       e.preventDefault()
       step(e.key==='ArrowDown'?1:-1)
     }
   })
+  function syncBookmarks() {
+    if (!active || !featured) return
+    try {
+      const stored = JSON.parse(localStorage.getItem(storageKey))
+      if (!Array.isArray(stored)) return
+      if (pendingRows && stored.some(host=>!loaded.has(host))) flushCatalogue()
+      saved = hosts(stored)
+    } catch { return }
+    const bookmark = el('bookmark')
+    const savedHere = saved.has(featured.host)
+    bookmark.textContent = savedHere ? '已收藏' : '收藏'
+    bookmark.setAttribute('aria-pressed',savedHere)
+    for (const button of el('grid').querySelectorAll('.star')) mark(button,byHost.get(button.dataset.host))
+  }
   const spot = el('spot')
+  window.addEventListener('pageshow',e=>{ if (e.persisted) syncBookmarks() })
+  window.addEventListener('storage',e=>{ if (e.key===storageKey) syncBookmarks() })
   window.addEventListener('resize',layout)
   let touch, wheel = 0, lastWheel = 0, switched = false
   spot.addEventListener('touchstart',e=>{
-    touch = active && e.touches.length===1 && !e.target.closest('button,a') &&
-      (!spot.classList.contains('scrollable') || e.target.closest('#art')) ? e.touches[0] : null
+    if (!active || e.touches.length!==1 || e.target.closest('button,a')) {
+      touch = null
+      return
+    }
+    const {identifier,clientX,clientY} = e.touches[0]
+    const top = spot.scrollTop
+    touch = {identifier,clientX,clientY,top,bottom:spot.scrollHeight-spot.clientHeight-top,
+      art:!!e.target.closest('#art')}
   },{passive:true})
   spot.addEventListener('touchcancel',()=>{touch=null})
   spot.addEventListener('touchend',e=>{
     if (!touch || e.touches.length) return
-    const dx = e.changedTouches[0].clientX-touch.clientX, dy = e.changedTouches[0].clientY-touch.clientY
+    const start = touch
     touch = null
-    if (Math.abs(dy)>48 && Math.abs(dy)>1.5*Math.abs(dx)) step(dy<0?1:-1)
+    const end = [...e.changedTouches].find(point=>point.identifier===start.identifier)
+    if (!end) return
+    const dx = end.clientX-start.clientX, dy = end.clientY-start.clientY
+    if (Math.abs(dy)<44 || Math.abs(dy)<=1.3*Math.abs(dx)) return
+    if (!start.art && (dy<0 ? start.bottom>2 : start.top>0)) return
+    step(dy<0?1:-1)
   },{passive:true})
   document.addEventListener('wheel',e=>{
     if (!active || e.ctrlKey || document.querySelector('dialog[open]') || Math.abs(e.deltaY)<Math.abs(e.deltaX)) return
@@ -365,7 +543,7 @@ function createStream() {
     }
   },{passive:false})
   return {
-    get active(){return active}, enter, leave, prepare,
+    get active(){return active}, enter, leave, prepare, extend,
     opened(s) { remember(opened,s.host,40); keepTab(); prepare() }
   }
 }
