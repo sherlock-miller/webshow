@@ -169,7 +169,7 @@ test('各宽度可切换作品，触摸滑动有效，过期后停止分发', as
     await p.setViewportSize({width,height:840})
     assert.deepEqual(await p.evaluate(() => items.filter(item => {
       show(item)
-      return document.documentElement.scrollWidth > innerWidth || !$('picture').querySelector('svg')
+      return document.documentElement.scrollWidth > innerWidth || !$('picture').querySelector('svg, .site-cover img')
     }).map(p => p.id)), [])
   }
   const before = await p.locator('#heading').textContent()
