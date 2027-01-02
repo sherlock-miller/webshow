@@ -29,13 +29,15 @@ html:has(.flow) { scrollbar-gutter:auto; overflow:hidden }
 #flowBar, #flowNav, #signals { align-items:center; justify-content:space-between; gap:12px }
 .flow .flow-only { display:flex }
 #flowBar, #flowNav { min-height:68px; padding:10px 0; font-size:15px }
-#flowBar button, #signals button, #backSite { min-height:42px; padding:7px 3px }
+#flowBar button, #flowBar a, #signals button, #backSite { min-height:42px; padding:7px 3px }
+#flowBar a { display:inline-flex; align-items:center; color:var(--accent); white-space:nowrap }
+#flowCurrent { color:var(--light); font-weight:650; white-space:nowrap }
 #scope, #hint, #tune { font-size:14px; color:var(--mute) }
 #scope { font-variant-numeric:tabular-nums; text-overflow:ellipsis; white-space:nowrap; overflow:hidden }
 #flowBar button { flex-shrink:0 }
 #flowBar button:hover, #signals button:hover, #backSite:enabled:hover { color:var(--accent) }
 .flow #spot {
-  width:100%; max-height:720px; align-self:center; height:100%;
+  width:100%; min-height:0; max-height:720px; align-self:center; height:100%;
   grid-template-columns:minmax(0,51%) minmax(0,1fr); overflow:auto;
   overscroll-behavior:contain; touch-action:pinch-zoom; scrollbar-width:thin
 }
@@ -72,9 +74,16 @@ html:has(.flow) { scrollbar-gutter:auto; overflow:hidden }
   .flow #origin { margin-top:8px; font-size:12px }
   .flow .options { margin-top:16px }
   #signals { margin-top:12px; padding-top:4px; gap:14px }
-  #flowBar, #flowNav { min-height:52px; gap:4px; font-size:14px; padding:5px 0 }
-  #flowNav { padding:12px 0 }
-  #scope, #hint, #tune { font-size:13px }
+  #flowBar { min-height:108px; display:grid; grid-template-columns:auto minmax(0,1fr) auto; grid-template-rows:auto auto auto; gap:0 10px; align-content:center; padding:5px 0 }
+  #exitFlow { grid-column:1; grid-row:1 }
+  #flowCurrent { grid-column:2; grid-row:1 }
+  #flowEdition { grid-column:3; grid-row:1 }
+  #scope { grid-column:1 / 4; grid-row:2; min-width:0 }
+  #accountNav { grid-column:1; grid-row:3 }
+  #flowBar #flowHelp { grid-column:2; grid-row:3; justify-self:end }
+  #flowBar #tune { grid-column:3; grid-row:3; justify-self:end }
+  #flowNav { min-height:52px; gap:4px; font-size:14px; padding:12px 0 }
+  #scope, #hint, #tune, #flowHelp { font-size:13px }
   #nextSite, #backSite { padding:11px 17px; font-size:14px }
 }
 @media(max-width:370px) {
@@ -88,7 +97,7 @@ html:has(.flow) { scrollbar-gutter:auto; overflow:hidden }
   .flow #open { padding-inline:4px }
   #signals { font-size:13px; flex-wrap:wrap; column-gap:12px; row-gap:0 }
   .flow #open, #signals button, #backSite, #nextSite { min-height:44px }
-  #scope, #hint, #tune { font-size:12px }
+  #scope, #hint, #tune, #flowHelp { font-size:12px }
   #nextSite, #backSite { padding-inline:13px }
 }
 @media(max-height:650px) {
