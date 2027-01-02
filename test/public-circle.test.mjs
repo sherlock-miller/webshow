@@ -102,7 +102,7 @@ test('公网圈子 · 只接受对应 giscus 窗口的授权身份，互关显�
 
 test('公网评论 · 选刊、网站库和大学圈按原站网址严格区分，弹窗关闭后回到当前卡片',async t=>{
   const {p}=await setup(t)
-  for(const path of ['','library/','library/#circle=zju']){
+  for(const path of ['index.html','library/','library/#circle=zju']){
     await p.goto(base+path)
     const terms = new Set()
     for(let i=0;i<2;i++){
@@ -117,7 +117,7 @@ test('公网评论 · 选刊、网站库和大学圈按原站网址严格区分�
       terms.add(params.get('term'))
       await p.locator('.gh-thread button').click()
       assert.equal(await p.locator('#open,#visit').getAttribute('href'),url)
-      await p.locator(path?'#random':'#next').click()
+      await p.locator(path.startsWith('library/')?'#random':'#next').click()
     }
     assert.equal(terms.size,2)
   }
@@ -137,7 +137,7 @@ test('公网评论 · 内嵌页接收父页面已核验的条目，不再下载�
   assert.equal(await frame.locator('#heading').textContent(),title)
   assert.ok(!files.includes('library/sites.js'),'内嵌页不应重新下载整份目录：'+files.join(','))
   await p.locator('.gh-thread button').click()
-  await p.goto(base)
+  await p.goto(base+'index.html')
   await p.locator('#visit[href]').waitFor()
   files.length = 0
   await p.locator('.gh-comments').click()
@@ -157,7 +157,7 @@ test('公网评论 · 手工嵌入的同源及跨源页面都必须按目录核�
   const {p,files}=await setup(t)
   const other = 'https://other.example/'
   await p.route(other, r=>r.fulfill({contentType:'text/html',body:'<!doctype html><body></body>'}))
-  for (const parent of [base,other]) {
+  for (const parent of [base+'index.html',other]) {
     for (const [key,file,expected] of [
       ['pick=moon','picks.js','https://www.joshworth.com/dev/pixelspace/pixelspace_solarsystem.html'],
       ['site=optical.toys','library/sites.js','https://optical.toys/']
@@ -232,7 +232,7 @@ test('分享基址 · 公开静态版保持默认地址，正式服注入同源�
     return r.abort()
   })
 
-  for (const [path,expected] of [['',base+'#work-'],['library/',base+'library/#site=']]) {
+  for (const [path,expected] of [['index.html',base+'#work-'],['library/',base+'library/#site=']]) {
     await p.goto(base+path)
     await p.locator('#share').click()
     const copied = await p.evaluate(()=>window.__copied)

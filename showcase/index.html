@@ -18,6 +18,7 @@
   <meta property="og:image:alt" content="Webshow · 今天，去逛一个新网站。太阳系、圆点和方波互动作品插图。">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <script src="shell.js" data-entry="public"></script>
   <link rel="stylesheet" href="style.css?v=cards-2">
   <script defer src="languages.js"></script>
   <script defer src="network-data.js"></script>
@@ -34,11 +35,16 @@
   <header class="wrap">
     <a class="brand" href="./" aria-label="Webshow 首页"><img src="mark.svg" alt="" width="34" height="34">Webshow</a>
     <nav aria-label="主导航">
-      <a class="browse-link" href="library/index.html">网站库</a><a href="library/index.html#circles">大学圈</a><a href="#index" aria-current="page">选刊</a><a href="#join">一起做</a>
+      <a href="library/index.html#flow=1">连续逛</a><a class="browse-link" href="library/index.html">网站库</a><a href="library/index.html#circles">大学圈</a><a href="#index" aria-current="page">选刊</a><a href="#join">一起做</a>
       <!--webshow:public-friends-start-->
       <a class="friends-link" href="community.html">朋友</a>
       <a class="github" href="https://github.com/sherlock-miller/webshow">GitHub ↗</a>
       <!--webshow:public-friends-end-->
+      <select data-appearance aria-label="外观">
+        <option value="system">跟随系统</option>
+        <option value="light">白天</option>
+        <option value="dark">夜间</option>
+      </select>
     </nav>
   </header>
   <main class="wrap">

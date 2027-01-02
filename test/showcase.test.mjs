@@ -126,7 +126,7 @@ test('选刊 · 独立的网络筛选、原站分享和网站库跳转',async t=
   assert.match(await p.inputValue('#link'),/#work-[a-z0-9-]+$/)
   await p.keyboard.press('Escape')
   await p.click('.stream-link')
-  await p.waitForSelector('#flowBar')
+  await p.waitForSelector('body.flow #flowBar')
   assert.equal(await p.inputValue('#net'),'cn')
   assert.equal(await p.inputValue('#lang'),'中文')
   assert.equal(await p.evaluate(()=>siteNetwork.status(featured)),'cn')
@@ -757,4 +757,112 @@ test('共享外观 · 读取被拒或写入失败时仍可切换，恢复页面�
     await checkAppearance(page, 'system', 'light')
     await page.close()
   }
+})
+
+test('公开版首页 · 根地址与子路径直达连续逛，保留作品锚点、期号、清筛刷新、#join 与外观记忆', async t => {
+  const mimeTypes = {
+    '.html': 'text/html; charset=utf-8',
+    '.js': 'application/javascript; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.svg': 'image/svg+xml',
+    '.png': 'image/png',
+    '.webp': 'image/webp',
+    '.txt': 'text/plain; charset=utf-8',
+  }
+  const server = createServer(async (req, res) => {
+    const reqPath = new URL(req.url, 'http://127.0.0.1').pathname
+    const stripped = reqPath.startsWith('/webshow/') ? reqPath.slice('/webshow/'.length) : reqPath.replace(/^\/+/, '')
+    const rel = !stripped || stripped.endsWith('/') ? stripped + 'index.html' : stripped
+    if (rel.includes('..')) {
+      res.writeHead(403)
+      res.end()
+      return
+    }
+    try {
+      const body = await readFile(new URL(rel, root))
+      const ext = rel.slice(rel.lastIndexOf('.'))
+      res.writeHead(200, { 'Content-Type': mimeTypes[ext] || 'application/octet-stream' })
+      res.end(body)
+    } catch {
+      res.writeHead(404)
+      res.end()
+    }
+  })
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => new Promise(resolve => server.close(resolve)))
+  const origin = `http://127.0.0.1:${server.address().port}`
+
+  const browser = await chromium.launch({ channel: process.env.WEBSHOW_BROWSER_CHANNEL || undefined })
+  t.after(() => browser.close())
+  const errors = []
+  const external = []
+  const p = await browser.newPage({ viewport: { width: 1280, height: 840 } })
+  p.setDefaultTimeout(8000)
+  p.on('pageerror', e => errors.push(e.message))
+  await p.context().route(/^https?:/, route => {
+    const reqUrl = route.request().url()
+    if (reqUrl.startsWith(origin + '/')) return route.continue()
+    external.push(reqUrl)
+    return route.abort()
+  })
+
+  // 根地址与子路径直达连续逛，无选刊闪现
+  for (const [entry, expected] of [
+    ['/', '/library/index.html#flow=1'],
+    ['/webshow/', '/webshow/library/index.html#flow=1'],
+  ]) {
+    await p.goto('about:blank')
+    await p.goto(origin + entry, { waitUntil: 'commit' })
+    await p.waitForURL(origin + expected)
+    await p.locator('#flowBar').waitFor({ state: 'visible' })
+    assert.equal(await p.locator('#feature').count(), 0)
+  }
+
+  // 裸根带作品锚点保留在选刊，点站标回连续逛首页
+  await p.goto('about:blank')
+  await p.goto(origin + '/webshow/#work-moon')
+  await p.locator('#feature').waitFor({ state: 'visible' })
+  assert.match(await p.locator('#heading').innerText(), /如果月球只有 1 像素/)
+  await p.locator('.brand').click()
+  await p.waitForURL(origin + '/webshow/library/index.html#flow=1')
+  await p.locator('#flowBar').waitFor({ state: 'visible' })
+
+  // 裸根带期号与清筛刷新停留在选刊 index.html
+  await p.goto('about:blank')
+  await p.goto(origin + '/webshow/#issue=vol-02')
+  await p.locator('#issueLead').waitFor({ state: 'visible' })
+  await p.locator('#issue').selectOption('')
+  await p.locator('#filters button', { hasText: '收藏' }).click()
+  await p.locator('#empty').waitFor({ state: 'visible' })
+  assert.equal(new URL(p.url()).pathname, '/webshow/index.html')
+  await p.reload()
+  await p.locator('#feature').waitFor({ state: 'visible' })
+
+  // #join 锚点保留
+  await p.goto('about:blank')
+  await p.goto(origin + '/webshow/#join')
+  await p.locator('#join').waitFor({ state: 'visible' })
+  assert.equal(new URL(p.url()).hash, '#join')
+
+  // 选刊页外观选择记忆 + 导航回首页 + 五档宽度无溢出
+  await p.goto(origin + '/webshow/index.html')
+  const select = p.locator('select[data-appearance]')
+  await select.selectOption('dark')
+  assert.equal(await p.evaluate(() => document.documentElement.dataset.theme), 'dark')
+  assert.equal(await p.evaluate(() => localStorage.getItem('webshow.appearance')), 'dark')
+  for (const width of [320, 390, 768, 1280, 1707]) {
+    await p.setViewportSize({ width, height: 840 })
+    assert.equal(
+      await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      true,
+      `选刊页 ${width}px 横向溢出`
+    )
+  }
+  await p.setViewportSize({ width: 1280, height: 840 })
+  await p.locator('header nav a', { hasText: '连续逛' }).click()
+  await p.waitForURL(origin + '/webshow/library/index.html#flow=1')
+  assert.equal(await p.evaluate(() => document.documentElement.dataset.theme), 'dark')
+
+  assert.deepEqual(errors, [])
+  assert.deepEqual(external, [])
 })
