@@ -5,7 +5,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { join, posix } from 'node:path'
 import { buildHTML } from './export-html.mjs'
-import { directoryFiles } from '../live/directory.mjs'
+import { coverFiles, directoryFiles } from '../live/directory.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const args = process.argv.slice(2)
@@ -65,6 +65,8 @@ const EXPECTED_SHOWCASE_ROOT = [
   'community.html',
   'community.js',
   'cover.png',
+  'covers-data.js',
+  'covers.js',
   'index.html',
   'languages.js',
   'library',
@@ -80,6 +82,7 @@ const EXPECTED_SHOWCASE_LIBRARY = [
   'campuses.js',
   'circles.css',
   'circles.js',
+  'covers-data.js',
   'credits.txt',
   'index.html',
   'library.css',
@@ -274,13 +277,18 @@ try {
 
 // 4. Four-Way Showcase Manifest & Strict CSP / Zero External Asset Check
 try {
-  const actualShowcase = readdirSync(join(root, 'showcase')).sort()
+  const actualShowcaseAll = readdirSync(join(root, 'showcase')).sort()
+  const hasCoversDir = actualShowcaseAll.includes('covers')
+  const actualShowcase = actualShowcaseAll.filter((name) => name !== 'covers')
   const actualLibrary = readdirSync(join(root, 'showcase', 'library')).sort()
   if (JSON.stringify(actualShowcase) !== JSON.stringify(EXPECTED_SHOWCASE_ROOT)) {
     fail(
       'SHOWCASE_MANIFEST',
       `showcase/ files drifted!\n  Expected: ${EXPECTED_SHOWCASE_ROOT.join(', ')}\n  Actual:   ${actualShowcase.join(', ')}`
     )
+  }
+  if (hasCoversDir) {
+    coverFiles()
   }
   if (JSON.stringify(actualLibrary) !== JSON.stringify(EXPECTED_SHOWCASE_LIBRARY)) {
     fail(

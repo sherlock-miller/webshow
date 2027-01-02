@@ -1,16 +1,34 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { digest } from './auth.mjs'
 import { DAY, fail } from './db.mjs'
 
 const read = (file) => readFileSync(new URL('../showcase/' + file, import.meta.url), 'utf8')
 const directoryId = (url) => 'dir-' + digest(url)
+export const COVER_FILE_PATTERN = /^[a-f0-9]{16}\.webp$/
+export const COVER_MAX_BYTES = 122880
 export const directoryFiles = [
-  'index.html', 'style.css', 'app.js', 'languages.js', 'network.js', 'network-data.js', 'picks.js', 'prints.js', 'mark.svg',
-  'library/index.html', 'library/library.css', 'library/library.js', 'library/sites.js', 'library/network-data.js', 'library/credits.txt',
+  'index.html', 'style.css', 'app.js', 'covers.js', 'covers-data.js', 'languages.js', 'network.js', 'network-data.js', 'picks.js', 'prints.js', 'mark.svg',
+  'library/index.html', 'library/library.css', 'library/library.js', 'library/sites.js', 'library/covers-data.js', 'library/network-data.js', 'library/credits.txt',
   'library/stream.css', 'library/stream.js',
   'library/campuses.js', 'library/circles.js', 'library/circles.css',
 ]
+
+export function coverFiles(baseDir = new URL('../showcase/covers/', import.meta.url)) {
+  if (!existsSync(baseDir)) return []
+  const stat = statSync(baseDir)
+  if (!stat.isDirectory()) throw new Error('showcase/covers 必须为目录。')
+  const entries = readdirSync(baseDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))
+  const list = []
+  for (const entry of entries) {
+    if (!entry.isFile()) throw new Error('showcase/covers 包含非法目录项: ' + entry.name)
+    if (!COVER_FILE_PATTERN.test(entry.name)) throw new Error('showcase/covers 包含非法文件名: ' + entry.name)
+    const size = statSync(new URL(entry.name, baseDir)).size
+    if (size > COVER_MAX_BYTES) throw new Error('showcase/covers 文件超过 120 KiB 限制: ' + entry.name)
+    list.push('covers/' + entry.name)
+  }
+  return list
+}
 let entries
 
 function catalogue() {

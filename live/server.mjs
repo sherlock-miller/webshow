@@ -1,6 +1,7 @@
-import { readFileSync, readdirSync } from 'node:fs'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { isIP } from 'node:net'
 import { createServer } from 'node:http'
+import { join, resolve as resolvePath } from 'node:path'
 import { catalog } from '../catalog.mjs'
 import { renderSite } from '../sites.mjs'
 import { createAPI } from './api.mjs'
@@ -8,7 +9,7 @@ import { digest } from './auth.mjs'
 import { createChecks } from './checks.mjs'
 import { openDB, fail, checkClock } from './db.mjs'
 import { relayServer } from './relay.mjs'
-import { directoryFiles } from './directory.mjs'
+import { COVER_MAX_BYTES, coverFiles, directoryFiles } from './directory.mjs'
 
 const here = (path) => new URL(path, import.meta.url)
 const csp =
@@ -21,7 +22,11 @@ const types = {
   css: 'text/css',
   svg: 'image/svg+xml',
   txt: 'text/plain',
+  webp: 'image/webp',
+  png: 'image/png',
 }
+const textTypes = new Set(['html', 'js', 'css', 'svg', 'txt'])
+const mediaCoverRoute = /^\/media\/covers\/([a-f0-9]{16}\.webp)$/
 
 export function configFromEnv(env = process.env, local = false) {
   const port = Number(env.WEBSHOW_LIVE_PORT ?? 4310)
@@ -43,6 +48,7 @@ export function configFromEnv(env = process.env, local = false) {
   const clientId = env.WEBSHOW_GITHUB_CLIENT_ID?.trim()
   const secret = env.WEBSHOW_GITHUB_CLIENT_SECRET?.trim()
   if (Boolean(clientId) !== Boolean(secret)) throw new Error('GitHub 授权配置不完整。')
+  const rawCoversDir = (env.WEBSHOW_COVERS_DIR ?? '').trim()
   return {
     github: clientId ? { clientId, secret } : null,
     port,
@@ -52,6 +58,7 @@ export function configFromEnv(env = process.env, local = false) {
     policy: env.WEBSHOW_FOOTER || '',
     relay: env.WEBSHOW_EXTERNAL === 'relay',
     enabled: (env.WEBSHOW_EXTERNAL ?? (local ? 'off' : 'on')) !== 'off',
+    coversDir: rawCoversDir ? resolvePath(rawCoversDir) : null,
   }
 }
 
@@ -99,7 +106,8 @@ export function adaptShowcaseHTML(file, html) {
 function staticFiles() {
   const files = new Map()
   function add(path, type, body, lab = false) {
-    files.set(path, { type: types[type] + '; charset=utf-8', body, lab, tag: '"' + digest(body) + '"' })
+    const contentType = textTypes.has(type) ? types[type] + '; charset=utf-8' : types[type]
+    files.set(path, { type: contentType, body, lab, tag: '"' + digest(body) + '"' })
   }
   for (const name of readdirSync(here('public/'))) {
     if (!/^[\w-]+\.(html|css|js|svg|txt)$/.test(name)) continue
@@ -109,9 +117,14 @@ function staticFiles() {
   files.set('/github/callback', files.get('/'))
   for (const file of directoryFiles) {
     const type = file.split('.').pop()
-    let body = readFileSync(here('../showcase/' + file), 'utf8')
+    let body = textTypes.has(type)
+      ? readFileSync(here('../showcase/' + file), 'utf8')
+      : readFileSync(here('../showcase/' + file))
     if (type === 'html') body = adaptShowcaseHTML(file, body)
     add('/showcase/' + file, type, body)
+  }
+  for (const file of coverFiles()) {
+    add('/showcase/' + file, 'webp', readFileSync(here('../showcase/' + file)))
   }
   add('/choices.js', 'js', readFileSync(here('../public/choices.js')))
   for (const site of catalog) add('/lab/' + site.id, 'html', renderSite(site, { broken: false }), true)
@@ -187,6 +200,29 @@ export async function start({ config = configFromEnv(), dir, probe, githubFetch,
           return json(res, 200, data)
         }
         if (req.method === 'POST') fail(405, '不支持的请求方法。')
+        const coverMatch = mediaCoverRoute.exec(path)
+        if (coverMatch) {
+          if (!config.coversDir) fail(404, '页面不存在。')
+          const filePath = join(config.coversDir, coverMatch[1])
+          let body
+          try {
+            const stat = statSync(filePath)
+            if (!stat.isFile() || stat.size > COVER_MAX_BYTES) fail(404, '页面不存在。')
+            body = readFileSync(filePath)
+          } catch (error) {
+            if (error.status) throw error
+            fail(404, '页面不存在。')
+          }
+          const tag = '"' + digest(body) + '"'
+          res.setHeader('X-Frame-Options', 'DENY')
+          res.setHeader('Content-Type', types.webp)
+          res.setHeader('Cache-Control', 'public, max-age=604800, immutable')
+          res.setHeader('ETag', tag)
+          if (req.headers['if-none-match'] === tag) res.writeHead(304).end()
+          else if (req.method === 'HEAD') res.writeHead(200).end()
+          else res.end(body)
+          return
+        }
         const asset = assets.get(path)
         if (!asset) fail(404, '页面不存在。')
         if (asset.lab) res.setHeader('Content-Security-Policy', labCsp)

@@ -1,15 +1,23 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
-import { readdir, readFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { coverFiles } from '../live/directory.mjs'
+import { openDB } from '../live/db.mjs'
+import { configFromEnv, start } from '../live/server.mjs'
 
 const root = new URL('../showcase/', import.meta.url)
 const index = new URL('index.html', root).href
 const base = 'https://sherlock-miller.github.io/webshow/'
 
 test('公开选刊仅含静态资源，分享图和页面使用相同站点', async () => {
-  assert.deepEqual((await readdir(root)).sort(),
-    ['.nojekyll', 'app.js', 'comments.js', 'community.css', 'community.html', 'community.js', 'cover.png', 'index.html', 'languages.js', 'library', 'mark.svg', 'network-data.js', 'network.js', 'picks.js', 'prints.js', 'style.css'])
+  const names = (await readdir(root)).sort()
+  if (names.includes('covers')) coverFiles()
+  assert.deepEqual(names.filter((name) => name !== 'covers'),
+    ['.nojekyll', 'app.js', 'comments.js', 'community.css', 'community.html', 'community.js', 'cover.png', 'covers-data.js', 'covers.js', 'index.html', 'languages.js', 'library', 'mark.svg', 'network-data.js', 'network.js', 'picks.js', 'prints.js', 'style.css'])
   const html = await readFile(new URL('index.html', root), 'utf8')
   assert.ok(html.includes(base + 'cover.png'))
   assert.doesNotMatch(html, /<iframe|<base\b|<script [^>]*src="https?:|<img [^>]*src="https?:|http:\/\//i)
@@ -202,4 +210,205 @@ test('GitHub 评论入口随作品切换，使用独立网址，不主动请求�
     }
     assert.equal(seen.size,2)
   }
+})
+
+test('封面索引与 siteCover 渲染器遵循同源约束并支持降级回退', async t => {
+  const dataRaw = await readFile(new URL('covers-data.js', root), 'utf8')
+  assert.ok(dataRaw.startsWith('const coversPicks = '))
+  assert.doesNotMatch(dataRaw, /[<>]/)
+  const parsed = JSON.parse(dataRaw.slice('const coversPicks = '.length))
+  assert.equal(parsed.v, 1)
+  assert.equal(parsed.base, 'covers/')
+  assert.equal(parsed.extBase, '')
+  assert.equal(typeof parsed.items, 'object')
+
+  const rendererRaw = await readFile(new URL('covers.js', root), 'utf8')
+  assert.doesNotMatch(rendererRaw, /innerHTML|https?:\/\//i)
+
+  const p = await setup(t)
+  await p.setContent('<div id="slot"></div>')
+  await p.addScriptTag({
+    content: `const coversPicks = ${JSON.stringify({
+      v: 1,
+      base: 'covers/',
+      extBase: '',
+      items: {
+        'https://og.example/': { kind: 'og', file: '0123456789abcdef.webp', bg: '#112233', captured: '2027-01-01' },
+        'https://logo.example/': { kind: 'logo', file: 'abcdef0123456789.webp', bg: 'bad', captured: '2027-01-01' },
+        'https://ext.example/': { kind: 'shot', file: 'fedcba9876543210.webp', bg: '#223344', captured: '2027-01-01', ext: 1 },
+        'https://tuple-og.example/': ['og', '1122334455667788.webp', '#334455', '2027-01-01'],
+        'https://tuple-ext.example/': ['shot', '8877665544332211.webp', '#445566', '2027-01-01', 1],
+        'https://tuple-bad.example/': ['og', '../evil.webp', '#112233', '2027-01-01'],
+        'https://badfile.example/': { kind: 'og', file: '../evil.webp', bg: '#112233' },
+        'https://badkind.example/': { kind: 'iframe', file: '0123456789abcdef.webp', bg: '#112233' },
+      },
+    })}`,
+  })
+  await p.addScriptTag({ path: fileURLToPath(new URL('covers.js', root)) })
+
+  const result = await p.evaluate(() => {
+    const slot = document.getElementById('slot')
+    const ogSite = { url: 'https://og.example/' }
+    const logoSite = { url: 'https://logo.example/', host: 'logo.example' }
+    const extSite = { url: 'https://ext.example/' }
+    const printSite = { url: 'https://og.example/', artMode: 'print' }
+    const liveOk = { url: 'https://other.example/', cover: { kind: 'shot', url: '/media/covers/0123456789abcdef.webp', bg: '#abcdef' } }
+    const liveBad = { url: 'https://other.example/', cover: { kind: 'shot', url: 'https://evil.example/a.webp', bg: '#abcdef' } }
+    const liveTraverse = { url: 'https://other.example/', cover: { kind: 'shot', url: '/media/covers/../a.webp', bg: '#abcdef' } }
+
+    const extWithoutBase = siteCover.resolve(extSite)
+    const tupleExtWithoutBase = siteCover.resolve({ url: 'https://tuple-ext.example/' })
+    window.webshowCoverExtBase = 'https://evil.example/covers/'
+    const extWithExternalBase = siteCover.resolve(extSite)
+    window.webshowCoverExtBase = '/media/covers/'
+    const extWithLocalBase = siteCover.resolve(extSite)
+    const tupleExtWithLocalBase = siteCover.resolve({ url: 'https://tuple-ext.example/' })
+    delete window.webshowCoverExtBase
+
+    let fallbackCount = 0
+    const fallback = (el) => {
+      fallbackCount++
+      const span = document.createElement('span')
+      span.className = 'fallback-mark'
+      span.textContent = 'fallback'
+      el.replaceChildren(span)
+    }
+
+    const printRendered = siteCover.render(slot, printSite, fallback)
+    const printFallbackVisible = Boolean(slot.querySelector('.fallback-mark'))
+
+    const ogRendered = siteCover.render(slot, ogSite, fallback, { eager: true })
+    const ogImg = slot.querySelector('img.site-cover-img')
+    const ogLoading = ogImg ? ogImg.getAttribute('loading') : null
+    const ogSrc = ogImg ? ogImg.getAttribute('src') : null
+    const ogClass = slot.firstElementChild ? slot.firstElementChild.className : ''
+    ogImg.dispatchEvent(new Event('error'))
+    ogImg.dispatchEvent(new Event('error'))
+    const afterErrorFallback = Boolean(slot.querySelector('.fallback-mark'))
+
+    const logoFullRendered = siteCover.render(slot, logoSite, fallback)
+    const logoHost = slot.querySelector('.site-logo-host bdi')?.textContent ?? ''
+    const logoCompactRendered = siteCover.render(slot, logoSite, fallback, { compact: true })
+    const logoCompactClass = slot.firstElementChild ? slot.firstElementChild.className : ''
+
+    return {
+      ogResolve: siteCover.resolve(ogSite),
+      tupleOgResolve: siteCover.resolve({ url: 'https://tuple-og.example/' }),
+      tupleExtWithoutBase,
+      tupleExtWithLocalBase,
+      tupleBad: siteCover.has({ url: 'https://tuple-bad.example/' }),
+      badFile: siteCover.has({ url: 'https://badfile.example/' }),
+      badKind: siteCover.has({ url: 'https://badkind.example/' }),
+      liveOk: siteCover.resolve(liveOk),
+      liveBad: siteCover.resolve(liveBad),
+      liveTraverse: siteCover.resolve(liveTraverse),
+      extWithoutBase,
+      extWithExternalBase,
+      extWithLocalBase,
+      printRendered,
+      printFallbackVisible,
+      ogRendered,
+      ogLoading,
+      ogSrc,
+      ogClass,
+      afterErrorFallback,
+      fallbackCount,
+      logoFullRendered,
+      logoHost,
+      logoCompactRendered,
+      logoCompactClass,
+    }
+  })
+
+  assert.equal(result.ogResolve, 'covers/0123456789abcdef.webp')
+  assert.equal(result.tupleOgResolve, 'covers/1122334455667788.webp')
+  assert.equal(result.tupleExtWithoutBase, null)
+  assert.equal(result.tupleExtWithLocalBase, '/media/covers/8877665544332211.webp')
+  assert.equal(result.tupleBad, false)
+  assert.equal(result.badFile, false)
+  assert.equal(result.badKind, false)
+  assert.equal(result.liveOk, '/media/covers/0123456789abcdef.webp')
+  assert.equal(result.liveBad, null)
+  assert.equal(result.liveTraverse, null)
+  assert.equal(result.extWithoutBase, null)
+  assert.equal(result.extWithExternalBase, null)
+  assert.equal(result.extWithLocalBase, '/media/covers/fedcba9876543210.webp')
+  assert.equal(result.printRendered, false)
+  assert.equal(result.printFallbackVisible, true)
+  assert.equal(result.ogRendered, true)
+  assert.equal(result.ogLoading, 'eager')
+  assert.equal(result.ogSrc, 'covers/0123456789abcdef.webp')
+  assert.equal(result.ogClass, 'site-cover site-cover--og')
+  assert.equal(result.afterErrorFallback, true)
+  assert.equal(result.fallbackCount, 2)
+  assert.equal(result.logoFullRendered, true)
+  assert.equal(result.logoHost, 'logo.example')
+  assert.equal(result.logoCompactRendered, true)
+  assert.equal(result.logoCompactClass, 'site-logo-mini')
+})
+
+test('封面目录校验与 live/server /media/covers 二进制同源分发', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'webshow-covers-'))
+  const dbDir = await mkdtemp(join(tmpdir(), 'webshow-live-db-'))
+  let app = null
+  t.after(async () => {
+    if (app) await app.stop()
+    await rm(dir, { recursive: true, force: true, maxRetries: 3 })
+    await rm(dbDir, { recursive: true, force: true, maxRetries: 3 })
+  })
+
+  const sample = Buffer.from([0x52, 0x49, 0x46, 0x46, 0x10, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x00, 0xff])
+  const validName = '0123456789abcdef.webp'
+  await writeFile(join(dir, validName), sample)
+  assert.deepEqual(coverFiles(pathToFileURL(dir + '/')), ['covers/' + validName])
+
+  const badDir = await mkdtemp(join(tmpdir(), 'webshow-covers-bad-'))
+  t.after(() => rm(badDir, { recursive: true, force: true }))
+  await writeFile(join(badDir, 'not-hex.webp'), sample)
+  assert.throws(() => coverFiles(pathToFileURL(badDir + '/')), /非法文件名/)
+
+  const nestedDir = await mkdtemp(join(tmpdir(), 'webshow-covers-nested-'))
+  t.after(() => rm(nestedDir, { recursive: true, force: true }))
+  await mkdir(join(nestedDir, 'sub'))
+  assert.throws(() => coverFiles(pathToFileURL(nestedDir + '/')), /非法目录项/)
+
+  const bigDir = await mkdtemp(join(tmpdir(), 'webshow-covers-big-'))
+  t.after(() => rm(bigDir, { recursive: true, force: true }))
+  await writeFile(join(bigDir, validName), Buffer.alloc(122881, 1))
+  assert.throws(() => coverFiles(pathToFileURL(bigDir + '/')), /120 KiB/)
+
+  const config = configFromEnv({ WEBSHOW_LIVE_PORT: '0', WEBSHOW_COVERS_DIR: dir }, true)
+  assert.equal(config.coversDir, dir)
+  openDB(dbDir, { init: true }).close()
+  app = await start({ config, dir: dbDir, auto: false })
+
+  const okRes = await fetch(app.origin + '/media/covers/' + validName, { headers: { connection: 'close' } })
+  assert.equal(okRes.status, 200)
+  assert.equal(okRes.headers.get('content-type'), 'image/webp')
+  assert.equal(okRes.headers.get('cache-control'), 'public, max-age=604800, immutable')
+  assert.equal(okRes.headers.get('x-content-type-options'), 'nosniff')
+  assert.equal(okRes.headers.get('cross-origin-resource-policy'), 'same-origin')
+  const etag = okRes.headers.get('etag')
+  assert.ok(etag)
+  const received = Buffer.from(await okRes.arrayBuffer())
+  assert.ok(received.equals(sample))
+
+  const notModified = await fetch(app.origin + '/media/covers/' + validName, {
+    headers: { 'if-none-match': etag, connection: 'close' },
+  })
+  assert.equal(notModified.status, 304)
+  await notModified.arrayBuffer()
+
+  const missing = await fetch(app.origin + '/media/covers/fedcba9876543210.webp', { headers: { connection: 'close' } })
+  assert.equal(missing.status, 404)
+  await missing.text()
+
+  const invalid = await fetch(app.origin + '/media/covers/bad.png', { headers: { connection: 'close' } })
+  assert.equal(invalid.status, 404)
+  await invalid.text()
+
+  const staticCoverJs = await fetch(app.origin + '/showcase/covers.js', { headers: { connection: 'close' } })
+  assert.equal(staticCoverJs.status, 200)
+  assert.equal(staticCoverJs.headers.get('content-type'), 'text/javascript; charset=utf-8')
+  await staticCoverJs.text()
 })
