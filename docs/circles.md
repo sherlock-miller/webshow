@@ -29,7 +29,29 @@
 | [武汉大学](https://sherlock-miller.github.io/webshow/library/#circle=whu) | `#circle=whu` | 4 | [一体化图像复原研究](https://house-yuyu.github.io/) |
 | [中山大学](https://sherlock-miller.github.io/webshow/library/#circle=sysu) | `#circle=sysu` | 4 | [智能合约与软件系统安全分析](https://shuo-young.github.io/) |
 
-第二批每校 4 站，共 24 站，均在 2027-01-01 逐站实测可访问、返回有效正文、入口页与 `robots.txt` 未拒收，且域名与网站库和第一批无重复。学校依据优先取自站点自身的公开自我介绍；入口页未写明学校的，改为在条目中用 `evidence` 记录作者公开 GitHub 档案的完整地址。
+第二批每校 4 站，共 24 站，均在 2027-01-01 逐站实测可访问、返回有效正文、入口页与 `robots.txt` 未拒收，且域名与网站库和第一批无重复。
+
+## 第三批 · 2027-01-02
+
+| 学校 | 网站库地址片段 | 站点数 | 可以从这里开始 |
+| --- | --- | ---: | --- |
+| [四川大学](https://sherlock-miller.github.io/webshow/library/#circle=scu) | `#circle=scu` | 4 | [陈杰的学术主页与课程项目](https://www.jiechen.site/) |
+| [南开大学](https://sherlock-miller.github.io/webshow/library/#circle=nku) | `#circle=nku` | 4 | [刘云教授计算机视觉主页](https://yun-liu.github.io/) |
+| [天津大学](https://sherlock-miller.github.io/webshow/library/#circle=tju) | `#circle=tju` | 4 | [姜佳君副教授软件分析主页](https://xgdsmileboy.github.io/) |
+| [北京师范大学](https://sherlock-miller.github.io/webshow/library/#circle=bnu) | `#circle=bnu` | 4 | [张光耀认知神经科学主页](https://psych-zhangguangyao.github.io/) |
+| [同济大学](https://sherlock-miller.github.io/webshow/library/#circle=tongji) | `#circle=tongji` | 4 | [具身智能视觉语言导航主页](https://crystalsixone.github.io/) |
+| [厦门大学](https://sherlock-miller.github.io/webshow/library/#circle=xmu) | `#circle=xmu` | 4 | [李金膛图神经网络主页](https://edisonleeeee.github.io/) |
+| [山东大学](https://sherlock-miller.github.io/webshow/library/#circle=sdu) | `#circle=sdu` | 4 | [赖颂宁可信 AI 研究主页](https://xll0328.github.io/) |
+| [中南大学](https://sherlock-miller.github.io/webshow/library/#circle=csu) | `#circle=csu` | 4 | [邹承甫生成模型与 Agent 主页](https://baiyeweiguang.github.io/) |
+| [吉林大学](https://sherlock-miller.github.io/webshow/library/#circle=jlu) | `#circle=jlu` | 3 | [张同顺低光照图像增强主页](https://bywlzts.github.io/) |
+| [大连理工大学](https://sherlock-miller.github.io/webshow/library/#circle=dlut) | `#circle=dlut` | 4 | [三水のLinux 运维与安全笔记](https://sanshui.findn.cn/) |
+| [西北工业大学](https://sherlock-miller.github.io/webshow/library/#circle=nwpu) | `#circle=nwpu` | 4 | [刘俊利具身智能与世界模型主页](https://ideal-ljl.github.io/) |
+| [北京理工大学](https://sherlock-miller.github.io/webshow/library/#circle=bit) | `#circle=bit` | 3 | [刘凯智能驾驶与工程主页](https://leoking99-bit.github.io/) |
+| [华东师范大学](https://sherlock-miller.github.io/webshow/library/#circle=ecnu) | `#circle=ecnu` | 4 | [算法与 LeetCode 题解笔记](https://chenhaomingbob.github.io/) |
+| [中国人民大学](https://sherlock-miller.github.io/webshow/library/#circle=ruc) | `#circle=ruc` | 4 | [唐嘉凯推荐系统与智能体主页](https://tangjiakai.github.io/) |
+| [华南理工大学](https://sherlock-miller.github.io/webshow/library/#circle=scut) | `#circle=scut` | 4 | [郑想扩散模型与科学机器学习主页](https://xiangzheng2002.github.io/) |
+
+第三批覆盖 15 所高校共 58 站（大学圈总量达 30 校 126 站），均在 2027-01-02 逐站实测返回 HTTP 200、有效正文、入口页与 `robots.txt` 未拒收，且与网站库和前两批域名零重复。学校依据优先取自站点自身的公开自我介绍；入口页未写明学校的，改为在条目中用 `evidence` 记录作者公开 GitHub 档案的完整地址。
 
 学校下的多个校区共用同一入口，配图是 Webshow 绘制的校园意象。站点依据公开自述或作者公开账号的学校标注归类，未经学校认证，也不保证作者目前仍在读。没有采集学号、班级、证件或联系方式。
 
@@ -44,6 +66,10 @@
 第二批不沿友链扩散，而是逐校检索作者公开标注了所属学校的个人站，再逐站实测。华中科技大学的 [Lianmin Chen](https://lianmin-chen.github.io/)、[Yujie Zhou](https://epsilonzyj.github.io/) 和 [Cheng Zhang](https://zc2023.github.io/) 在入口页直接写明学校，[Wei Xie](https://kevin-qaq.github.io/) 的依据见其[公开档案](https://github.com/Kevin-QAQ)。北京航空航天大学的 [RooKie_Z](https://rookie-zgy1513.github.io/) 与 [Shuyuan Wen](https://shuyuanwen.github.io/) 在入口页写明学校，[pzhwuhu](https://github.com/pzhwuhu) 与 [Matrix53](https://github.com/Matrix53) 的依据见公开档案。电子科技大学的 [Tianxiang Zhan](https://ztxtech.github.io/) 与 [Roy 的知识库](https://cf020031308.github.io/) 在入口页写明学校，[syxb2](https://github.com/syxb2) 与 [剑封余华](https://github.com/FaP8235) 的依据见公开档案。东南大学四站均在入口页写明学校。武汉大学的 [黄坤的空间](https://beibeihk.github.io/myblog/) 依据见其[公开档案](https://github.com/beibeihk)，其余三站在入口页写明学校。中山大学四站同样在入口页写明学校。
 
 候选中入口页返回 404、正文缺失、模板未替换完成或域名与现有数据重复的站点未加入本批。
+
+### 第三批的收录线索
+
+第三批按校名与英文校名检索公开 GitHub 档案及个人主页，逐站验证 HTTPS 连通性、`robots.txt` 与正文完整性。四川大学、南开大学、北京师范大学、厦门大学、山东大学、西北工业大学、北京理工大学各 4 站（北理工 3 站）均在入口页写明学校；天津大学（[小王同学](https://github.com/a171232886)）、同济大学（[satyrswang](https://github.com/satyrswang)、[VVsxmja](https://github.com/VVsxmja)）、中南大学（[RobKing9](https://github.com/RobKing9)）、吉林大学（[huangyrcn](https://github.com/huangyrcn)）、大连理工大学（[jackhanyuan](https://github.com/jackhanyuan)、[QingZhou-YangHY](https://github.com/QingZhou-YangHY)）、华东师范大学（[chenhaomingbob](https://github.com/chenhaomingbob)、[butyuhao](https://github.com/butyuhao)）、中国人民大学（[Ctiely](https://github.com/Ctiely)）与华南理工大学（[1037827920](https://github.com/1037827920)）中入口页未直写校名的站点，均已在 `evidence` 中附作者公开 GitHub 档案地址。官方机构站、实验室集体站及未替换默认模板的页面均已剔除。
 
 ## 创建自己的圈子
 

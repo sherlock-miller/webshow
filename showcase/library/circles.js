@@ -8,8 +8,13 @@ function createCircles() {
   const key = 'webshow-circles-v1'
   const schools = new Map(campuses.map(c=>[c.id,c]))
   const limit = 24
-  let current, inHub, mine = false
+  let current, inHub, mine = false, activeCity = ''
   const stored = new Map()
+  const cityBar = node('div', '')
+  cityBar.id = 'cityFilters'
+  cityBar.setAttribute('role', 'group')
+  cityBar.setAttribute('aria-label', '按城市筛选')
+  el('circleTools').after(cityBar)
   const params = (c=current) => new URLSearchParams(!c ? {} : c.id ? {circle:c.id} :
     {list:c.name,hosts:c.hosts.join(',')})
   const hash = c => '#'+params(c)
@@ -85,7 +90,36 @@ function createCircles() {
     return 'https://github.com/sherlock-miller/webshow/issues/new?'+query
   }
   el('suggestCampus').href=suggest('')
+  function renderCities() {
+    if (mine) {
+      cityBar.hidden = true
+      return
+    }
+    const counts = new Map()
+    for (const c of campuses) {
+      if (!c.city || !pool(c).length) continue
+      counts.set(c.city, (counts.get(c.city) || 0) + 1)
+    }
+    if (activeCity && !counts.has(activeCity)) activeCity = ''
+    cityBar.hidden = !counts.size
+    if (!counts.size) return
+    const cities = [...counts.entries()].sort((a, b) => b[1] - a[1])
+    const makeChip = (city, label) => {
+      const b = button('', label, () => {
+        activeCity = activeCity === city ? '' : city
+        renderHub()
+      })
+      b.dataset.city = city
+      b.setAttribute('aria-pressed', String(activeCity === city))
+      return b
+    }
+    cityBar.replaceChildren(
+      makeChip('', '全部城市'),
+      ...cities.map(([city, n]) => makeChip(city, city + ' · ' + n))
+    )
+  }
   function renderHub() {
+    renderCities()
     const query=normalize(el('circleQuery').value).split(/\s+/).filter(Boolean)
     const entries=mine ? [...stored.values()] : campuses
     const tiles=[]
@@ -95,6 +129,7 @@ function createCircles() {
       if (!sites.length) continue
       count++
       total+=sites.length
+      if (!mine && activeCity && c.city !== activeCity) continue
       const terms=normalize([c.name,c.id,c.aliases,c.city].join(' '))
       const matched=sites.filter(s=>query.every(w=>terms.includes(w) || termsOf(s).includes(w)))
       if (!matched.length) continue
@@ -112,7 +147,7 @@ function createCircles() {
     el('circleGrid').replaceChildren(...tiles)
     el('campusTotal').textContent=mine?'本浏览器保存的圈子':count+' 所大学 · '+total+' 个站点'
     el('circleCount').textContent=!tiles.length ?
-      query.length?'没有匹配的圈子，试试学校简称或站名。':mine?'还没收藏圈子。进入大学圈收藏，或创建自己的圈子。':'大学圈正在复查，暂时没有可用条目。' :
+      (query.length || activeCity)?'没有匹配的圈子，试试学校简称或站名。':mine?'还没收藏圈子。进入大学圈收藏，或创建自己的圈子。':'大学圈正在复查，暂时没有可用条目。' :
       mine?'我的圈子 · '+tiles.length:'Webshow 内置 · '+tiles.length+' 个大学圈'
   }
   el('circleQuery').oninput=renderHub
@@ -122,6 +157,7 @@ function createCircles() {
   }
   el('circlesNav').onclick=()=>{
     mine=false
+    activeCity=''
     el('mine').setAttribute('aria-pressed','false')
     el('circleQuery').value=''
     if (inHub) renderHub()
@@ -129,6 +165,7 @@ function createCircles() {
   }
   el('mine').onclick=()=>{
     mine=!mine
+    activeCity=''
     el('mine').setAttribute('aria-pressed',mine)
     el('circleQuery').value=''
     renderHub()
@@ -247,7 +284,12 @@ function campusPrint(id) {
     sjtu:['#ffcf7b',3],fdu:['#9ee2c6',4],nju:['#f3b7e2',5],
     ustc:['#afbcff',6],xjtu:['#f3c69b',7],hit:['#b9f783',8],
     hust:['#f6a9c0',9],buaa:['#8fd0d8',10],uestc:['#dce38d',11],
-    seu:['#b9a2e6',12],whu:['#ffbfa3',13],sysu:['#b4e8a0',14]
+    seu:['#b9a2e6',12],whu:['#ffbfa3',13],sysu:['#b4e8a0',14],
+    scu:['#f8b89b',0],nku:['#b7d8f7',1],tju:['#9fd9d2',2],
+    bnu:['#d8c2f8',3],tongji:['#a6e2b4',4],xmu:['#f7d996',5],
+    sdu:['#c5cbff',6],csu:['#f5b5cb',7],jlu:['#bde89a',8],
+    dlut:['#9cd6f0',9],nwpu:['#c8d4f2',10],bit:['#e5df91',11],
+    ecnu:['#f3bfde',12],ruc:['#f6b4ab',13],scut:['#a8e3cb',14]
   }
   const [color,type]=palette[id] || ['#a3e6df',1]
   const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('')
