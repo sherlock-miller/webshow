@@ -2,7 +2,7 @@
 id: 36
 slug: nominations-backend
 title: 免登录「好站线索投递箱（nominations）」隔离池与审核转稿后端
-status: READY
+status: DONE
 min_role: R1
 branch: task/todo-036-nominations-backend
 allow:

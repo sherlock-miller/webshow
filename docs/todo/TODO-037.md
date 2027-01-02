@@ -2,7 +2,7 @@
 id: 37
 slug: nominations-ui
 title: 免登录「好站线索投递箱」前端轻量入口与审核台一键转待审稿界面
-status: PLANNED
+status: READY
 min_role: R2
 branch: task/todo-037-nominations-ui
 allow:

@@ -51,9 +51,9 @@
 | **待办 33** | **`DONE`** | **`R1`** | `F3.4` | [`TODO-033` · 公开版首页切换与选刊直达兼容](./TODO-033.md)（合入 `a5d9f35`） | `showcase/index.html`, `showcase/app.js`, `test/public-circle.test.mjs`, `test/showcase.test.mjs` | [032](./TODO-032.md) |
 | **待办 34** | **`DONE`** | **`R1`** | `F3.4` | [`TODO-034` · 账号版首页切换、发现入口与发布冒烟](./TODO-034.md)（合入 `3288f44`） | `live/public/index.html`, `live/public/app.js`, `scripts/smoke-live.mjs`, `test/live-browser.test.mjs` | [029](./TODO-029.md)、[032](./TODO-032.md) |
 | **待办 35** | **`DONE`** | **`R2`** | `F3.4` | [`TODO-035` · 双版首页与外观联合验收](./TODO-035.md)（合入 `fe07eb6`） | `test/home-appearance-e2e.test.mjs` | [031](./TODO-031.md)、[033](./TODO-033.md)、[034](./TODO-034.md) |
-| **待办 36** | **`READY`** | **`R1`** | `F6.3` | [`TODO-036` · 免登录「好站线索投递箱（nominations）」隔离池与审核转稿后端](./TODO-036.md) | `live/db.mjs`, `live/works.mjs`, `live/community.mjs`, `live/api.mjs`, `test/live-boundaries.test.mjs` | **无（可由 R1 立即执行，与待办 44 零交集并行）** |
-| **待办 37** | **`PLANNED`** | **`R2`** | `F6.3` | [`TODO-037` · 免登录「好站线索投递箱」前端轻量入口与审核台一键转待审稿界面](./TODO-037.md) | `live/public/discovery.js`, `live/public/review.js`, `live/public/main.css`, `test/live-browser.test.mjs` | [036](./TODO-036.md) |
-| **待办 38** | **`PLANNED`** | **`R1`** | `F8.2` | [`TODO-038` · 75 天临期预警通知、审核台临期队列与作者一键申请续期后端](./TODO-038.md) | `live/checks.mjs`, `live/works.mjs`, `live/api.mjs`, `test/live-boundaries.test.mjs` | [036](./TODO-036.md)（合入后可与 037 并行） |
+| **待办 36** | **`DONE`** | **`R1`** | `F6.3` | [`TODO-036` · 免登录「好站线索投递箱（nominations）」隔离池与审核转稿后端](./TODO-036.md)（合入 `331728d`） | `live/db.mjs`, `live/works.mjs`, `live/community.mjs`, `live/api.mjs`, `test/live-boundaries.test.mjs` | 无 |
+| **待办 37** | **`READY`** | **`R2`** | `F6.3` | [`TODO-037` · 免登录「好站线索投递箱」前端轻量入口与审核台一键转待审稿界面](./TODO-037.md) | `live/public/discovery.js`, `live/public/review.js`, `live/public/main.css`, `test/live-browser.test.mjs` | [036](./TODO-036.md) 已合入（立即可与 038、044 并行） |
+| **待办 38** | **`READY`** | **`R1`** | `F8.2` | [`TODO-038` · 75 天临期预警通知、审核台临期队列与作者一键申请续期后端](./TODO-038.md) | `live/checks.mjs`, `live/works.mjs`, `live/api.mjs`, `test/live-boundaries.test.mjs` | [036](./TODO-036.md) 已合入（立即可与 037、044 并行） |
 | **待办 39** | **`PLANNED`** | **`R2`** | `F8.2` | [`TODO-039` · 审核台「临期复核」分组与作者工作台一键申请续期 UI](./TODO-039.md) | `live/public/review.js`, `live/public/studio.js`, `live/public/main.css`, `test/live-browser.test.mjs` | [037](./TODO-037.md)、[038](./TODO-038.md) |
 | **待办 40** | **`PLANNED`** | **`R2`** | `F8.3` | [`TODO-040` · 审核台集成变更复审对比摘要视图与标准化双项核验快捷批注](./TODO-040.md) | `live/public/review.js`, `live/public/main.css`, `test/live-browser.test.mjs` | [039](./TODO-039.md) |
 | **待办 41** | **`PLANNED`** | **`R1`** | `F7.1` | [`TODO-041` · `creator_profiles` 创作者资料、简介先审后发与 3 枚同行邀请配额后端](./TODO-041.md) | `live/db.mjs`, `live/auth.mjs`, `live/works.mjs`, `live/community.mjs`, `live/api.mjs`, `test/live.test.mjs` | [038](./TODO-038.md)（合入后可与 039 并行） |
@@ -89,8 +89,7 @@
 ## 二、 后续批次并行推进拓扑（`TODO-036` ~ `TODO-044`）与远期功能池
 
 ### 2.1 `TODO-036` ~ `TODO-044` 零冲突波次拓扑
-- **第 1 波（当前 `READY`，零交集并行）**：`TODO-036`（`R1` · `F6.3` 线索投递箱后端）+ `TODO-044`（`R2` · `F5.3` 大学圈第三批 30 校扩充）。
-- **第 2 波（`036` 合入后解锁，零交集并行）**：`TODO-037`（`R2` · `F6.3` 前端）+ `TODO-038`（`R1` · `F8.2` 临期预警与续期后端）。
+- **当前 `READY`（三线 100% 零交集并行）**：`TODO-037`（`R2` · `F6.3` 线索投递箱前端与审核台）+ `TODO-038`（`R1` · `F8.2` 临期预警与续期后端）+ `TODO-044`（`R2` · `F5.3` 大学圈第三批 30 校扩充）。
 - **第 3 波（`037`、`038` 合入后解锁，零交集并行）**：`TODO-039`（`R2` · `F8.2` 前端）+ `TODO-041`（`R1` · `F7.1` 创作者资料与邀请配额后端）。
 - **第 4 波（`039`、`041` 合入后解锁，零交集并行）**：`TODO-040`（`R2` · `F8.3` 审核台复审对照与快捷批注）+ `TODO-042`（`R1` · `F7.2` 云圈子与站长书单后端）。
 - **第 5 波（`040`、`042` 合入后解锁）**：`TODO-043`（`R2` · `F7.3` 创作者主页、站长书单与同行发码 UI）。
