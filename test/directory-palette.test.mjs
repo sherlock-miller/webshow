@@ -24,13 +24,13 @@ async function useDarkPalette(page) {
   await page.evaluate(values=>{
     const root=document.documentElement
     for(const [name,value] of Object.entries(values)) root.style.setProperty('--'+name,value)
-    root.style.setProperty('--soft','var(--mute)')
   },{paper:dark.paper,panel:dark.panel,light:dark.light,rule:dark.rule,mute:dark.mute,edge:dark.edge,line:dark.line,accent:dark.accent,green:dark.green,'on-green':dark.onGreen})
 }
 
 test('网站库与大学圈 · 共享配色变量下正文、筛选、活动项和学校卡片保持可读',async t=>{
   const p=await setup(t)
   await p.setViewportSize({width:320,height:760})
+  assert.equal(await p.locator(':root').evaluate(e=>getComputedStyle(e).getPropertyValue('--soft').trim()),'#6b665c')
   await useDarkPalette(p)
   assert.equal(await p.locator(':root').evaluate(e=>getComputedStyle(e).getPropertyValue('--soft').trim()),dark.mute)
   assert.equal(await p.locator('.entry p').first().evaluate(e=>getComputedStyle(e).color),'rgb(196, 191, 175)')
@@ -50,6 +50,10 @@ test('网站库与大学圈 · 共享配色变量下正文、筛选、活动项�
   await p.fill('#q','')
   await p.locator('#topics button').nth(1).click()
   assert.equal(await p.locator('#topics button').nth(1).getAttribute('aria-pressed'),'true')
+  await p.goto(index+'#circle=zju')
+  await p.waitForFunction(()=>circles.current?.id==='zju')
+  await useDarkPalette(p)
+  assert.equal(await p.locator('.entry p').first().evaluate(e=>getComputedStyle(e).color),'rgb(196, 191, 175)')
   await p.goto(index+'#circles')
   assert.equal(await p.locator('#circlesNav').evaluate(e=>getComputedStyle(e).color),'rgb(171, 228, 157)')
   assert.ok(await p.locator('.campus-art').count()>0)
