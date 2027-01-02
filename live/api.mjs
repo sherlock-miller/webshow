@@ -7,6 +7,7 @@ import {
   handleNomination,
   nominate,
   releaseHook,
+  requestRenew,
   reviewWork,
   studio,
   submit,
@@ -232,6 +233,10 @@ export function createAPI(db, checks, config, githubFetch, dir = dataRoot()) {
         return manage(db, user, management[1], body)
       }
       if (action === 'review') return reviewWork(db, id, user, body)
+      if (action === 'renew') {
+        limit('renew:' + user.id, 10, 3600000)
+        return requestRenew(db, id, user, body)
+      }
       if (action === 'challenge') return checks.challenge(id, user)
       if (['edit', 'release', 'withdraw', 'hook'].includes(action)) return editWork(db, id, user, action, body)
       if (['like', 'save', 'comment', 'report'].includes(action)) {
