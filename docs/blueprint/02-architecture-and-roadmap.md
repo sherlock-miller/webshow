@@ -1,6 +1,6 @@
 # 02 · WebShow 总体项目实施方案（架构设计、全量功能规格、数据契约与拆单路线图）
 
-> **文档性质**：项目工程落地总施工图（`R0` 总工程师定稿版 v3.0）  
+> **版本 v3.1** · `R0` 总体规划。下一批优先实施首页「连续逛」（F3.4）与全站外观（F1.4）。产品行为见[产品说明书](./01-product-strategy.md)第三、四章。
 > **核心用途**：
 > 1. 为整个项目锁死统一的技术架构、数据库表结构演进与前后端 API 契约，防止不同批次开发各自为政；
 > 2. 作为 **`R1`（主审合并与核心攻坚师）** 制定具体待办实施方案（`docs/todo/TODO-XXX.md`）的**直接上位依据**——`R1` 按照本文第四章的 **11 大史诗（`E1`–`E11`）、35 项功能模块（`F1.1`–`F11.5`）** 及其依赖拓扑，逐批拆解生成白名单互不冲突的编号待办交由 **`R2`** 并行执行。
@@ -9,7 +9,13 @@
 
 ## 第一章：现状技术诊断与「双模同源 · 动静一体」目标架构
 
-### 1.1 现状核心资产与五大工程断点诊断
+### 1.1 当前基线与初版诊断
+
+[待办看板](../todo/INDEX.md)中 001–024 均已合入。公开版首页仍是选刊，报头链接指向 `library/index.html#flow=1`。账号版根路径默认展示「发现」，主导航通过网站库进入连续逛。两版尚未提供三档外观。以下为初版诊断，当前实施顺序见第五章。
+
+<details>
+<summary>初版立项时的五个工程问题</summary>
+
 经过全仓源码级审计，现有工程拥有极佳的底层基因（Node.js 24 零运行时第三方依赖、`node:sqlite` WAL 同步事务、SSRF 公网 IPv4 子进程隔离探测、时钟回退 `503` 熔断、SHA-256 原子回滚部署与 85 项自动化测试），但必须通过本次实施方案彻底解决以下 **5 个产品与架构断点**：
 
 1. **三套前端并存与脆弱正则耦合**：根目录历史演示版（`public/`）、公开静态版（`showcase/`）、正式账号版（`live/public/`）并存；且 `live/server.mjs` 用正则 `.replace()` 硬改 `showcase/*.html` 注入脚本，极易静默损坏。
@@ -18,7 +24,9 @@
 4. **2.36 MB 首屏单包阻塞**：`showcase/library/sites.js`（1.97 MB）+ `network-data.js`（390 KB）全量同步初始化，制约移动端弱网秒开与未来向 5 万–10 万站扩展。
 5. **动态审核库与公开静态选刊断层、冷启动漏斗单一**：`live/` 过审作品无法自动脱敏导出至 `showcase/`；缺少期号归档（`Vol.01/02...`）、游客好站线索投递箱、活跃创作者同行邀请码、创作者主页与 Wander 式「站长带路（邻站书单）」以及 75 天临期续期预警。
 
-### 1.2 目标总体架构图与六大架构决策（ADR-01 ~ ADR-06）
+</details>
+
+### 1.2 目标总体架构图与架构决策（ADR-01 ~ ADR-08）
 
 ```
 ┌───────────────────────────────────────────────────────────────────────────────┐
@@ -39,7 +47,7 @@
                     │    live/public/directory.js            │    scripts/export-showcase-picks.mjs
                     ▼                                        ▼
 ┌───────────────────────────────────────────────────────────────────────────────┐
-│               共享纸质选刊前端与显式插槽契约 (Paper Editorial UI)              │
+│               共享前端 · 首页连续逛 / 三档外观 / 选刊 / 网站库                │
 │   • 显式 HTML 注释/属性插槽（零正则硬改）  • 动态规范分享基址解析              │
 │   • 首屏高优种子起播 + 空闲时间切片渐进水合 • 320px–1707px 零溢出与零外联 CSP   │
 └───────────────────┬────────────────────────────────────────┬──────────────────┘
@@ -63,6 +71,28 @@
     2. **Batch 1（随静态站同源托管，约 20–28 MB）**：选刊 + 大学圈 + 首屏 600 种子直接存于受控目录 `showcase/covers/*.webp`（四方校验锁死该目录只允许 `[a-f0-9]{16}\.webp` 且单图 `<= 120 KiB`），零额外基础设施费用。
     3. **Batch 2（1.35 万全库扩展，不撑爆 Git 历史）**：`coversLibrary` 支持配置同源扩展基址 `extBase`（如 `/media/covers/`），`live/server.mjs` 支持通过环境变量 `WEBSHOW_COVERS_DIR` 将外部磁盘/独立媒体目录只读映射至 `/media/covers/`（或在 Caddy / CDN 层同源反代对象存储），实现全库覆盖同时保持主代码仓库轻量且前端严格满足 `img-src 'self'`。
     4. **正式服动态作品封面**：按 `ADR-05` 将元数据存入 `works.data.cover`（无需升库版本），图片实体存放在 `<dataRoot>/covers/<workId>-r<rev>.webp` 并由 `live/server.mjs` 安全路由 `/media/covers/works/<file>` 同源返回；审核员或已认领作者可一键清除/回退封面以满足版权撤下合规。
+
+### ADR-07 · 首页复用连续逛引擎（F3.4）
+
+两版共用 `showcase/library/stream.js` 的换站、偏好和历史恢复逻辑，沿用 `library.js` 的种子加载与筛选。首页直接显示可交互的首卡，避免先绘制选刊、发现页或目录再切换。禁止复制推荐算法、嵌套网站库页面或等登录请求完成才呈现首卡。账号版保留同源收藏和评论桥接。
+
+| 访问意图 | 目标与恢复规则 |
+| :--- | :--- |
+| 公开版部署根目录（含 Pages 子路径）或账号版 `/`，无明确目标 | 游客和已登录用户直接看首卡。站标和「连续逛」返回首页。显式进入选刊或发现后，刷新仍留在所选栏目 |
+| 选刊与作品 | 保留 `#index`、`#join`、`#issue=…`、`#work-…` 及其筛选参数。账号版 `/showcase/index.html` 仍进选刊，`#discover` 和 `?work=…` 仍进发现或指定作品 |
+| 网站库与连续逛 | 网站库地址默认显示列表，保留 `#circles`、`#circle=…`、`#site=…` 及 `#flow=1` 组合链接。分享指定站优先于本地历史，范围内换站不得丢失筛选 |
+| 账号业务 | `#saved`、`#comments/…`、`#circle`、`#studio`、审核和管理路由及 `/github/callback` 继续走原有处理与权限检查 |
+
+- 首次加载先判断显式目标，再恢复同标签页、同范围内仍有效的当前站和最近 24 条回看记录，最后才抽新站。已失效目标给出可见说明与可用操作。首页无可用站时提供调整筛选、网站库和选刊入口。
+- 换站只更新当前历史项。切栏目、进入限定范围和离开原站须支持浏览器返回。关闭浮层优先于退出连续逛，退出到列表后刷新不能自动弹回连续逛。公开版选刊清空筛选时仍保留明确的选刊地址。
+- 首卡沿用 ADR-04 和产品说明书 4.3 的性能目标。测量从访问首页到首次可换站的完整耗时，计入中间导航。首屏和切卡只加载同源资源，第三方请求为零。
+
+### ADR-08 · 全站三档外观（F1.4）
+
+- **保存用户选择，实时计算配色**。同源页面共用 `localStorage` 键 `webshow.appearance`，只保存 `system`、`light` 或 `dark`。缺值或无效值按 `system` 处理。存储不可用时仍允许本页切换。不同域名分别记忆，无需账号、接口或数据库迁移。
+- **首屏与实时切换**。首绘前由符合 CSP 的同源脚本读取偏好，`system` 按 `prefers-color-scheme` 求值，无系统信号时用白天。系统改变仅影响跟随模式。同源标签页通过 `storage` 同步，`pageshow` 恢复时重新核对。禁用脚本时用 CSS 媒体查询兜底。
+- **界面覆盖**。通过根元素与 CSS 变量统一纸面、正文、弱文本、边框、主按钮、提示和焦点，配套更新 `color-scheme` 与 `theme-color`。覆盖首页、选刊、目录、大学圈、朋友、账号版发现、收藏、投稿、审核、管理及弹窗。切换只更新配色与控件状态，保留当前交互和表单。禁止全页反色、给原站封面加滤镜或改写第三方内容。
+- **交付边界**。保留现有严格 CSP、零新增运行时依赖和四方静态清单。若需要新增共享资源，先由 R1 规划清单、打包及同源路由的配套变更，再接入页面。
 
 ---
 
@@ -194,7 +224,7 @@ CREATE INDEX IF NOT EXISTS nominations_status ON nominations(status, id);
 
 ## 第四章：十一大功能史诗（`E1`–`E11`）与 35 项原子功能施工清单（供 `R1` 拆单专用）
 
-> **`R1` 拆单指引**：以下 35 个功能点（`F1.1` ~ `F11.5`）构成 WebShow 完整产品蓝图。其中 **`TODO-001` ~ `TODO-024`** 已建好详细实施方案；剩余进阶核心功能项已在此锁死数据契约与涉及文件范围，**`R1` 可按阶段批次依次为它们编写后续编号待办**，再分发给 `R2` 并行落地！
+> **拆单指引** · 下表列出 35 个功能模块。待办 001–024 已合入，后续先按第五章拆解 F3.4 与 F1.4。表中的文件为涉及范围，具体白名单由编号待办确定。
 
 ---
 
@@ -203,7 +233,8 @@ CREATE INDEX IF NOT EXISTS nominations_status ON nominations(status, id);
 | :--- | :--- | :---: | :--- | :--- | :--- |
 | **F1.1** | 在途目录启动加速与评论免重载分支收口 | `R1` | `showcase/comments.js`, `community.js`, `library/library.js` 等 | **已建 [`TODO-001`](../todo/TODO-001.md)** | 验证同源父窗口传参安全与 90 天过期一致性后合入 `main` |
 | **F1.2** | 显式 HTML 插槽协议取代 `live/server.mjs` 正则替换 | `R1` | `live/server.mjs`, `showcase/index.html`, `showcase/library/index.html`, `live/public/directory.js` | **已建 [`TODO-002`](../todo/TODO-002.md)**（依赖 F1.1） | 成对注释锚点转换，缺失锚点启动即抛错，零静默失效 |
-| **F1.3** | 动态规范分享基址适配（消除硬编码 GitHub Pages 链接） | `R2` | `showcase/app.js`, `showcase/library/library.js`, `showcase/library/circles.js`, `live/public/directory.js` | **待 `R1` 编拟待办**（依赖 F1.2） | 静态环境保持 `sherlock-miller.github.io` 分享链接；在正式服 `/showcase/*` 下通过 `directory.js` 注入的同源基址生成正式服分享链接，附双环境测试 |
+| **F1.3** | 动态规范分享基址适配（消除硬编码 GitHub Pages 链接） | `R2` | `showcase/app.js`, `showcase/library/library.js`, `showcase/library/circles.js`, `live/public/directory.js` | **已建 [`TODO-015`](../todo/TODO-015.md)**（依赖 F1.2） | 静态环境保持 `sherlock-miller.github.io` 分享链接；在正式服 `/showcase/*` 下通过 `directory.js` 注入的同源基址生成正式服分享链接，附双环境测试 |
+| **F1.4** | 全站外观切换与偏好记忆 | `R1` | 两版 HTML 入口、共享外观逻辑、页面样式及浏览器测试 | 待拆单，依赖 F1.2，首页接入与 F3.4 协调 | 按 ADR-08 验收白天、夜间、跟随系统及首绘、跨页和状态保持 |
 
 ---
 
@@ -211,7 +242,7 @@ CREATE INDEX IF NOT EXISTS nominations_status ON nominations(status, id);
 | 功能编号 | 功能名称 | 最低权限 | 涉及核心文件范围 | 现存待办映射 / 前置依赖 | 核心实现与验收要求 |
 | :--- | :--- | :---: | :--- | :--- | :--- |
 | **F2.1** | 第二期主题选刊《课本上没法拖动的那张图》首批 6 件作品与矢量题图 | `R2` | `showcase/picks.js`, `showcase/prints.js`, `docs/field-notes.md` | **已建 [`TODO-005`](../todo/TODO-005.md)** | 6 件实测纯 HTTPS 无查询串交互作品 + 本地原创 SVG 题图 + 核验表 |
-| **F2.2** | 选刊「期号归档系统（`Vol.01 / Vol.02...`）」与单期分享视图 | `R2` | `showcase/picks.js`, `showcase/app.js`, `showcase/style.css`, `showcase/index.html`, `test/showcase.test.mjs` | **待 `R1` 编拟待办**（依赖 F1.2, F2.1） | 支持切换「全部选刊 / Vol.01 创刊号 / Vol.02 数理交互特辑」，展示单期卷首语，支持 `#issue=vol-02` 锚点直达与 320px 无溢出 |
+| **F2.2** | 选刊「期号归档系统（`Vol.01 / Vol.02...`）」与单期分享视图 | `R2` | `showcase/picks.js`, `showcase/app.js`, `showcase/style.css`, `showcase/index.html`, `test/showcase.test.mjs` | **已建 [`TODO-016`](../todo/TODO-016.md)**（依赖 F1.2, F2.1） | 支持切换「全部选刊 / Vol.01 创刊号 / Vol.02 数理交互特辑」，展示单期卷首语，支持 `#issue=vol-02` 锚点直达与 320px 无溢出 |
 | **F2.3** | `live` 正式库到 `showcase` 公开选刊的只读脱敏导出器 | `R2` | `scripts/export-showcase-picks.mjs`, `test/export-showcase.test.mjs` | **已建 [`TODO-010`](../todo/TODO-010.md)** | `{ readOnly: true }` 读取有效在架外站，严格白名单投影剥离一切账号与统计隐私 |
 
 ---
@@ -221,7 +252,8 @@ CREATE INDEX IF NOT EXISTS nominations_status ON nominations(status, id);
 | :--- | :--- | :---: | :--- | :--- | :--- |
 | **F3.1** | 连续逛移动端原站往返历史栈恢复与窄屏防误触加固 | `R2` | `showcase/library/stream.js`, `showcase/library/stream.css`, `test/library.test.mjs` | **已建 [`TODO-004`](../todo/TODO-004.md)** | `sessionStorage` 持久化最近 24 条 `trail` 回看栈，处理 `pageshow` `bfcache`，长文本内部滚动不误触换卡 |
 | **F3.2** | 网站库「首屏 600 种子秒开 + 后台空闲时间切片水合」 | `R1` | `showcase/library/library.js`, `showcase/library/stream.js`, `scripts/library/export_sites.py`, `test/library.test.mjs` | **已建 [`TODO-007`](../todo/TODO-007.md)**（依赖 F1.1, F3.1） | 首屏同步阻塞 < 25ms，搜索或切换筛选时自动冲刷剩余分批保证计数 100% 精确 |
-| **F3.3** | 连续逛首次冷启动「3 站微引导条」与键盘/手势快捷键速查面板 | `R2` | `showcase/library/stream.js`, `showcase/library/stream.css`, `test/library.test.mjs` | **待 `R1` 编拟待办**（依赖 F3.2） | 新访客首次进入 `#flow=1` 以极克制的纸质角标提示“上滑换站 · 点进原站试一步”，刷满 3 站温和提示收藏或调语言偏好，绝不弹窗遮挡 |
+| **F3.3** | 连续逛首次冷启动「3 站微引导条」与键盘/手势快捷键速查面板 | `R2` | `showcase/library/stream.js`, `showcase/library/stream.css`, `test/library.test.mjs` | **已建 [`TODO-017`](../todo/TODO-017.md)**（依赖 F3.2） | 新访客首次进入 `#flow=1` 以极克制的纸质角标提示“上滑换站 · 点进原站试一步”，刷满 3 站温和提示收藏或调语言偏好，绝不弹窗遮挡 |
+| **F3.4** | 公开版与账号版首页默认连续逛 | `R1` | `showcase/index.html`、`showcase/app.js`、`showcase/library/`、`live/public/` 入口及浏览器测试 | 待拆单，依赖 F3.1–F3.3、F4.3、F11.4 | 按 ADR-07 验收零点击首卡、一级导航、深链接与返回恢复 |
 
 ---
 
@@ -229,8 +261,8 @@ CREATE INDEX IF NOT EXISTS nominations_status ON nominations(status, id);
 | 功能编号 | 功能名称 | 最低权限 | 涉及核心文件范围 | 现存待办映射 / 前置依赖 | 核心实现与验收要求 |
 | :--- | :--- | :---: | :--- | :--- | :--- |
 | **F4.1** | 收藏夹标准浏览器书签 HTML（Netscape 格式）与 JSON 双导出 | `R2` | `showcase/library/library.js`, `live/public/discovery.js`, `test/library.test.mjs` | **已建 [`TODO-012`](../todo/TODO-012.md)**（依赖 F3.2） | 严格 HTML 实体转义防存储型 XSS，可直接导入 Chrome/Edge/Firefox/Safari |
-| **F4.2** | 后端支持 `dir-*` 目录/选刊云收藏及作品转正自动迁移（ADR-03） | `R1` | `live/community.mjs`, `live/directory.mjs`, `live/api.mjs`, `test/live-circle.test.mjs` | **待 `R1` 编拟待办** | 开放 `dir-*` 的 `save` 操作，`mergeDirectory()` 无缝迁移 `reactions`；新增 `POST /api/saves/import` 批量导入校验 |
-| **F4.3** | 正式服前端跨视图统一收藏夹与「一键同步本机浏览器收藏」交互 | `R2` | `live/public/directory.js`, `live/public/discovery.js`, `live/public/main.css`, `test/live-browser.test.mjs` | **待 `R1` 编拟待办**（依赖 F1.2, F4.2） | 登录用户在 `/showcase/*` 点收藏直接双向同步云端账号，并在「收藏」页统一展示正式作品与目录收藏、提示合并本机游客收藏 |
+| **F4.2** | 后端支持 `dir-*` 目录/选刊云收藏及作品转正自动迁移（ADR-03） | `R1` | `live/community.mjs`, `live/directory.mjs`, `live/api.mjs`, `test/live-circle.test.mjs` | **已建 [`TODO-013`](../todo/TODO-013.md)** | 开放 `dir-*` 的 `save` 操作，`mergeDirectory()` 无缝迁移 `reactions`；新增 `POST /api/saves/import` 批量导入校验 |
+| **F4.3** | 正式服前端跨视图统一收藏夹与「一键同步本机浏览器收藏」交互 | `R1` | `live/public/directory.js`, `live/public/discovery.js`, `live/public/main.css`, `test/live-browser.test.mjs` | **已建 [`TODO-014`](../todo/TODO-014.md)**（依赖 F1.2, F4.2） | 登录用户在 `/showcase/*` 点收藏直接双向同步云端账号，并在「收藏」页统一展示正式作品与目录收藏、提示合并本机游客收藏 |
 
 ---
 
@@ -273,8 +305,8 @@ CREATE INDEX IF NOT EXISTS nominations_status ON nominations(status, id);
 ### 史诗 E9：阿里云正式备案域名上线、合规加固与运维可观测性（Production Launch & Compliance）
 | 功能编号 | 功能名称 | 最低权限 | 涉及核心文件范围 | 现存待办映射 / 前置依赖 | 核心实现与验收要求 |
 | :--- | :--- | :---: | :--- | :--- | :--- |
-| **F9.1** | ICP 备案页脚规范展示、侵权撤下说明页与外站跳转安全提示打磨 | `R2` | `live/public/index.html`, `live/public/app.js`, `live/public/main.css`, `docs/deployment.md` | **待 `R1` 编拟待办** | 优雅呈现 `WEBSHOW_FOOTER`（ICP 备案号）与举报/撤下指引，保持纸质选刊页脚排版质感 |
-| **F9.2** | `webshow-admin` 运维健康巡检增强（临期积压、待审队列与备份时效告警摘要） | `R1` | `live/admin.mjs`, `scripts/connect.mjs`, `test/live-boundaries.test.mjs` | **待 `R1` 编拟待办** | `webshow-admin status` 输出待审投稿/评论积压数、最近成功快照年龄与巡检异常站点数，方便主理人每日 5 秒巡检 |
+| **F9.1** | ICP 备案页脚规范展示、侵权撤下说明页与外站跳转安全提示打磨 | `R2` | `live/public/index.html`, `live/public/app.js`, `live/public/main.css`, `docs/deployment.md` | **已建 [`TODO-018`](../todo/TODO-018.md)** | 优雅呈现 `WEBSHOW_FOOTER`（ICP 备案号）与举报/撤下指引，保持纸质选刊页脚排版质感 |
+| **F9.2** | `webshow-admin` 运维健康巡检增强（临期积压、待审队列与备份时效告警摘要） | `R1` | `live/admin.mjs`, `scripts/connect.mjs`, `test/live-boundaries.test.mjs` | **已建 [`TODO-019`](../todo/TODO-019.md)** | `webshow-admin status` 输出待审投稿/评论积压数、最近成功快照年龄与巡检异常站点数，方便主理人每日 5 秒巡检 |
 
 ---
 
@@ -298,13 +330,25 @@ CREATE INDEX IF NOT EXISTS nominations_status ON nominations(status, id);
 ## 第五章：四阶段里程碑排期与 `R1` 编写待办方案五条铁律
 
 ### 5.1 四阶段推进路线（按优先级严格有序推进）
-1. **第一阶段 · 架构收口与体验贯通（当前立即启动）**：完成 `E1`（F1.1~F1.3）、`E3`（F3.1~F3.2）、`E4`（F4.1~F4.3）、`E5`（F5.1~F5.2），彻底打通动静双端插槽、首屏秒开与统一云收藏，正式切入备案域名。
-2. **第二阶段 · 供给漏斗与期号出刊**：完成 `E2`（F2.1~F2.3）、`E6`（F6.1~F6.3）、`E9`（F9.1~F9.2），上线《Vol.02 课本上没法拖动的那张图》、30 秒快投、游客线索箱与 `.well-known` 认领。
+1. **第一阶段 · 首页与阅读体验（当前优先）**。双版桥接、首屏加速、前三站引导、云收藏和封面渲染已有基础。先做 F3.4 与 F1.4，按下表验收。
+2. **第二阶段 · 供给与出版**。选刊归档、快投、双通道认领和运维工具已合入。下一项为 F6.3 游客线索箱。正式域名上线进度以部署记录为准。
 3. **第三阶段 · 创作者互荐网络与智能巡检**：完成 `E7`（F7.1~F7.3）、`E8`（F8.1~F8.3）、`E5`（F5.3 扩至 30 校），上线创作者主页、「站长带路」邻站书单、同行邀请裂变与 75 天临期续期闭环。
 4. **第四阶段 · 微试玩沙盒生态试点**：完成 `E10`（F10.1~F10.2）及高校课程/黑客松联合专题选刊。
 
+#### 本轮实施顺序与验收
+
+R1 先确定首页路由、导航和外观控件的位置。首页入口和外观基础逻辑可分开设计，共用 HTML、样式或测试文件的接入任务按 F3.4 → F1.4 串行落地。两项均须覆盖公开版与账号版，跨端契约由 R1 负责，独立页面适配可拆给 R2。
+
+| 场景 | 必须观察到的结果 |
+| :--- | :--- |
+| 首次访问与换站 | 两版从空白浏览器打开首页，零点击即可看到第一站。触屏上滑、滚轮、方向键和显式按钮都可换站。长简介可独立滚动。首卡可交互目标 < 1 秒，单次主线程阻塞 < 30 ms |
+| 导航与历史 | 逐项验证 ADR-07 的入口。测试从第二站打开原站再返回、刷新、回看第一站、从搜索结果进入再退出、无结果和失效链接。保留当前卡、范围与列表位置，返回键无循环 |
+| 外观与状态 | 分别模拟浅色、深色系统及运行中切换。验证两种手动选择优先、恢复跟随即时生效、刷新首帧无错色闪烁、跨页和跨标签同步、拒绝存储仍可操作。切换时不丢当前卡、收藏状态或未提交的表单 |
+| 可读性与回归 | 两种配色检查 320、390、768、1280、1707 px，保证无横向溢出，键盘焦点可见，正文对比度至少 4.5∶1。保留原有选刊和发现页断言，在对应明确入口验证原行为，另增首页断言。不得跳过或放宽原测试 |
+
 ### 5.2 `R1` 拆解编写新待办实施方案（`docs/todo/TODO-XXX.md`）的五条黄金铁律
-当主理人唤醒 `R1` 要求为上述尚未建单的功能（如 `F1.3`、`F2.2`、`F4.2`、`F4.3`、`F7.1`...）编写具体待办方案时，`R1` **必须做到**：
+为尚未建单的功能（如 `F3.4`、`F1.4`、`F6.3`）编写具体待办方案时，`R1` 须遵守以下要求。
+
 1. **先读源码再落笔**：`R1` 必须先亲自打开该功能涉及的目标源码文件核对真实函数名、变量名与行号，把**精确的函数改动位置、边界情况、数据库字段名**直接写进 `TODO-XXX.md` 的「分步详细实施方案」中，不把架构猜测留给 `R2`！
 2. **单任务最小白名单（1～4 个文件）**：凡涉及既改 `L0/L1` 后端数据库/接口、又改 `L2` 大量前端 UI 的复合功能（如 `F6.3`、`F7.1~F7.3`、`F8.2~F8.3`），**必须拆分为「后端契约单（`min_role: R1`）」与「前端交互单（`min_role: R2`）」两张独立待办**！
 3. **同批次 `READY` 待办白名单正交化**：每次新放入 `docs/todo/INDEX.md` 标为 `READY` 供多个 `R2` 同时认领的待办，尽可能确保它们的 `allow` 文件集合互不重叠；若存在先后依赖，必须在 `INDEX.md` 标为 `BLOCKED (等待待办 X 合入)`，待前置单合入 `main` 后再由 `R1` 翻转为 `READY`！
