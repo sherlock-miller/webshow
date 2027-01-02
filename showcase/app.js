@@ -43,9 +43,15 @@ const groups = ['全部', ...new Set(picks.map(p => p.category)), '收藏']
 const requested = () => picks.find(p => '#work-' + p.id === location.hash.split('&')[0])
 const recent = p => Date.now() < Date.parse(p.checked + 'T00:00:00+08:00') + 90 * 86400000
 const matches = p => recent(p) && (!$('issue').value || pickIssue(p) === $('issue').value) && (group === '全部' || group === p.category || group === '收藏' && saved.has(p.id))
-const artwork = (element, pick, prefix) => {
+const fallbackArt = (el, pick, prefix) => {
   // Only internal geometric primitives from prints.js go into the SVG.
-  element.innerHTML = printFor(pick.id, prefix)
+  el.innerHTML = printFor(pick.id, prefix)
+}
+const artwork = (element, pick, prefix, eager = false) => {
+  if (typeof siteCover !== 'undefined' && siteCover.render(element, pick, el => fallbackArt(el, pick, prefix), { eager })) {
+    return
+  }
+  fallbackArt(element, pick, prefix)
 }
 const tiles = new Map()
 for (const item of picks) {
@@ -54,7 +60,7 @@ for (const item of picks) {
   const picture = document.createElement('span')
   const title = document.createElement('strong')
   const caption = document.createElement('span')
-  artwork(picture, item, 'tile-' + item.id)
+  artwork(picture, item, 'tile-' + item.id, false)
   title.textContent = item.title
   caption.title = item.language
   tile.append(picture, title, caption)
@@ -161,7 +167,7 @@ function show(p, { focus = false, update = true } = {}) {
   current = p
   seen.add(p)
   for (const [item, tile] of tiles) tile.setAttribute('aria-pressed', item === p)
-  artwork($('picture'), p, 'cover')
+  artwork($('picture'), p, 'cover', true)
   $('number').textContent = serial(items.indexOf(p) + 1) + ' / ' + serial(items.length)
   $('kind').textContent = [p.category, siteLanguage.label(p.languages,$('lang').value), p.device].join('  ·  ')
   $('kind').title = p.language
