@@ -881,3 +881,73 @@ test('正式页面 · 游客免登录投递好站线索与审核台采纳送审�
   await visible(get(reviewer, '线索 0'))
   await visible(reviewer.getByText('当前没有相关记录。'))
 })
+
+test('正式页面 · 作者工作台临期一键申请续期与审核台临期复核分组', { timeout: 60000 }, async (t) => {
+  const { db, origin, account } = await fixture(t)
+  const authorClient = await account('临期作者')
+  const reviewerClient = await account('临期审核员', 'reviewer')
+
+  const { id } = await authorClient('studio', {
+    ...example,
+    name: '临期续期测试站',
+    url: 'https://renew-ui.example.edu.cn/',
+  })
+  const submission = (await authorClient('studio')).items.find((item) => item.id === id)
+  await reviewerClient('works/' + id + '/review', { ...submission, ...approve })
+  const { user: authorUser } = await authorClient('session')
+  const now = Date.now()
+  db.prepare('UPDATE works SET owner=?, verified_until=?, reviewed=? WHERE id=?').run(
+    authorUser.id,
+    now + 30 * 86400000,
+    now - 80 * 86400000,
+    id
+  )
+
+  const create = await browser(t)
+
+  // 1. 作者进入工作台看到剩余天数与「申请续期」按钮，提交后变为「已申请续期」
+  const author = await create(390)
+  const [aName, aVal] = authorClient.state.cookie.split('=')
+  await author.context().addCookies([{ name: aName, value: aVal, url: origin }])
+  await opened(author, origin)
+  await nav(author, '投稿')
+
+  const studioCard = author.locator('article').filter({ hasText: '临期续期测试站' })
+  await visible(studioCard)
+  await visible(studioCard.getByText(/距 90 天复审到期剩余 (9|10|11) 天/))
+  assert(
+    await author.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    '390px 工作台临期提示不应横向溢出'
+  )
+  await studioCard.getByRole('button', { name: '申请续期' }).click()
+  await visible(author.locator('dialog[open]'))
+  await author.locator('#modal').getByLabel(/续期说明/).fill('原站可正常访问，核心操作与预期结果均未变化。')
+  await get(author, '提交续期申请').click()
+  await author.locator('dialog[open]').waitFor({ state: 'hidden' })
+  await visible(author.getByText('续期申请已提交，审核员将尽快复核。'))
+  await visible(studioCard.getByText('已申请续期'))
+  assert.equal(await studioCard.getByRole('button', { name: '申请续期' }).count(), 0)
+
+  // 2. 审核员进入审核台「临期复核」分组看到该作品与作者续期说明，复审通过后移出分组
+  const reviewer = await create(1280)
+  const [rName, rVal] = reviewerClient.state.cookie.split('=')
+  await reviewer.context().addCookies([{ name: rName, value: rVal, url: origin }])
+  await opened(reviewer, origin)
+  await nav(reviewer, '审核台')
+
+  await get(reviewer, '临期复核 1').click()
+  const reviewCard = reviewer.locator('article').filter({ hasText: '临期续期测试站' })
+  await visible(reviewCard)
+  await visible(reviewCard.getByText('作者已申请续期：原站可正常访问，核心操作与预期结果均未变化。'))
+  await reviewCard.getByRole('button', { name: '重新核对' }).click()
+  await visible(reviewer.locator('dialog[open]'))
+  const modal = reviewer.locator('#modal')
+  await modal.getByLabel('已核对内容、署名与授权').check()
+  await modal.getByLabel('已实测核心操作，结果符合预期').check()
+  await modal.getByLabel('审核依据（投稿人可见）').fill('复审通过，延续下一个 90 天周期。')
+  await get(reviewer, '通过并收录').click()
+  await reviewer.locator('dialog[open]').waitFor({ state: 'hidden' })
+
+  await visible(get(reviewer, '临期复核 0'))
+  await visible(reviewer.getByText('当前没有相关记录。'))
+})

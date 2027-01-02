@@ -23,6 +23,8 @@ import { submissionChoices } from './choices.js'
 import { showWork } from './discovery.js'
 import { askClaim } from './community.js'
 
+const RENEW_WINDOW_MS = 21 * 86400000
+
 const labels = {
   active: '已收录',
   pending: '待审核',
@@ -229,6 +231,30 @@ export function renderStudio(items, refresh) {
     )
   }
 
+  function renew(item) {
+    modal(
+      '申请续期',
+      text('《' + item.name + '》'),
+      hint('确认原站核心操作未变或补充近况，提交后审核员将尽快复核并延续下一个 90 天周期。'),
+      form(
+        [
+          field('续期说明（确认原站核心操作未变或补充近况）', 'note', {
+            type: 'textarea',
+            max: 240,
+            placeholder: '例如：原站可正常访问，核心交互与预期结果未变。',
+          }),
+        ],
+        '提交续期申请',
+        async (body) => {
+          await request(actionPath(item, 'renew'), body)
+          close()
+          toast('续期申请已提交，审核员将尽快复核。')
+          await refresh()
+        }
+      )
+    )
+  }
+
   function hooks(item) {
     const issue = async (enable) => {
       const { key } = await request(actionPath(item, 'hook'), { ...viewOf(item), enable })
@@ -296,6 +322,15 @@ export function renderStudio(items, refresh) {
     }
     if (item.verifiedUntil > Date.now() && ['active', 'changes', 'paused'].includes(item.status)) {
       actions.append(button('通知更新', () => release(item)))
+    }
+    if (item.status === 'active' && item.expiresAt && item.expiresAt - Date.now() <= RENEW_WINDOW_MS) {
+      const daysLeft = Math.max(0, Math.ceil((item.expiresAt - Date.now()) / 86400000))
+      card.append(el('p', 'notice-inline', '距 90 天复审到期剩余 ' + daysLeft + ' 天。'))
+      if (item.renewRequested) {
+        actions.append(el('span', 'tag pending', '已申请续期'))
+      } else if (item.verifiedUntil > Date.now()) {
+        actions.append(button('申请续期', () => renew(item), 'primary'))
+      }
     }
     if (item.status !== 'withdrawn') actions.append(button('撤回', () => withdraw(item), 'link'))
     if (item.checked) card.append(hint('上次巡检　' + time(item.checked) + ' · ' + item.result))
