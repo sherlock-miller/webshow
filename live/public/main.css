@@ -141,8 +141,11 @@ aside { display:flex; flex-direction:column; min-width:0; padding:24px clamp(22p
 .steps { margin-left:auto; gap:8px; flex-wrap:nowrap }
 .steps button { width:38px; min-height:36px; padding:0 }
 #position { font:13px var(--mono); color:var(--mute); min-width:42px; text-align:center }
-#browse { margin-top:32px; border-top:1px solid var(--line); padding-top:22px }
+#browse,#saved-directory { margin-top:32px; border-top:1px solid var(--line); padding-top:22px }
 #count { margin-left:auto }
+.saved-directory-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin-top:18px }
+.saved-directory-card { padding:18px; gap:8px; align-content:start; overflow-wrap:anywhere }
+.saved-directory-actions { margin-top:4px; justify-content:space-between; gap:10px; width:100% }
 .tiles { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:24px 20px; margin:18px 0; counter-reset:entry }
 .tile { display:flex; flex-direction:column; position:relative; text-align:left; min-width:0; counter-increment:entry }
 .tile .art { border:1px solid var(--line); border-radius:2px }
@@ -284,6 +287,7 @@ input[type="checkbox"] { flex:none; height:17px; width:17px; margin:3px 0 0; acc
   #description { margin-block:10px }
   .try { margin-bottom:16px }
   .tiles { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .saved-directory-grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
   .account { gap:6px }
   .top { gap:14px }
   nav { column-gap:14px }
@@ -334,7 +338,8 @@ input[type="checkbox"] { flex:none; height:17px; width:17px; margin:3px 0 0; acc
   #name { font-size:25px }
   .interact { margin-top:12px; padding-top:10px }
   .try { font-size:13px }
-  #browse { margin-top:24px }
+  #browse,#saved-directory { margin-top:24px }
+  .saved-directory-grid { grid-template-columns:1fr }
   .tiles { gap:10px; margin-top:13px }
   .tile-body { padding:9px 0; gap:3px }
   .tile>svg { display:none }

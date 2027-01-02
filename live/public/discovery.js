@@ -13,6 +13,7 @@ import {
   actionPath,
   group,
   row,
+  link,
 } from './ui.js'
 import { submissionChoices } from './choices.js'
 import { discuss, more } from './community.js'
@@ -50,6 +51,106 @@ function validBookmarkUrl(value) {
     const url = new URL(value)
     return /^https:\/\//i.test(value) && url.protocol === 'https:' && !url.username && !url.password
   } catch { return false }
+}
+let editorialMap = null
+let editorialLoading = false
+let libraryMap = null
+let libraryLoading = false
+const dismissedLocalUrls = new Set()
+function readJsonStorage(rawKey) {
+  try {
+    const value = JSON.parse(window.localStorage.getItem(rawKey))
+    return Array.isArray(value) ? value : []
+  } catch {
+    return []
+  }
+}
+function ensureLocalCatalogues() {
+  if (!editorialMap && !editorialLoading && readJsonStorage('webshow-editorial-saves-v1').length) {
+    editorialLoading = true
+    fetch('/showcase/picks.js')
+      .then((res) => (res.ok ? res.text() : ''))
+      .then((source) => {
+        const map = new Map()
+        for (const block of source.split(/\n\s*\{/)) {
+          const id = /\bid:\s*['"]([^'"]+)['"]/.exec(block)?.[1]
+          const url = /\burl:\s*['"]([^'"]+)['"]/.exec(block)?.[1]
+          if (id && url && validBookmarkUrl(url)) map.set(id, new URL(url).href)
+        }
+        editorialMap = map
+        if (savedOnly && inDiscovery()) paint()
+      })
+      .catch(() => { editorialMap = new Map() })
+  }
+  if (!libraryMap && !libraryLoading && readJsonStorage('webshow-library-saves-v1').length) {
+    libraryLoading = true
+    Promise.all([
+      fetch('/showcase/library/sites.js').then((res) => (res.ok ? res.text() : '')).catch(() => ''),
+      fetch('/showcase/library/campuses.js').then((res) => (res.ok ? res.text() : '')).catch(() => ''),
+    ])
+      .then(([sitesSrc, campusesSrc]) => {
+        const map = new Map()
+        if (sitesSrc) {
+          const sites = JSON.parse(sitesSrc.replace(/^const webshowSites = /, ''))
+          for (const [url] of sites) {
+            if (validBookmarkUrl(url)) map.set(new URL(url).hostname.replace(/^www\./, ''), new URL(url).href)
+          }
+        }
+        if (campusesSrc) {
+          const campuses = JSON.parse(campusesSrc.replace(/^const webshowCampuses = /, ''))
+          for (const campus of campuses) {
+            for (const site of campus.sites || []) {
+              if (validBookmarkUrl(site.url)) map.set(new URL(site.url).hostname.replace(/^www\./, ''), new URL(site.url).href)
+            }
+          }
+        }
+        libraryMap = map
+        if (savedOnly && inDiscovery()) paint()
+      })
+      .catch(() => { libraryMap = new Map() })
+  }
+}
+function pendingLocalUrls() {
+  if ((editorialLoading && !editorialMap) || (libraryLoading && !libraryMap)) return []
+  const cloudUrls = new Set([
+    ...state.sites.filter((s) => state.saves.includes(s.id)).map((s) => s.url),
+    ...(Array.isArray(state.savedDirectory) ? state.savedDirectory.map((d) => d.url) : []),
+  ])
+  const urls = []
+  const seenUrls = new Set()
+  const add = (url) => {
+    if (!validBookmarkUrl(url)) return
+    url = new URL(url).href
+    if (cloudUrls.has(url) || dismissedLocalUrls.has(url) || seenUrls.has(url)) return
+    seenUrls.add(url)
+    urls.push(url)
+  }
+  for (const key of ['webshow/live/saved', 'webshow/live/saves']) {
+    for (const item of readJsonStorage(key)) {
+      if (typeof item !== 'string') continue
+      const site = state.sites.find((s) => s.id === item)
+      if (!site || site.external) add(site ? site.url : item)
+    }
+  }
+  for (const item of readJsonStorage('webshow-editorial-saves-v1')) {
+    if (typeof item !== 'string') continue
+    add(validBookmarkUrl(item) ? item : editorialMap?.get(item))
+  }
+  for (const item of readJsonStorage('webshow-library-saves-v1')) {
+    if (typeof item !== 'string') continue
+    add(validBookmarkUrl(item) ? item : libraryMap?.get(item))
+  }
+  // Both the import count and the JSON body size are bounded by the API.
+  const batch = []
+  let bytes = 11
+  for (const url of urls) {
+    const size = new TextEncoder().encode(JSON.stringify(url)).length + 1
+    if (size > 16384 - 11) continue
+    if (batch.length === 200 || bytes + size > 16384) break
+    bytes += size
+    batch.push(url)
+  }
+  return batch
 }
 const categories = ['全部', ...submissionChoices.type]
 const collections = [
@@ -269,12 +370,14 @@ function filters() {
   controls.classList.add('discovery-options')
   buttons.push(controls)
   if (savedOnly) {
+    const dirSaves = state.user && Array.isArray(state.savedDirectory) ? state.savedDirectory : []
     const download = button(
       '导出收藏',
       () => {
-        const items = state.sites
-          .filter((s) => saved.has(s.id))
-          .map(({ name, url, author }) => ({ name, url, author }))
+        const items = [
+          ...state.sites.filter((s) => saved.has(s.id)).map(({ name, url, author }) => ({ name, url, author })),
+          ...dirSaves.map(({ name, url }) => ({ name, url, author: new URL(url).hostname })),
+        ]
         const url = URL.createObjectURL(
           new Blob([JSON.stringify(items, null, 2)], { type: 'application/json' })
         )
@@ -284,15 +387,44 @@ function filters() {
       },
       'link sort'
     )
-    download.disabled = !state.sites.some((s) => saved.has(s.id))
+    download.disabled = !state.sites.some((s) => saved.has(s.id)) && !dirSaves.length
     controls.append(download)
+    const bookmarkList = [
+      ...state.sites.filter((s) => saved.has(s.id) && validBookmarkUrl(s.url)),
+      ...dirSaves.filter((d) => validBookmarkUrl(d.url)),
+    ]
     const bookmarks = button(
       '导出书签 HTML',
-      () => downloadBookmarks(state.sites.filter((s) => saved.has(s.id) && validBookmarkUrl(s.url))),
+      () => downloadBookmarks(bookmarkList),
       'link sort'
     )
-    bookmarks.disabled = !state.sites.some((s) => saved.has(s.id) && validBookmarkUrl(s.url))
+    bookmarks.disabled = !bookmarkList.length
     controls.append(bookmarks)
+    if (state.user) {
+      ensureLocalCatalogues()
+      const localUrls = pendingLocalUrls()
+      if (localUrls.length) {
+        controls.append(
+          button(
+            '导入本机收藏',
+            async () => {
+              const res = await request('/api/saves/import', { urls: localUrls })
+              for (const u of localUrls) dismissedLocalUrls.add(u)
+              Object.assign(state, {
+                likes: res.likes,
+                saves: res.saves,
+                savedDirectory: res.savedDirectory,
+                unread: res.unread,
+              })
+              saved = new Set(state.saves)
+              toast('已同步 ' + res.imported + ' 个本机收藏')
+              paint()
+            },
+            'link sort'
+          )
+        )
+      }
+    }
   } else {
     const sort = button(
       preference ? '按兴趣优先' : '默认排序',
@@ -363,9 +495,60 @@ function renderTiles(list) {
   $('load-more').hidden = limit >= others.length
 }
 
+function savedDirectoryMatches() {
+  if (!savedOnly || !state.user || !Array.isArray(state.savedDirectory)) return []
+  const words = norm($('search').value.trim()).split(/\s+/).filter(Boolean)
+  return state.savedDirectory.filter((entry) =>
+    words.every((word) => norm(entry.name + ' ' + entry.url).includes(word))
+  )
+}
+
+function renderSavedDirectory(entries) {
+  let section = $('saved-directory')
+  if (!section) {
+    section = el('section')
+    section.id = 'saved-directory'
+    $('discover-page').append(section)
+  }
+  if (!entries.length) {
+    section.hidden = true
+    section.replaceChildren()
+    return
+  }
+  section.hidden = false
+  section.replaceChildren(
+    row(el('h2', '', '网站库与选刊收藏'), el('span', 'muted', entries.length + ' 站')),
+    el(
+      'div',
+      'saved-directory-grid',
+      ...entries.map((entry) => {
+        const host = new URL(entry.url).hostname
+        const commentLink = Object.assign(el('a', 'link', '评论'), {
+          href: '/#comments/' + encodeURIComponent(entry.url),
+        })
+        const unsave = button('取消收藏', async () => {
+          Object.assign(state, await request(actionPath(entry, 'save'), { on: false }))
+          saved = new Set(state.saves)
+          toast('已取消收藏')
+          paint()
+        })
+        return el(
+          'article',
+          'panel saved-directory-card',
+          el('strong', '', entry.name),
+          el('span', 'muted', host),
+          el('div', 'row saved-directory-actions', link('打开原站', entry.url), commentLink, unsave)
+        )
+      })
+    )
+  )
+}
+
 function paint() {
   if (!ready || !inDiscovery()) return
   const { list, hidden } = filtered()
+  const dirEntries = savedDirectoryMatches()
+  const hasAnyContent = list.length > 0 || dirEntries.length > 0
   const collection = collections.find((c) => c.title === category)
   $('headline').textContent = savedOnly ? '我的收藏' : collection?.title || '发现独立网站'
   $('topics').hidden = savedOnly
@@ -383,28 +566,31 @@ function paint() {
     paint()
   }
   $('feature').hidden = !list.length
-  $('loading').hidden = Boolean(list.length)
+  $('loading').hidden = hasAnyContent
   $('shuffle').disabled = list.length < 2
   if (!list.length) {
     $('browse').hidden = true
     $('frame').replaceChildren()
     delete $('frame').dataset.key
     for (const id of ['expand', 'open']) $(id).removeAttribute('href')
-    const none = savedOnly && !saved.size
-    $('loading').replaceChildren(
-      hint(none ? '还没有收藏。点击作品旁的书签，留到下次看。' : '没有符合条件的作品。'),
-      button(none ? '去发现' : '清除筛选', () => {
-        reset()
-        if (none) location.hash = 'discover'
-        else {
-          network = ''
-          siteNetwork.remember('')
-          paint()
-        }
-      })
-    )
-    if (savedOnly && !state.user)
-      $('loading').append(hint('游客收藏保存在当前浏览器。登录后可跨设备收藏。'))
+    if (!hasAnyContent) {
+      const none = savedOnly && !saved.size && !(state.user && state.savedDirectory?.length)
+      $('loading').replaceChildren(
+        hint(none ? '还没有收藏。点击作品旁的书签，留到下次看。' : '没有符合条件的作品。'),
+        button(none ? '去发现' : '清除筛选', () => {
+          reset()
+          if (none) location.hash = 'discover'
+          else {
+            network = ''
+            siteNetwork.remember('')
+            paint()
+          }
+        })
+      )
+      if (savedOnly && !state.user)
+        $('loading').append(hint('游客收藏保存在当前浏览器。登录后可跨设备收藏。'))
+    }
+    renderSavedDirectory(dirEntries)
     remember()
     return
   }
@@ -444,6 +630,7 @@ function paint() {
   $('prev').disabled = $('next').disabled = list.length < 2
   frame(site)
   renderTiles(list)
+  renderSavedDirectory(dirEntries)
   remember()
 }
 
