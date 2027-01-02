@@ -1,5 +1,15 @@
 import { atomic, dataRoot, fail } from './db.mjs'
-import { authenticate, identity, requireUser, reviewer, sessionCookie, sessionSecret, digest, token } from './auth.mjs'
+import {
+  authenticate,
+  identity,
+  issueMemberInvite,
+  requireUser,
+  reviewer,
+  sessionCookie,
+  sessionSecret,
+  digest,
+  token,
+} from './auth.mjs'
 import {
   clearCover,
   editWork,
@@ -11,6 +21,7 @@ import {
   reviewWork,
   studio,
   submit,
+  syncCreatorQuota,
 } from './works.mjs'
 import { settleClaim } from './checks.mjs'
 import { githubActions } from './github.mjs'
@@ -27,8 +38,12 @@ import {
   moderation,
   positiveId,
   preferences,
+  profileSummary,
+  publicProfile,
   removeComment,
   resolveReport,
+  reviewProfile,
+  updateProfile,
 } from './community.mjs'
 
 export async function readJSON(req) {
@@ -85,6 +100,7 @@ export function createAPI(db, checks, config, githubFetch, dir = dataRoot()) {
       if (path === '/api/session')
         return {
           user,
+          profile: profileSummary(db, user),
           circle: circle(db, user),
           githubEnabled: Boolean(config.github && origin === config.origin),
           ...preferences(db, user),
@@ -93,6 +109,16 @@ export function createAPI(db, checks, config, githubFetch, dir = dataRoot()) {
           origin: config.origin,
           policy: config.policy,
         }
+      const userProfile = path.match(/^\/api\/users\/([^/]+)$/)
+      if (userProfile) {
+        let name
+        try {
+          name = decodeURIComponent(userProfile[1])
+        } catch {
+          fail(400, '无效用户名。')
+        }
+        return publicProfile(db, name, user, origin)
+      }
       const thread = path.match(/^\/api\/works\/([\w-]+)\/comments$/)
       if (thread)
         return discussion(
@@ -209,6 +235,15 @@ export function createAPI(db, checks, config, githubFetch, dir = dataRoot()) {
         limit('submit:' + user.id, 12, 3600000)
         return submit(db, user, body, config.origin)
       }
+      if (path === '/api/profile') {
+        limit('profile:' + user.id, 10, 10 * 60000)
+        return updateProfile(db, user, body)
+      }
+      if (path === '/api/invites/member') {
+        limit('member-invite:' + user.id, 5, 3600000)
+        syncCreatorQuota(db, user.id)
+        return issueMemberInvite(db, user)
+      }
       if (path === '/api/saves/import') {
         limit('saves-import:' + user.id, 6, 10 * 60000)
         return importSaves(db, user, body.urls)
@@ -226,6 +261,10 @@ export function createAPI(db, checks, config, githubFetch, dir = dataRoot()) {
       const nomination = path.match(/^\/api\/review\/nominations\/(\d+)$/)
       if (nomination) {
         return handleNomination(db, user, Number(nomination[1]), body)
+      }
+      const reviewProfileRoute = path.match(/^\/api\/review\/profiles\/(\d+)$/)
+      if (reviewProfileRoute) {
+        return reviewProfile(db, user, positiveId(Number(reviewProfileRoute[1])), body)
       }
       const management = path.match(/^\/api\/manage\/(invite|revoke|access)$/)
       if (management) {

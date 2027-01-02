@@ -35,7 +35,7 @@ export function input(value, label, max) {
   return value.trim()
 }
 
-function username(value) {
+export function username(value) {
   const name = input(value, '用户名', 24).normalize('NFKC')
   if (!/^[a-zA-Z0-9\p{Script=Han}][a-zA-Z0-9_\-\p{Script=Han}]{1,23}$/u.test(name)) {
     fail(400, '用户名限 2–24 个汉字、英文字母、数字、下划线或短横线，首位为字母、汉字或数字。')
@@ -86,6 +86,31 @@ export function issueInvite(db, issuer, role = 'member') {
   )
   logEvent(db, issuer?.id, '创建邀请码', id, role)
   return { code, expires, id }
+}
+
+export function issueMemberInvite(db, issuer) {
+  requireUser(issuer)
+  const run = () => {
+    const updated = db
+      .prepare('UPDATE creator_profiles SET invite_quota=invite_quota-1 WHERE user=? AND invite_quota>0')
+      .run(issuer.id)
+    if (!updated.changes) fail(403, '当前没有可用的同行邀请配额。')
+    const remaining = db
+      .prepare('SELECT invite_quota FROM creator_profiles WHERE user=?')
+      .get(issuer.id).invite_quota
+    const code = token(24)
+    const id = token(9)
+    const expires = Date.now() + 7 * DAY
+    db.prepare("INSERT INTO invites(hash,id,expires,role,issued_by) VALUES(?,?,?,'member',?)").run(
+      digest(code),
+      id,
+      expires,
+      issuer.id
+    )
+    logEvent(db, issuer.id, '创作者签发邀请码', id, 'member')
+    return { code, id, expires, remaining }
+  }
+  return db.isTransaction ? run() : atomic(db, run)
 }
 
 export function setAccess(db, name, action, actor = null) {

@@ -245,3 +245,130 @@ test('正式服务 · 热备份可在新目录恢复，撤销会话和未用邀�
     fresh.close()
   }
 })
+
+test('正式服务 · 创作者首次过审自动获赠 3 枚同行邀请配额，不重复叠加且仅能注册普通会员', async (t) => {
+  const { db, account, client } = await fixture(t)
+  const creator = await account('创作者甲')
+  const editor = await account('审稿员乙', 'reviewer')
+  const guest = client()
+
+  // 普通新会员初始配额为 0，调用 /api/invites/member 返回 403
+  const initialSession = await creator('session')
+  assert.equal(initialSession.profile.inviteQuota, 0)
+  await creator('invites/member', {}, 403)
+
+  // 自荐作品首次过审后自动获得 3 枚配额
+  const { id: firstId } = await creator('studio', example)
+  const firstWork = (await creator('studio')).items.find((w) => w.id === firstId)
+  await editor('works/' + firstId + '/review', { ...firstWork, ...approve })
+  assert.equal((await creator('session')).profile.inviteQuota, 3)
+
+  // 第二件自荐作品过审不重复叠加
+  const second = { ...example, name: '波的干涉', url: 'https://lab.school.edu.cn/science/wave/' }
+  const { id: secondId } = await creator('studio', second)
+  const secondWork = (await creator('studio')).items.find((w) => w.id === secondId)
+  await editor('works/' + secondId + '/review', { ...secondWork, ...approve })
+  assert.equal((await creator('session')).profile.inviteQuota, 3)
+
+  // 签发一枚同行邀请码后配额递减至 2，且可成功注册新普通会员、不可提权为管理员
+  const issued = await creator('invites/member', {})
+  assert.equal(issued.remaining, 2)
+  assert.equal((await creator('session')).profile.inviteQuota, 2)
+  assert.ok(issued.code && issued.id && issued.expires > Date.now())
+
+  const newcomer = client()
+  const registered = await newcomer('auth/register', {
+    name: '受邀新人',
+    code: issued.code,
+    accept: true,
+    password: crypto.randomUUID(),
+    role: 'admin',
+  })
+  assert.equal(registered.user.role, 'member')
+  await newcomer('manage', undefined, 403)
+  await newcomer('review', undefined, 403)
+
+  // 验证通过目录认领（verified_until > now）也可自动补授 3 枚配额，且注销账号会清理 creator_profiles
+  const claimer = await account('认领作者丙')
+  assert.equal((await claimer('session')).profile.inviteQuota, 0)
+  const existingWork = db.prepare("SELECT id FROM works WHERE kind!='lab' AND owner IS NULL LIMIT 1").get()
+  db.prepare("UPDATE works SET owner=?,kind='author',verified_until=? WHERE id=?").run(
+    claimer.user.id,
+    Date.now() + 30 * DAY,
+    existingWork.id
+  )
+  assert.equal((await claimer('session')).profile.inviteQuota, 3)
+  assert.equal(
+    db.prepare('SELECT count(*) n FROM creator_profiles WHERE user=?').get(claimer.user.id).n,
+    1
+  )
+  await claimer('auth/delete', { password: claimer.password })
+  assert.equal(
+    db.prepare('SELECT count(*) n FROM creator_profiles WHERE user=?').get(claimer.user.id).n,
+    0
+  )
+  await guest('users/' + encodeURIComponent('认领作者丙'), undefined, 404)
+})
+
+test('正式服务 · 创作者资料公开主页、简介先审后发、禁止自审与清空立即生效', async (t) => {
+  const { account, client } = await fixture(t)
+  const creator = await account('纸刊作者', 'reviewer')
+  const peer = await account('同行审核', 'reviewer')
+  const guest = client()
+
+  // 先过审一件作品以便测试代表作绑定与主页作品列表
+  const { id: workId } = await creator('studio', example)
+  const workItem = (await creator('studio')).items[0]
+  await peer('works/' + workId + '/review', { ...workItem, ...approve })
+
+  // 提交新简介、高校标签与代表作；未过审前游客不可见 pendingBio，本人可见
+  const updated = await creator('profile', {
+    bio: '喜欢做物理交互实验与纸质排版。',
+    campus: 'zju',
+    featuredWork: workId,
+  })
+  assert.equal(updated.bio, '')
+  assert.equal(updated.pendingBio, '喜欢做物理交互实验与纸质排版。')
+  assert.equal(updated.campus, 'zju')
+  assert.equal(updated.featuredWork, workId)
+
+  const guestView1 = await guest('users/' + encodeURIComponent('纸刊作者'))
+  assert.equal(guestView1.name, '纸刊作者')
+  assert.equal(guestView1.bio, '')
+  assert.equal(guestView1.pendingBio, undefined)
+  assert.equal(guestView1.inviteQuota, undefined)
+  assert.equal(guestView1.campus, 'zju')
+  assert.equal(guestView1.featuredWork, workId)
+  assert.equal(guestView1.works.length, 1)
+  assert.equal(guestView1.works[0].id, workId)
+
+  const selfView1 = await creator('users/' + encodeURIComponent('纸刊作者'))
+  assert.equal(selfView1.pendingBio, '喜欢做物理交互实验与纸质排版。')
+  assert.equal(selfView1.inviteQuota, 3)
+
+  // 非本人拥有的作品不能设为代表作
+  await creator('profile', { featuredWork: 'orbit' }, 400)
+
+  // 审核台包含待审简介，本人不能自审（403）
+  const queue = await peer('review')
+  assert.ok(queue.profiles.some((p) => p.userId === creator.user.id && p.pendingBio === '喜欢做物理交互实验与纸质排版。'))
+  await creator('review/profiles/' + creator.user.id, { decision: 'approve' }, 403)
+
+  // 另一名审核员通过后公开可见
+  await peer('review/profiles/' + creator.user.id, { decision: 'approve' })
+  const guestView2 = await guest('users/' + encodeURIComponent('纸刊作者'))
+  assert.equal(guestView2.bio, '喜欢做物理交互实验与纸质排版。')
+  assert.equal((await creator('session')).profile.pendingBio, null)
+
+  // 提交修改并被退回时保留原过审简介、清空 pendingBio
+  await creator('profile', { bio: '待退回的新简介文案' })
+  await peer('review/profiles/' + creator.user.id, { decision: 'reject', reason: '请补充具体方向' })
+  const guestView3 = await guest('users/' + encodeURIComponent('纸刊作者'))
+  assert.equal(guestView3.bio, '喜欢做物理交互实验与纸质排版。')
+  assert.equal((await creator('session')).profile.pendingBio, null)
+
+  // 清空简介立即生效
+  await creator('profile', { bio: '' })
+  const guestView4 = await guest('users/' + encodeURIComponent('纸刊作者'))
+  assert.equal(guestView4.bio, '')
+})
