@@ -12,9 +12,9 @@
 | 编号 | 文档 | 核心解决的问题 | 适用权限角色 |
 | :--- | :--- | :--- | :--- |
 | **宪章** | [`AGENTS.md`](../../AGENTS.md) | **“继续项目开发”两步启动握手协议**、`R0/R1/R2` 权限红线、目录地图与十条工程铁律 | **全员自动加载** |
-| **待办** | [`docs/todo/INDEX.md`](../todo/INDEX.md) | **编号待办任务总看板**（`待办 1` ~ `待办 12` 状态、权限要求、并行分组与详细实施方案入口） | **全员必查** |
+| **待办** | [`docs/todo/INDEX.md`](../todo/INDEX.md) | **编号待办任务总看板**（编号待办状态、权限要求、并行分组与详细实施方案入口） | **全员必查** |
 | **01** | [`01-product-strategy.md`](./01-product-strategy.md) | **愿景、理念、市场与成本总纲**：我们要做什么效果？参考哪些产品？服务谁？如何保持极简运维与高效算力分配？ | 主理人、`R0`、`R1` |
-| **02** | [`02-architecture-and-roadmap.md`](./02-architecture-and-roadmap.md) | **总体架构、功能模块与六个月路线图**：如何终结多端分裂？八大功能模块、数据契约与四阶段里程碑是什么？ | 主理人、`R0`、`R1` |
+| **02** | [`02-architecture-and-roadmap.md`](./02-architecture-and-roadmap.md) | **总体架构与五阶段路线图**。第四阶段建设 WebShow Skill 与自定义推荐流，第五阶段推进「刷到即玩」。 | 主理人、`R0`、`R1` |
 | **03** | [`03-ai-governance-charter.md`](./03-ai-governance-charter.md) | **`R0 / R1 / R2` 角色权限与多人协同宪章**：分支与 Worktree 自动物理隔离、`L0/L1/L2` 文件领地、三振熔断、`R1` 主审合并 SOP | **所有开发者与 Agent** |
 | **04** | [`04-workflow-and-todo-guide.md`](./04-workflow-and-todo-guide.md) | **日常多 Agent 并行操作指南与待办方案编写规范**：主理人如何用一句“继续项目开发”并发调度多个客户端？`R0/R1` 如何新增待办？ | 主理人、`R0`、`R1` |
 
