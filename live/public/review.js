@@ -20,8 +20,16 @@ import {
   viewOf,
 } from './ui.js'
 import { heading, entry, historyList } from './studio.js'
+import { submissionChoices } from './choices.js'
 
 let tab = '待审核'
+function domainOf(url) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return url
+  }
+}
 function confirmAction(title, scope, label, act) {
   modal(title, text(scope), button(label, act, 'primary'))
 }
@@ -213,6 +221,70 @@ export function renderReview(data, refresh) {
     )
   }
 
+  function nomination(item) {
+    const domain = domainOf(item.url)
+    const defaultAuthor = domain.length > 40 ? domain.slice(0, 39) + '…' : domain
+    const card = el(
+      'article',
+      'panel',
+      el('h3', '', item.title || domain),
+      hint(
+        '投递时间　' +
+          time(item.submittedAt) +
+          (item.campusHint ? ' · 高校线索　' + item.campusHint : '')
+      ),
+      link(item.url, item.url),
+      text(item.pitch)
+    )
+    card.append(
+      row(
+        button(
+          '采纳并送审',
+          () =>
+            modal(
+              '采纳线索并送审',
+              link(item.url, item.url),
+              item.campusHint ? hint('高校线索　' + item.campusHint) : null,
+              form(
+                [
+                  field('作品名称', 'name', { max: 60, value: item.title || '' }),
+                  field('作者署名', 'author', { max: 40, value: defaultAuthor }),
+                  el(
+                    'div',
+                    'pair',
+                    field('作品类型', 'type', { choices: submissionChoices.type }),
+                    field('原站语言', 'language', { choices: submissionChoices.language, value: '未标注' }),
+                    field('适用设备', 'device', { choices: submissionChoices.device, value: '手机与桌面' }),
+                    field('登录要求', 'login', { choices: submissionChoices.login, value: '无需登录' })
+                  ),
+                  el(
+                    'div',
+                    'pair',
+                    field('进去先试哪一步？（核心操作）', 'task', { max: 160, placeholder: '例如：拖动滑块看变化。' }),
+                    field('会看到什么变化？（预期结果）', 'expected', { max: 160, placeholder: '例如：右侧读数实时更新。' })
+                  ),
+                  field('一句话推荐理由', 'description', { type: 'textarea', max: 240, value: item.pitch }),
+                  field('以上信息可公开分享，不含私人链接或访问凭据。', 'consent', { type: 'checkbox' }),
+                ],
+                '采纳并提交审核',
+                (body) => post('/api/review/nominations/' + item.id, { action: 'promote', ...body })
+              )
+            ),
+          'primary'
+        ),
+        button('忽略', () =>
+          confirmAction(
+            '忽略线索',
+            (item.title || domain) + ' · ' + item.url,
+            '确认忽略',
+            () => post('/api/review/nominations/' + item.id, { action: 'dismiss' })
+          )
+        )
+      )
+    )
+    return card
+  }
+
   const tabs = {
     待审核: [data.works.filter((w) => w.status === 'pending'), reviewCard],
     待复核: [
@@ -225,6 +297,7 @@ export function renderReview(data, refresh) {
     留言: [data.comments, comment],
     反馈: [data.reports, report],
     认领: [data.claims, claim],
+    线索: [data.nominations || [], nomination],
     记录: [
       data.events,
       (e) =>

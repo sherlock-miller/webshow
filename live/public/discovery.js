@@ -2,6 +2,8 @@ import {
   $,
   el,
   button,
+  field,
+  form,
   modal,
   close,
   guard,
@@ -553,6 +555,7 @@ function paint() {
   $('headline').textContent = savedOnly ? '我的收藏' : collection?.title || '发现独立网站'
   $('topics').hidden = savedOnly
   $('topics').ariaPressed = String(Boolean(collection))
+  if ($('nominate')) $('nominate').hidden = savedOnly
   filters()
   const restriction = $('restriction')
   restriction.hidden = !hidden && !showAll
@@ -725,11 +728,59 @@ export function display(savedPage = false) {
   }
 }
 
+function openNominationModal() {
+  modal(
+    '投递好站线索',
+    hint('无需登录。线索仅进入审核员内部队列，人工实测通过后才会公开收录。'),
+    form(
+      [
+        field('公开页面地址 (HTTPS)', 'url', {
+          type: 'url',
+          max: 2048,
+          placeholder: 'https://…',
+        }),
+        field('进去先试哪一步 / 推荐看点', 'pitch', {
+          type: 'textarea',
+          max: 200,
+          placeholder: '例如：拖动滑块看波形变化，适合信号处理入门。',
+        }),
+        el(
+          'div',
+          'pair',
+          field('站名（选填）', 'title', {
+            max: 60,
+            required: false,
+            placeholder: '例如：交互式信号实验室',
+          }),
+          field('高校线索（选填）', 'campusHint', {
+            max: 40,
+            required: false,
+            placeholder: '例如：某大学课程页',
+          })
+        ),
+      ],
+      '投递线索',
+      async (body) => {
+        await request('/api/nominations', body)
+        close()
+        toast('线索已收到，感谢分享。')
+      }
+    )
+  )
+}
+
 export function setupDiscovery(refreshData) {
   refresh = refreshData
   document.querySelector('.search').prepend(icon('search'))
   $('shuffle').prepend(icon('shuffle'))
   $('topics').prepend(icon('topics'))
+  if (!$('nominate')) {
+    const btn = el('button', 'link', icon('plus'), '投递好站线索')
+    btn.id = 'nominate'
+    btn.type = 'button'
+    btn.onclick = openNominationModal
+    $('topics').after(btn)
+  }
   for (const id of ['prev', 'next', 'more', 'expand']) $(id).append(icon(id === 'expand' ? 'arrow' : id))
   $('load-more').onclick = () => {
     limit += 12
