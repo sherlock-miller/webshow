@@ -10,7 +10,7 @@
 
 ---
 
-## 一、 已编拟实施方案的编号待办队列（`TODO-001` ~ `TODO-035`）
+## 一、 已编拟实施方案的编号待办队列（`TODO-001` ~ `TODO-044`）
 
 - 状态说明：**`READY`** = 当前立即可认领执行（同批 `R2` 的 `READY` 项文件白名单完全互斥）；**`PLANNED`** = 方案已就绪，待前置依赖合入 `main` 后由 `R1` 翻转为 `READY`；**`DONE`** = 已验收合入 `main`。
 
@@ -51,6 +51,15 @@
 | **待办 33** | **`DONE`** | **`R1`** | `F3.4` | [`TODO-033` · 公开版首页切换与选刊直达兼容](./TODO-033.md)（合入 `a5d9f35`） | `showcase/index.html`, `showcase/app.js`, `test/public-circle.test.mjs`, `test/showcase.test.mjs` | [032](./TODO-032.md) |
 | **待办 34** | **`DONE`** | **`R1`** | `F3.4` | [`TODO-034` · 账号版首页切换、发现入口与发布冒烟](./TODO-034.md)（合入 `3288f44`） | `live/public/index.html`, `live/public/app.js`, `scripts/smoke-live.mjs`, `test/live-browser.test.mjs` | [029](./TODO-029.md)、[032](./TODO-032.md) |
 | **待办 35** | **`DONE`** | **`R2`** | `F3.4` | [`TODO-035` · 双版首页与外观联合验收](./TODO-035.md)（合入 `fe07eb6`） | `test/home-appearance-e2e.test.mjs` | [031](./TODO-031.md)、[033](./TODO-033.md)、[034](./TODO-034.md) |
+| **待办 36** | **`READY`** | **`R1`** | `F6.3` | [`TODO-036` · 免登录「好站线索投递箱（nominations）」隔离池与审核转稿后端](./TODO-036.md) | `live/db.mjs`, `live/works.mjs`, `live/community.mjs`, `live/api.mjs`, `test/live-boundaries.test.mjs` | **无（可由 R1 立即执行，与待办 44 零交集并行）** |
+| **待办 37** | **`PLANNED`** | **`R2`** | `F6.3` | [`TODO-037` · 免登录「好站线索投递箱」前端轻量入口与审核台一键转待审稿界面](./TODO-037.md) | `live/public/discovery.js`, `live/public/review.js`, `live/public/main.css`, `test/live-browser.test.mjs` | [036](./TODO-036.md) |
+| **待办 38** | **`PLANNED`** | **`R1`** | `F8.2` | [`TODO-038` · 75 天临期预警通知、审核台临期队列与作者一键申请续期后端](./TODO-038.md) | `live/checks.mjs`, `live/works.mjs`, `live/api.mjs`, `test/live-boundaries.test.mjs` | [036](./TODO-036.md)（合入后可与 037 并行） |
+| **待办 39** | **`PLANNED`** | **`R2`** | `F8.2` | [`TODO-039` · 审核台「临期复核」分组与作者工作台一键申请续期 UI](./TODO-039.md) | `live/public/review.js`, `live/public/studio.js`, `live/public/main.css`, `test/live-browser.test.mjs` | [037](./TODO-037.md)、[038](./TODO-038.md) |
+| **待办 40** | **`PLANNED`** | **`R2`** | `F8.3` | [`TODO-040` · 审核台集成变更复审对比摘要视图与标准化双项核验快捷批注](./TODO-040.md) | `live/public/review.js`, `live/public/main.css`, `test/live-browser.test.mjs` | [039](./TODO-039.md) |
+| **待办 41** | **`PLANNED`** | **`R1`** | `F7.1` | [`TODO-041` · `creator_profiles` 创作者资料、简介先审后发与 3 枚同行邀请配额后端](./TODO-041.md) | `live/db.mjs`, `live/auth.mjs`, `live/works.mjs`, `live/community.mjs`, `live/api.mjs`, `test/live.test.mjs` | [038](./TODO-038.md)（合入后可与 039 并行） |
+| **待办 42** | **`PLANNED`** | **`R1`** | `F7.2` | [`TODO-042` · 云同步个人圈子与「站长邻站书单（collections）」先审后发后端](./TODO-042.md) | `live/db.mjs`, `live/community.mjs`, `live/api.mjs`, `test/live-circle.test.mjs` | [041](./TODO-041.md)（合入后可与 040 并行） |
+| **待办 43** | **`PLANNED`** | **`R2`** | `F7.3` | [`TODO-043` · 创作者个人主页、站长邻站书单连续逛入口与同行邀请发码面板 UI](./TODO-043.md) | `live/public/circle.js`, `live/public/discovery.js`, `live/public/review.js`, `live/public/main.css`, `test/live-browser.test.mjs` | [040](./TODO-040.md)、[042](./TODO-042.md) |
+| **待办 44** | **`READY`** | **`R2`** | `F5.3` | [`TODO-044` · 大学圈第三批高校个人站核验扩充（新增 15 校达 30 校里程碑）与城市筛选优化](./TODO-044.md) | `showcase/library/campuses.js`, `showcase/library/circles.js`, `showcase/library/circles.css`, `docs/circles.md`, `test/library.test.mjs` | **无（立即可与待办 36 并行）** |
 
 <a id="home-batch"></a>
 
@@ -77,17 +86,17 @@
 
 ---
 
-## 二、 待 R1 拆解的后续功能池（TODO-036 起）
+## 二、 后续批次并行推进拓扑（`TODO-036` ~ `TODO-044`）与远期功能池
 
-以下功能按[总体路线图](../blueprint/02-architecture-and-roadmap.md)推进。编号、权限和可认领状态以第一节为准。
+### 2.1 `TODO-036` ~ `TODO-044` 零冲突波次拓扑
+- **第 1 波（当前 `READY`，零交集并行）**：`TODO-036`（`R1` · `F6.3` 线索投递箱后端）+ `TODO-044`（`R2` · `F5.3` 大学圈第三批 30 校扩充）。
+- **第 2 波（`036` 合入后解锁，零交集并行）**：`TODO-037`（`R2` · `F6.3` 前端）+ `TODO-038`（`R1` · `F8.2` 临期预警与续期后端）。
+- **第 3 波（`037`、`038` 合入后解锁，零交集并行）**：`TODO-039`（`R2` · `F8.2` 前端）+ `TODO-041`（`R1` · `F7.1` 创作者资料与邀请配额后端）。
+- **第 4 波（`039`、`041` 合入后解锁，零交集并行）**：`TODO-040`（`R2` · `F8.3` 审核台复审对照与快捷批注）+ `TODO-042`（`R1` · `F7.2` 云圈子与站长书单后端）。
+- **第 5 波（`040`、`042` 合入后解锁）**：`TODO-043`（`R2` · `F7.3` 创作者主页、站长书单与同行发码 UI）。
+
+### 2.2 待 `R0` 评审后拆解的远期功能池（`TODO-045` 起）
 
 | 功能编号 | 所属史诗 | 功能模块名称 | 建议拆单颗粒度与目标权限 | 前置条件 |
 | :--- | :--- | :--- | :--- | :--- |
-| **`F6.3`** | E6 投稿漏斗 | 免登录「好站线索投递箱（`nominations`）」隔离缓冲池与审核台一键转待审稿 | 拆 2 单：后端契约(`R1`) + 前端入口与审核台(`R2`) | 排在首页与外观之后 |
-| **`F7.1`** | E7 创作者网络 | `creator_profiles` 表、简介先审后发、`GET /api/users/:name` 与活跃作者 3 枚同行邀请配额后端 | 1 单（`min_role: R1`） | 建议在 `F6.3` 后端之后 |
-| **`F7.2`** | E7 创作者网络 | `collections` & `collection_items` 云同步个人圈子与「站长邻站书单（Neighbours）」后端 | 1 单（`min_role: R1`） | 依赖 `F7.1` |
-| **`F7.3`** | E7 创作者网络 | 创作者个人主页 UI、「顺着站长书单连续逛」入口与同行邀请码自助签发面板 | 拆 1~2 单（`min_role: R2`） | 依赖 `F7.2` |
-| **`F8.2`** | E8 智能巡检 | 75 天临期预警队列、作者温和到期站内通知与一键确认申请续期后端/前端 | 拆 2 单：后端调度(`R1`) + 前端工作台(`R2`) | 待办 8 已合入，可由 R1 编拟 |
-| **`F8.3`** | E8 智能巡检 | 审核台集成 `review-diff-brief` 变更差异简报视图与标准化双项核验快捷批注 | 1 单（`min_role: R2`） | 依赖 `待办 11` + `F8.2` |
-| **`F5.3`** | E5 大学圈扩张 | 基于 `discover_campuses.py` 线索核验扩充第三批高校（达 30 所高校里程碑）及检索优化 | 可按批次拆多张 `R2` 数据核验单 | 依赖 `待办 3、6` |
-| **`F10.1~2`** | E10 微试玩沙盒 | 「刷到即玩」300KB 跨源无权限隔离微网页沙箱协议与卡片挂载销毁容器 | Phase 4 启动时由 `R0` 安全评审后拆单 | Phase 1~3 核心稳定后 |
+| **`F10.1~2`** | E10 微试玩沙盒 | 「刷到即玩」300KB 跨源无权限隔离微网页沙箱协议与卡片挂载销毁容器 | Phase 4 启动时由 `R0` 安全评审后拆单 | Phase 1~3（`TODO-036`~`044`）稳定后 |
