@@ -236,6 +236,9 @@ test('封面索引与 siteCover 渲染器遵循同源约束并支持降级回退
         'https://og.example/': { kind: 'og', file: '0123456789abcdef.webp', bg: '#112233', captured: '2027-01-01' },
         'https://logo.example/': { kind: 'logo', file: 'abcdef0123456789.webp', bg: 'bad', captured: '2027-01-01' },
         'https://ext.example/': { kind: 'shot', file: 'fedcba9876543210.webp', bg: '#223344', captured: '2027-01-01', ext: 1 },
+        'https://tuple-og.example/': ['og', '1122334455667788.webp', '#334455', '2027-01-01'],
+        'https://tuple-ext.example/': ['shot', '8877665544332211.webp', '#445566', '2027-01-01', 1],
+        'https://tuple-bad.example/': ['og', '../evil.webp', '#112233', '2027-01-01'],
         'https://badfile.example/': { kind: 'og', file: '../evil.webp', bg: '#112233' },
         'https://badkind.example/': { kind: 'iframe', file: '0123456789abcdef.webp', bg: '#112233' },
       },
@@ -254,10 +257,12 @@ test('封面索引与 siteCover 渲染器遵循同源约束并支持降级回退
     const liveTraverse = { url: 'https://other.example/', cover: { kind: 'shot', url: '/media/covers/../a.webp', bg: '#abcdef' } }
 
     const extWithoutBase = siteCover.resolve(extSite)
+    const tupleExtWithoutBase = siteCover.resolve({ url: 'https://tuple-ext.example/' })
     window.webshowCoverExtBase = 'https://evil.example/covers/'
     const extWithExternalBase = siteCover.resolve(extSite)
     window.webshowCoverExtBase = '/media/covers/'
     const extWithLocalBase = siteCover.resolve(extSite)
+    const tupleExtWithLocalBase = siteCover.resolve({ url: 'https://tuple-ext.example/' })
     delete window.webshowCoverExtBase
 
     let fallbackCount = 0
@@ -288,6 +293,10 @@ test('封面索引与 siteCover 渲染器遵循同源约束并支持降级回退
 
     return {
       ogResolve: siteCover.resolve(ogSite),
+      tupleOgResolve: siteCover.resolve({ url: 'https://tuple-og.example/' }),
+      tupleExtWithoutBase,
+      tupleExtWithLocalBase,
+      tupleBad: siteCover.has({ url: 'https://tuple-bad.example/' }),
       badFile: siteCover.has({ url: 'https://badfile.example/' }),
       badKind: siteCover.has({ url: 'https://badkind.example/' }),
       liveOk: siteCover.resolve(liveOk),
@@ -312,6 +321,10 @@ test('封面索引与 siteCover 渲染器遵循同源约束并支持降级回退
   })
 
   assert.equal(result.ogResolve, 'covers/0123456789abcdef.webp')
+  assert.equal(result.tupleOgResolve, 'covers/1122334455667788.webp')
+  assert.equal(result.tupleExtWithoutBase, null)
+  assert.equal(result.tupleExtWithLocalBase, '/media/covers/8877665544332211.webp')
+  assert.equal(result.tupleBad, false)
   assert.equal(result.badFile, false)
   assert.equal(result.badKind, false)
   assert.equal(result.liveOk, '/media/covers/0123456789abcdef.webp')

@@ -40,14 +40,20 @@ const siteCover = (() => {
     const extBase = safeBase(source.extBase)
     for (const [url, raw] of Object.entries(source.items)) {
       if (!raw || typeof raw !== 'object') continue
-      if (!kinds.has(raw.kind)) continue
-      if (typeof raw.file !== 'string' || !filePattern.test(raw.file)) continue
+      const isTuple = Array.isArray(raw)
+      const kind = isTuple ? raw[0] : raw.kind
+      const file = isTuple ? raw[1] : raw.file
+      const bg = isTuple ? raw[2] : raw.bg
+      const captured = isTuple ? raw[3] : raw.captured
+      const ext = isTuple ? raw[4] : raw.ext
+      if (!kinds.has(kind)) continue
+      if (typeof file !== 'string' || !filePattern.test(file)) continue
       index.set(url, {
-        kind: raw.kind,
-        file: raw.file,
-        bg: safeBg(raw.bg),
-        captured: typeof raw.captured === 'string' ? raw.captured : '',
-        ext: raw.ext === 1 ? 1 : 0,
+        kind,
+        file,
+        bg: safeBg(bg),
+        captured: typeof captured === 'string' ? captured : '',
+        ext: ext === 1 ? 1 : 0,
         base,
         extBase,
       })
