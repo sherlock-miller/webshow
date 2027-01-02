@@ -2,7 +2,7 @@
 id: 27
 slug: flow-primary-nav
 title: 连续逛首屏导航与触屏布局
-status: READY
+status: DONE
 min_role: R2
 branch: task/todo-027-flow-primary-nav
 allow:
